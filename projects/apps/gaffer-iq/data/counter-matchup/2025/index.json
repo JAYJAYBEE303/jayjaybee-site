@@ -1,0 +1,128 @@
+{
+  "season": "2025",
+  "source": "fotmob",
+  "generatedAt": "2026-11-30T15:51:05.780Z",
+  "matchesIncluded": 380,
+  "clubs": [
+    {
+      "title": "Arsenal",
+      "slug": "Arsenal",
+      "fplId": 1,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Aston Villa",
+      "slug": "Aston_Villa",
+      "fplId": 2,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Burnley",
+      "slug": "Burnley",
+      "fplId": 3,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Bournemouth",
+      "slug": "Bournemouth",
+      "fplId": 4,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Brentford",
+      "slug": "Brentford",
+      "fplId": 5,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Brighton",
+      "slug": "Brighton",
+      "fplId": 6,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Chelsea",
+      "slug": "Chelsea",
+      "fplId": 7,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Crystal Palace",
+      "slug": "Crystal_Palace",
+      "fplId": 8,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Everton",
+      "slug": "Everton",
+      "fplId": 9,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Fulham",
+      "slug": "Fulham",
+      "fplId": 10,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Leeds",
+      "slug": "Leeds",
+      "fplId": 11,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Liverpool",
+      "slug": "Liverpool",
+      "fplId": 12,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Man City",
+      "slug": "Man_City",
+      "fplId": 13,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Man Utd",
+      "slug": "Man_Utd",
+      "fplId": 14,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Newcastle",
+      "slug": "Newcastle",
+      "fplId": 15,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Nott'm Forest",
+      "slug": "Nottm_Forest",
+      "fplId": 16,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Sunderland",
+      "slug": "Sunderland",
+      "fplId": 17,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Spurs",
+      "slug": "Spurs",
+      "fplId": 18,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "West Ham",
+      "slug": "West_Ham",
+      "fplId": 19,
+      "matchesPlayed": 38
+    },
+    {
+      "title": "Wolves",
+      "slug": "Wolves",
+      "fplId": 20,
+      "matchesPlayed": 38
+    }
+  ]
+}

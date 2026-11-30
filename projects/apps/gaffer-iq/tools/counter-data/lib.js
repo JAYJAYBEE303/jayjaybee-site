@@ -19,6 +19,9 @@ import { canonicalClubKey } from '../../js/engine/normalise.js';
 // Penalty -> Standard and shotPenaltyArea is decision D-2.
 const SITUATIONS = {
   RegularPlay: { situation: 'OpenPlay',       speed: 'Normal' },
+  // Not in the brief; first seen on the live 2025/26 data (123 of 9543 shots).
+  // A solo action in open play; FotMob tags counter-attacks separately.
+  IndividualPlay: { situation: 'OpenPlay',    speed: 'Normal' },
   FastBreak:   { situation: 'OpenPlay',       speed: 'Fast' },
   FromCorner:  { situation: 'FromCorner',     speed: 'Normal' },
   SetPiece:    { situation: 'SetPiece',       speed: 'Normal' },

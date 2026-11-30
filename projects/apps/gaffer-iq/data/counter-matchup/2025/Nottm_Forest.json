@@ -1,0 +1,210 @@
+{
+  "statistics": {
+    "situation": {
+      "OpenPlay": {
+        "shots": 356,
+        "xG": 35.0118,
+        "against": {
+          "xG": 40.0409
+        }
+      },
+      "FromCorner": {
+        "shots": 79,
+        "xG": 6.0923,
+        "against": {
+          "xG": 8.7005
+        }
+      },
+      "SetPiece": {
+        "shots": 25,
+        "xG": 1.7355,
+        "against": {
+          "xG": 3.86
+        }
+      },
+      "DirectFreekick": {
+        "shots": 13,
+        "xG": 0.706,
+        "against": {
+          "xG": 0.8001
+        }
+      },
+      "Penalty": {
+        "shots": 3,
+        "xG": 2.3652,
+        "against": {
+          "xG": 4.7304
+        }
+      }
+    },
+    "shotZone": {
+      "shotSixYardBox": {
+        "shots": 42,
+        "xG": 12.2255,
+        "against": {
+          "xG": 11.3306
+        }
+      },
+      "shotPenaltyArea": {
+        "shots": 254,
+        "xG": 27.5287,
+        "against": {
+          "xG": 39.3727
+        }
+      },
+      "shotOboxTotal": {
+        "shots": 180,
+        "xG": 6.1567,
+        "against": {
+          "xG": 7.4288
+        }
+      }
+    },
+    "attackSpeed": {
+      "Fast": {
+        "shots": 36,
+        "xG": 4.9275,
+        "against": {
+          "xG": 6.8928
+        }
+      },
+      "Normal": {
+        "shots": 437,
+        "xG": 38.6182,
+        "against": {
+          "xG": 46.5088
+        }
+      },
+      "Standard": {
+        "shots": 3,
+        "xG": 2.3652,
+        "against": {
+          "xG": 4.7304
+        }
+      },
+      "Slow": {
+        "shots": 0,
+        "xG": 0,
+        "against": {
+          "xG": 0
+        }
+      }
+    }
+  },
+  "datesData": [
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    }
+  ]
+}

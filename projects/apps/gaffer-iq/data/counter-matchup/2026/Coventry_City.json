@@ -1,0 +1,132 @@
+{
+  "statistics": {
+    "situation": {
+      "OpenPlay": {
+        "shots": 97,
+        "xG": 9.8763,
+        "against": {
+          "xG": 15.8175
+        }
+      },
+      "FromCorner": {
+        "shots": 16,
+        "xG": 0.8732,
+        "against": {
+          "xG": 1.315
+        }
+      },
+      "SetPiece": {
+        "shots": 13,
+        "xG": 0.4836,
+        "against": {
+          "xG": 0.9338
+        }
+      },
+      "DirectFreekick": {
+        "shots": 4,
+        "xG": 0.1821,
+        "against": {
+          "xG": 0.0377
+        }
+      },
+      "Penalty": {
+        "shots": 1,
+        "xG": 0.7884,
+        "against": {
+          "xG": 1.5768
+        }
+      }
+    },
+    "shotZone": {
+      "shotSixYardBox": {
+        "shots": 14,
+        "xG": 3.1081,
+        "against": {
+          "xG": 2.3994
+        }
+      },
+      "shotPenaltyArea": {
+        "shots": 68,
+        "xG": 7.0528,
+        "against": {
+          "xG": 14.2322
+        }
+      },
+      "shotOboxTotal": {
+        "shots": 49,
+        "xG": 2.0428,
+        "against": {
+          "xG": 3.0492
+        }
+      }
+    },
+    "attackSpeed": {
+      "Fast": {
+        "shots": 12,
+        "xG": 1.4624,
+        "against": {
+          "xG": 2.1117
+        }
+      },
+      "Normal": {
+        "shots": 118,
+        "xG": 9.9528,
+        "against": {
+          "xG": 15.9924
+        }
+      },
+      "Standard": {
+        "shots": 1,
+        "xG": 0.7884,
+        "against": {
+          "xG": 1.5768
+        }
+      },
+      "Slow": {
+        "shots": 0,
+        "xG": 0,
+        "against": {
+          "xG": 0
+        }
+      }
+    }
+  },
+  "datesData": [
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    }
+  ]
+}

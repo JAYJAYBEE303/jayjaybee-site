@@ -26,6 +26,7 @@ const outside = { isFromInsideBox: false, x: 80, y: 30 };
 test('mapShot maps every known FotMob situation', () => {
   const expected = {
     RegularPlay:     ['OpenPlay', 'Normal'],
+    IndividualPlay:  ['OpenPlay', 'Normal'],
     FastBreak:       ['OpenPlay', 'Fast'],
     FromCorner:      ['FromCorner', 'Normal'],
     SetPiece:        ['SetPiece', 'Normal'],
@@ -48,7 +49,7 @@ test('mapShot: throw-ins follow decision D-1', () => {
 
 test('mapShot excludes own goals and throws on anything unrecognised', () => {
   assert.equal(mapShot({ xg: 0.5, situation: 'RegularPlay', isOwnGoal: true, ...inside }), null);
-  assert.throws(() => mapShot({ xg: 0.1, situation: 'IndividualPlay', ...inside }), /unknown FotMob situation/);
+  assert.throws(() => mapShot({ xg: 0.1, situation: 'MadeUpPlay', ...inside }), /unknown FotMob situation/);
   assert.throws(() => mapShot({ xg: 0.1, situation: null, ...inside }), /unknown FotMob situation/);
   assert.throws(() => mapShot({ xg: 0.1, situation: 'toString', ...inside }), /unknown FotMob situation/);
   assert.throws(() => mapShot({ xg: null, situation: 'RegularPlay', ...inside }), /numeric xG/);

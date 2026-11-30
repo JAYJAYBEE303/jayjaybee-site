@@ -1,0 +1,132 @@
+{
+  "statistics": {
+    "situation": {
+      "OpenPlay": {
+        "shots": 113,
+        "xG": 12.0874,
+        "against": {
+          "xG": 12.9941
+        }
+      },
+      "FromCorner": {
+        "shots": 22,
+        "xG": 2.0083,
+        "against": {
+          "xG": 2.7614
+        }
+      },
+      "SetPiece": {
+        "shots": 13,
+        "xG": 0.612,
+        "against": {
+          "xG": 1.2436
+        }
+      },
+      "DirectFreekick": {
+        "shots": 10,
+        "xG": 0.4459,
+        "against": {
+          "xG": 0.1421
+        }
+      },
+      "Penalty": {
+        "shots": 1,
+        "xG": 0.7884,
+        "against": {
+          "xG": 2.3652
+        }
+      }
+    },
+    "shotZone": {
+      "shotSixYardBox": {
+        "shots": 8,
+        "xG": 1.9223,
+        "against": {
+          "xG": 4.3993
+        }
+      },
+      "shotPenaltyArea": {
+        "shots": 93,
+        "xG": 11.9682,
+        "against": {
+          "xG": 13.1783
+        }
+      },
+      "shotOboxTotal": {
+        "shots": 58,
+        "xG": 2.0515,
+        "against": {
+          "xG": 1.9288
+        }
+      }
+    },
+    "attackSpeed": {
+      "Fast": {
+        "shots": 16,
+        "xG": 2.135,
+        "against": {
+          "xG": 3.1933
+        }
+      },
+      "Normal": {
+        "shots": 142,
+        "xG": 13.0185,
+        "against": {
+          "xG": 13.9479
+        }
+      },
+      "Standard": {
+        "shots": 1,
+        "xG": 0.7884,
+        "against": {
+          "xG": 2.3652
+        }
+      },
+      "Slow": {
+        "shots": 0,
+        "xG": 0,
+        "against": {
+          "xG": 0
+        }
+      }
+    }
+  },
+  "datesData": [
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    },
+    {
+      "isResult": true
+    }
+  ]
+}

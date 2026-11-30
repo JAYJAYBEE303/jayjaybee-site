@@ -370,3 +370,26 @@ test('applyChannelCalibration keeps the in-code values for a missing or odd tabl
   assert.deepEqual(CHANNEL_AXIS_POOLED_SD, sd);
   assert.deepEqual(CHANNEL_WEIGHTS, w);
 });
+
+// ─── Regression: one real club table (FotMob, 2025/26) ───────────────────────
+// tests/fixtures/counter-club-2025-Arsenal.json is a copy of
+// data/counter-matchup/2025/Arsenal.json as tools/counter-data/build.js wrote it
+// on 2026-11-30. Pinned here so a change to the share maths shows up as a diff
+// against real data, not only against the round-number block above.
+
+import { readFileSync } from 'node:fs';
+
+test('buildChannelProfilesByTeamId on a real FotMob club table (Arsenal 2025/26)', () => {
+  const payload = JSON.parse(readFileSync(new URL('../fixtures/counter-club-2025-Arsenal.json', import.meta.url), 'utf8'));
+  const p = buildChannelProfilesByTeamId({ Arsenal: payload }, { 1: 'Arsenal' })[1];
+  assert.equal(p.matches, 38);
+  assert.equal(p.maturity, 1);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 5e-5, `${a} vs ${b}`);
+  // set piece for = (corner 13.8799 + set piece 4.6445 + free kick 0.2972) / (that + open play 43.9417)
+  near(p.setPieceThreat.for, 18.8216 / (18.8216 + 43.9417));
+  near(p.setPieceThreat.against, 0.1749);
+  near(p.boxThreat.for, 0.9149);
+  near(p.boxThreat.against, 0.8545);
+  near(p.wideTransition.for, 0.1046);
+  near(p.wideTransition.against, 0.0911);
+});
