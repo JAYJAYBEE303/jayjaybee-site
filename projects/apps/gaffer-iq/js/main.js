@@ -19,14 +19,14 @@ import {
 } from './config.js';
 import {
   fetchBootstrap, fetchFixtures, fetchPlayerSummary, fetchLivePoints,
-  fetchLeagueXg, fetchTeamXg, ApiError,
+  fetchLeagueXg, fetchCounterIndex, fetchCounterTeam, ApiError,
 } from './api.js';
 import { normaliseSeason, normalisePlayerSummary } from './engine/normalise.js';
 import { buildScoreContext, scoreFixture, scoreOverHorizon, scorePlayer, rankPlayers } from './engine/composite.js';
 import { calcBaseDifficulty, calcHomeAwaySplit, calcVenueEffect, calcFixtureHistory } from './engine/fixtures.js';
 import { calcTeamForm, calcPlayerForm, calcPlayingLikelihood } from './engine/form.js';
 import { calcStyleProfile, calcStyleClash } from './engine/style.js';
-import { buildUnderstatSlugsByTeamId } from './engine/channel.js';
+import { buildCounterSlugsByTeamId, applyChannelCalibration } from './engine/channel.js';
 import { buildFplLeaguePayload } from './engine/fpl-league.js';
 import { pickStartingXI } from './engine/lineup.js';
 import { buildProjections } from './engine/projections.js';
@@ -112,8 +112,8 @@ let _teamXgRunId = 0;
  * state.teamXg, but this Set lives in this module and used to survive it - so
  * after a refresh every slug was skipped as "already requested" while the data
  * it guarded was gone. The result was silent: no error, no warning, the whole
- * app just dropped to the role tier for the rest of the session because the
- * channel tier had no payloads left to build from.
+ * app's counter went blank for the rest of the session because the channel
+ * tier had no payloads left to build from.
  *
  * The Set guards against duplicate IN-FLIGHT requests, so its lifetime has to
  * match the cache's rather than the page's.
@@ -193,12 +193,16 @@ async function loadInitialData({ force = false } = {}) {
       xgFresh ? Promise.resolve(null) : fetchLeagueXg(UNDERSTAT_PREV_SEASON),
       ...UNDERSTAT_HISTORY_SEASONS.map(
         season => (xgFresh ? Promise.resolve(null) : fetchLeagueXg(season))),
+      // Last: the counter-matchup manifest + calibration (static, FotMob-built).
+      xgFresh ? Promise.resolve(null) : fetchCounterIndex(),
     ]);
 
-    // The first four slots are fixed; everything after them is one history
-    // season each, in UNDERSTAT_HISTORY_SEASONS order.
+    // The first four slots are fixed, the last is the counter manifest, and
+    // everything between is one history season each, in
+    // UNDERSTAT_HISTORY_SEASONS order.
     const [bootstrapRes, fixturesRes, leagueXgRes, leagueXgPrevRes] = settled;
-    const historyResults = settled.slice(4);
+    const historyResults = settled.slice(4, -1);
+    const counterIndexRes = settled.at(-1);
 
     if (!seasonFresh) {
       if (bootstrapRes.status !== 'fulfilled') throw bootstrapRes.reason;
@@ -221,10 +225,9 @@ async function loadInitialData({ force = false } = {}) {
       // Install the FPL-derived stand-in (engine/fpl-league.js) so this season's
       // results still reach H2H and the venue window, and FPL's own season xG
       // still reaches player form. It carries `synthetic: true`, which keeps
-      // every team/{slug} and match/{id} request from being made on its
-      // strength; the 'counter matchup' stays blank (no shot data exists here).
-      // If Understat is back, the fulfilled branch above wins and nothing else
-      // changes.
+      // every match/{id} request from being made on its strength. The counter
+      // matchup does not depend on it: its data is the FotMob-built manifest
+      // below. If Understat is back, the fulfilled branch above wins.
       const season = store.getSeason();
       if (season) store.setLeagueXg(buildFplLeaguePayload(season));
       console.warn('[Gaffer IQ] Understat league xG unavailable - using an FPL-derived stand-in (results and season xG only).',
@@ -258,6 +261,19 @@ async function loadInitialData({ force = false } = {}) {
       store.setLeagueXgHistory(loaded);
     }
 
+    if (xgFresh) {
+      // Already loaded this JS lifetime.
+    } else if (counterIndexRes.status === 'fulfilled') {
+      // Calibration first: nothing has scored yet (markDataReady is below).
+      applyChannelCalibration(counterIndexRes.value.constants);
+      store.setCounterIndex(counterIndexRes.value);
+      warnCounterMatchGaps(counterIndexRes.value);
+    } else {
+      // Same non-fatal treatment: the counter stays blank and says why.
+      console.warn('[Gaffer IQ] Counter-matchup data unavailable - the counter stays blank.',
+        counterIndexRes.reason?.message ?? counterIndexRes.reason);
+    }
+
     // Prefetch first, then announce - see the note on the early-return path
     // above. Same reason, same ordering requirement.
     prefetchAllTeamXg();
@@ -272,7 +288,7 @@ async function loadInitialData({ force = false } = {}) {
 }
 
 /**
- * Fetch Understat team statistics for every team in the league once, at
+ * Fetch every club's counter-matchup shot table (data/counter-matchup) once, at
  * startup, so every module scores every team on the same counter-matchup
  * tier from the first render.
  *
@@ -281,7 +297,7 @@ async function loadInitialData({ force = false } = {}) {
  * other module pick up the same cached entry - which meant the SAME team
  * could score differently for two users, or in two tabs of the same
  * session, purely from click order rather than any real data change. 20
- * proxy calls at boot is the same order of magnitude as the existing
+ * static files at boot is the same order of magnitude as the existing
  * leagueXg fetch, so fetching every team eagerly costs little and removes
  * the inconsistency outright rather than flagging it in the UI. See design
  * spec §8 (revised 2026-08-21).
@@ -360,11 +376,37 @@ function armTeamXgDeadline() {
   }, TEAM_XG_SETTLE_TIMEOUT_MS);
 }
 
+/**
+ * Console-only cross-check of the counter manifest against FPL's results: how
+ * many matches each club's shot table covers versus how many FPL says it has
+ * played. The scheduled build runs every few hours, so a gap of a match or two
+ * just after a round is expected; a persistent one means a missed match.
+ */
+function warnCounterMatchGaps(index) {
+  const season = store.getSeason();
+  if (!season) return;
+  const played = {};
+  for (const f of season.fixtures ?? []) {
+    if (!f.played) continue;
+    played[f.homeTeamId] = (played[f.homeTeamId] ?? 0) + 1;
+    played[f.awayTeamId] = (played[f.awayTeamId] ?? 0) + 1;
+  }
+  const bySlug = Object.fromEntries((index.clubs ?? []).map(c => [c.slug, c]));
+  const slugs = buildCounterSlugsByTeamId(Object.keys(bySlug), season.teamsById);
+  for (const team of Object.values(season.teamsById)) {
+    const club = bySlug[slugs[team.id]];
+    if (!club) console.warn(`[Gaffer IQ] counter data has no shot table for ${team.name}`);
+    else if (club.matchesPlayed !== (played[team.id] ?? 0)) {
+      console.warn(`[Gaffer IQ] counter data for ${team.name} covers ${club.matchesPlayed} matches; FPL has ${played[team.id] ?? 0}`);
+    }
+  }
+}
+
 function prefetchAllTeamXg() {
   const season = store.getSeason();
   if (!season) return;
 
-  const slugs = buildUnderstatSlugsByTeamId(store.getLeagueXg(), season.teamsById);
+  const slugs = buildCounterSlugsByTeamId(store.getCounterIndex()?.clubs?.map(c => c.slug), season.teamsById);
   const dispatched = [];
   for (const slug of new Set(Object.values(slugs))) {
     if (_teamXgRequested.has(slug) || store.getTeamXg(slug)) continue;
@@ -384,7 +426,7 @@ function prefetchAllTeamXg() {
 
   const runId = _teamXgRunId;
   for (const slug of dispatched) {
-    fetchTeamXg(slug)
+    fetchCounterTeam(slug)
       .then((data) => {
         store.setTeamXg(slug, data);
       })
@@ -539,10 +581,10 @@ window.__refresh  = () => { store.clearCache(); resetTeamXgPrefetch(); loadIniti
 
 window.__engine = {
   // `overrides` lets a console session build a context with any option
-  // replaced - e.g. context({ teamXgBySlug: {} }) forces the role tier, which
-  // is how the channel-vs-role before/after comparison is captured now that
-  // the boot-time prefetch (prefetchAllTeamXg) puts every team on the channel
-  // tier from first paint. Accepts a bare number for the long-standing
+  // replaced - e.g. context({ teamXgBySlug: {} }) blanks the counter, which is
+  // how a with/without-counter comparison is captured now that the boot-time
+  // prefetch (prefetchAllTeamXg) puts every team on the channel tier from
+  // first paint. Accepts a bare number for the long-standing
   // context(gw) call shape.
   context(gwOverride, overrides = {}) {
     const season = store.getSeason();

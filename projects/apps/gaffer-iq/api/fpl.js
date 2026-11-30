@@ -44,12 +44,14 @@ const ALLOWED_PATTERNS = [
 
 // ─── Understat allowlist (Phase 3A, endpoints fixed Phase 3B) ──────────────
 // Understat exposes no PUBLIC REST API, but its own site fetches match data
-// from internal JSON endpoints (getLeagueData / getTeamData) rather than
+// from internal JSON endpoints (getLeagueData) rather than
 // embedding it in page HTML - confirmed live: the page HTML understat.com
 // serves today has zero embedded JSON, and both endpoints 404 without an
 // explicit season, so a season is REQUIRED on every path, no bare/implicit
-// "current season" form. Client-facing path stays `league/EPL/{season}` /
-// `team/{slug}/{season}` - only the upstream URL this maps to (below) changed.
+// "current season" form. Client-facing path stays `league/EPL/{season}` -
+// only the upstream URL this maps to (below) changed. The per-team
+// `team/{slug}/{season}` path is gone: the counter-matchup reads static
+// FotMob-built files (data/counter-matchup) instead.
 //
 // Cache policy for the two season-scoped entries is computed per request by
 // seasonCache() below rather than being a fixed string, because a finished
@@ -57,7 +59,7 @@ const ALLOWED_PATTERNS = [
 const UNDERSTAT_FINISHED_SEASON_CACHE = 'public, max-age=31536000, s-maxage=31536000, immutable';
 const UNDERSTAT_LIVE_SEASON_CACHE     = 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400';
 
-// Cache-Control for a season-scoped Understat path (league or team).
+// Cache-Control for a season-scoped Understat path (league).
 //
 // A FINISHED season is immutable: the 2021/22 campaign will never gain another
 // match. Those payloads were nonetheless being re-fetched every hour, forever,
@@ -102,8 +104,6 @@ function seasonCache(path) {
 const ALLOWED_UNDERSTAT_PATTERNS = [
   // Full league - every PL club's match-by-match history for one season.
   { name: 'leagueEpl',  pattern: /^league\/EPL\/\d{4}$/,      cacheFor: seasonCache },
-  // Single-team season - e.g. team/Arsenal/2025. Slug uses underscores.
-  { name: 'teamSeason', pattern: /^team\/[A-Za-z_]+\/\d{4}$/, cacheFor: seasonCache },
   // Single match - e.g. match/31180. Unlike the two endpoints above this is a
   // real HTML page, not a JSON endpoint: Understat SERVER-RENDERS the match
   // timeline (every goal, card and substitution with its minute) into the
@@ -250,18 +250,15 @@ async function handleUnderstat(res, path) {
     return sendError(res, 400, 'Path not in Understat allowlist');
   }
 
-  // path is already allowlist-validated above (league/EPL/{season} or
-  // team/{slug}/{season}) - reshape to the real internal endpoint. Understat's
-  // own convention: 'league/EPL/2025' -> 'getLeagueData/EPL/2025',
-  // 'team/Arsenal/2025' -> 'getTeamData/Arsenal/2025'.
+  // path is already allowlist-validated above (league/EPL/{season}) - reshape
+  // to the real internal endpoint. Understat's own convention:
+  // 'league/EPL/2025' -> 'getLeagueData/EPL/2025'.
   // match/{id} is already a real page URL and takes no rewrite.
   const upstreamPath = path.startsWith('league/')
     ? path.replace(/^league\//, 'getLeagueData/')
-    : path.startsWith('team/')
-      ? path.replace(/^team\//, 'getTeamData/')
-      : path.startsWith('matchdata/')
-        ? path.replace(/^matchdata\//, 'getMatchData/')
-        : path;
+    : path.startsWith('matchdata/')
+      ? path.replace(/^matchdata\//, 'getMatchData/')
+      : path;
 
   const wantsHtml = Boolean(match.html);
 
@@ -323,13 +320,11 @@ async function handleUnderstat(res, path) {
 }
 
 /**
- * Understat's real endpoints return { teams, players, dates } (league) or
- * { statistics, players, dates } (team) - renamed here to the {teamsData,
- * playersData, datesData} shape the client (js/engine/style.js, form.js) has
- * always consumed, so the Phase 3A→3B upstream-schema migration is fully
- * contained to this proxy and no client code needed to change. `statistics`
- * (team endpoint only, no league equivalent) passes through unrenamed - the
- * client doesn't currently read it, kept only for forward compatibility.
+ * Understat's real league endpoint returns { teams, players, dates } - renamed
+ * here to the {teamsData, playersData, datesData} shape the client
+ * (js/engine/style.js, form.js) has always consumed, so the Phase 3A→3B
+ * upstream-schema migration is fully contained to this proxy and no client
+ * code needed to change.
  *
  * @param {object} raw
  * @returns {object}

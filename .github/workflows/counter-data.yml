@@ -51,7 +51,7 @@ jobs:
         env:
           INPUT_SEASON: ${{ inputs.season }}
         run: |
-          season="${INPUT_SEASON:-$(node -e "import('./js/config.js').then(c => console.log(c.UNDERSTAT_SEASON))")}"
+          season="${INPUT_SEASON:-$(node -e "import('./js/config.js').then(c => console.log(c.CURRENT_SEASON))")}"
           [[ "$season" =~ ^[0-9]{4}$ ]] || { echo "bad season: $season"; exit 1; }
           echo "value=$season" >> "$GITHUB_OUTPUT"
 

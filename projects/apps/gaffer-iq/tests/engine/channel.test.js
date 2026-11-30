@@ -6,38 +6,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildUnderstatSlugsByTeamId } from '../../js/engine/channel.js';
+import { buildCounterSlugsByTeamId } from '../../js/engine/channel.js';
 
-const leagueXg = { teamsData: {
-  83:  { id: '83',  title: 'Arsenal' },
-  88:  { id: '88',  title: 'Manchester City' },
-  229: { id: '229', title: 'Wolverhampton Wanderers' },
-} };
+// Slugs as tools/counter-data/build.js writes them: the FPL club name, letters
+// and underscores only (data/counter-matchup/{season}/index.json).
+const SLUGS = ['Arsenal', 'Man_City', 'Wolves', 'Nottm_Forest', 'Brighton'];
 
 const teamsById = {
-  1:  { id: 1,  name: 'Arsenal',   shortName: 'ARS' },
-  13: { id: 13, name: 'Man City',  shortName: 'MCI' },
-  20: { id: 20, name: 'Wolves',    shortName: 'WOL' },
+  1:  { id: 1,  name: 'Arsenal',          shortName: 'ARS' },
+  13: { id: 13, name: 'Manchester City',  shortName: 'MCI' },   // display-corrected name
+  20: { id: 20, name: 'Wolves',           shortName: 'WOL' },
+  16: { id: 16, name: "Nott'm Forest",    shortName: 'NFO' },
+  5:  { id: 5,  name: 'Brighton',         shortName: 'BHA' },
 };
 
-test('buildUnderstatSlugsByTeamId maps FPL ids to Understat slugs', () => {
-  const out = buildUnderstatSlugsByTeamId(leagueXg, teamsById);
-  assert.equal(out[1], 'Arsenal');
+test('buildCounterSlugsByTeamId maps FPL ids to counter-data slugs by club name', () => {
+  assert.deepEqual(buildCounterSlugsByTeamId(SLUGS, teamsById),
+    { 1: 'Arsenal', 13: 'Man_City', 20: 'Wolves', 16: 'Nottm_Forest', 5: 'Brighton' });
 });
 
-test('buildUnderstatSlugsByTeamId converts spaces to underscores', () => {
-  const out = buildUnderstatSlugsByTeamId(leagueXg, teamsById);
-  assert.equal(out[13], 'Manchester_City');
-  assert.equal(out[20], 'Wolverhampton_Wanderers');
+test('buildCounterSlugsByTeamId returns {} without slugs', () => {
+  assert.deepEqual(buildCounterSlugsByTeamId(null, teamsById), {});
+  assert.deepEqual(buildCounterSlugsByTeamId([], teamsById), {});
 });
 
-test('buildUnderstatSlugsByTeamId returns {} without a league payload', () => {
-  assert.deepEqual(buildUnderstatSlugsByTeamId(null, teamsById), {});
-});
-
-test('buildUnderstatSlugsByTeamId omits teams it cannot match', () => {
-  const out = buildUnderstatSlugsByTeamId(leagueXg, { 9: { id: 9, name: 'Some New Club', shortName: 'SNC' } });
-  assert.equal(out[9], undefined);
+test('buildCounterSlugsByTeamId omits teams it cannot match', () => {
+  const out = buildCounterSlugsByTeamId(SLUGS, { 9: { id: 9, name: 'Some New Club', shortName: 'SNC' } });
+  assert.deepEqual(out, {});
 });
 
 import { buildChannelProfile } from '../../js/engine/channel.js';
@@ -102,11 +97,11 @@ test('buildChannelProfile no longer nulls a thin profile - it scales it', () => 
   thin.situation.FromCorner.shots = 5;
   thin.situation.SetPiece.shots = 2;
   thin.situation.DirectFreekick.shots = 1;
-  const p = buildChannelProfile(thin);
+  const p = buildChannelProfile(thin, 3);
   assert.equal(p.hasChannelAxes, true);
   assert.ok(Math.abs(p.setPieceThreat.for - 0.25) < 1e-9);
-  // 28 of 120 shots
-  assert.ok(Math.abs(p.maturity - (28 / 120)) < 1e-9);
+  // Maturity counts MATCHES (3 of CHANNEL_MATURITY_FULL_MATCHES = 10), not shots.
+  assert.ok(Math.abs(p.maturity - 0.3) < 1e-9);
 });
 
 test('buildChannelProfile handles a missing statistics block', () => {
@@ -249,13 +244,13 @@ test('channelPersonnelFactor is a neutral 1.0 when the unit is empty', () => {
   assert.equal(channelPersonnelFactor(squad, {}, 'boxThreat', chainCtx), 1);
 });
 
-// ─── Maturity ramp (2026-08-21) ──────────────────────────────────────────────
-// MIN_CHANNEL_SHOTS stopped being an on/off bar and became the TOP of a ramp:
-// a thin profile still scores, it just barely counts toward the composite.
+// ─── Maturity ramp (2026-08-21, revised to matches played) ───────────────────
+// A ramp, not a gate: a thin profile still scores, it just barely counts toward
+// the composite. maturity = matchesPlayed / CHANNEL_MATURITY_FULL_MATCHES (10).
 
-test('buildChannelProfile reports maturity 1 at or above the full-evidence bar', () => {
-  // 400 situation shots, well past CHANNEL_MATURITY_FULL_SHOTS (120)
-  assert.equal(buildChannelProfile(statistics).maturity, 1);
+test('buildChannelProfile reports maturity 1 at the full-evidence bar of 10 matches', () => {
+  assert.equal(buildChannelProfile(statistics, 10).maturity, 1);
+  assert.equal(buildChannelProfile(statistics).maturity, 0);   // matches unknown -> no weight
 });
 
 test('buildChannelProfile scores a thin profile instead of nulling it', () => {
@@ -264,8 +259,8 @@ test('buildChannelProfile scores a thin profile instead of nulling it', () => {
   thin.situation.FromCorner.shots = 2;
   thin.situation.SetPiece.shots = 1;
   thin.situation.DirectFreekick.shots = 0;
-  const p = buildChannelProfile(thin);
-  // 12 of 120 shots -> maturity 0.1, but the shares are still real numbers.
+  const p = buildChannelProfile(thin, 1);
+  // 1 of 10 matches -> maturity 0.1, but the shares are still real numbers.
   assert.equal(p.hasChannelAxes, true);
   assert.ok(Math.abs(p.maturity - 0.1) < 1e-9);
   assert.ok(Math.abs(p.setPieceThreat.for - 0.25) < 1e-9);
@@ -274,7 +269,7 @@ test('buildChannelProfile scores a thin profile instead of nulling it', () => {
 test('buildChannelProfile clamps maturity to 1, never above', () => {
   const fat = JSON.parse(JSON.stringify(statistics));
   fat.situation.OpenPlay.shots = 5000;
-  assert.equal(buildChannelProfile(fat).maturity, 1);
+  assert.equal(buildChannelProfile(fat, 38).maturity, 1);
 });
 
 test('buildChannelProfile reports maturity 0 for a missing statistics block', () => {
@@ -298,7 +293,7 @@ test('buildChannelProfilesByTeamId keeps thin profiles now that they score', () 
   thin.situation.FromCorner.shots = 2;
   thin.situation.SetPiece.shots = 1;
   thin.situation.DirectFreekick.shots = 0;
-  const out = buildChannelProfilesByTeamId({ Leeds: { statistics: thin } }, { 3: 'Leeds' });
+  const out = buildChannelProfilesByTeamId({ Leeds: { statistics: thin, datesData: [{ isResult: true }] } }, { 3: 'Leeds' });
   assert.equal(out[3].hasChannelAxes, true);
   assert.ok(Math.abs(out[3].maturity - 0.1) < 1e-9);
 });
@@ -343,15 +338,35 @@ test('calcChannelCounter is not estimated when axes exist, however thin', () => 
   assert.ok(out.value > 0);
 });
 
-// ─── Stand-in payloads must never drive Understat requests ───────────────────
 
-test('buildUnderstatSlugsByTeamId returns {} for a synthetic payload', () => {
-  // The FPL-derived stand-in (engine/fpl-league.js) names clubs but is not
-  // Understat: resolving slugs from it would fire 20 team/{slug} requests.
-  assert.deepEqual(buildUnderstatSlugsByTeamId({ ...leagueXg, synthetic: true }, teamsById), {});
+// ─── Calibration from data/counter-matchup/constants.json ───────────────────
+
+import { applyChannelCalibration } from '../../js/engine/channel.js';
+import { CHANNEL_AXIS_POOLED_SD, CHANNEL_WEIGHTS } from '../../js/config.js';
+
+test('applyChannelCalibration replaces the in-code pooled SDs and weights', () => {
+  const sd = { ...CHANNEL_AXIS_POOLED_SD };
+  const w = { ...CHANNEL_WEIGHTS };
+  try {
+    applyChannelCalibration({
+      pooledSd: { setPieceThreat: 0.05, wideTransition: 0.04, boxThreat: 0.03, extra: 9 },
+      weights: { setPieceThreat: 0.5, wideTransition: 0.15, boxThreat: 0.2 },
+    });
+    assert.deepEqual(CHANNEL_AXIS_POOLED_SD, { setPieceThreat: 0.05, wideTransition: 0.04, boxThreat: 0.03 });
+    assert.deepEqual(CHANNEL_WEIGHTS, { setPieceThreat: 0.5, wideTransition: 0.15, boxThreat: 0.2 });
+  } finally {
+    Object.assign(CHANNEL_AXIS_POOLED_SD, sd);
+    Object.assign(CHANNEL_WEIGHTS, w);
+  }
 });
 
-test('buildUnderstatSlugsByTeamId still resolves a real payload when synthetic is false', () => {
-  const out = buildUnderstatSlugsByTeamId({ ...leagueXg, synthetic: false }, teamsById);
-  assert.equal(out[1], 'Arsenal');
+test('applyChannelCalibration keeps the in-code values for a missing or odd table', () => {
+  const sd = { ...CHANNEL_AXIS_POOLED_SD };
+  const w = { ...CHANNEL_WEIGHTS };
+  applyChannelCalibration(null);
+  applyChannelCalibration({ pooledSd: { setPieceThreat: 0, wideTransition: 0.04, boxThreat: 0.03 },
+    weights: { setPieceThreat: 0.5, wideTransition: '0.3', boxThreat: 0.2 } });
+  applyChannelCalibration({ pooledSd: { setPieceThreat: 0.05 } });
+  assert.deepEqual(CHANNEL_AXIS_POOLED_SD, sd);
+  assert.deepEqual(CHANNEL_WEIGHTS, w);
 });

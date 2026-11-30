@@ -1146,7 +1146,8 @@ export const PROXY_BASE = '/api/fpl';
 // Bump both of these every close season (this file has no automatic
 // "current season" derivation - same manual-maintenance category as
 // PL_SEASONS above, which needs the same yearly addition).
-export const UNDERSTAT_SEASON       = '2026';  // this season (2026/27)
+export const CURRENT_SEASON         = '2026';  // this season (2026/27) - counter-matchup data too
+export const UNDERSTAT_SEASON       = CURRENT_SEASON;
 export const UNDERSTAT_PREV_SEASON  = '2025';  // last completed season (2025/26)
 // Older seasons, fetched ONLY to deepen the head-to-head record (engine/h2h.js,
 // and through its shared collector calcFixtureHistory's cross-season window).

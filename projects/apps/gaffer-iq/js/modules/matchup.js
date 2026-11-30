@@ -34,7 +34,7 @@ import {
 } from '../engine/counter.js';
 import { groupPerGwSlots, pendingFixturesForTeam } from '../engine/fixtures.js';
 import { invert, clamp } from '../util.js';
-import { counterNoticeHTML } from './counterNotice.js';
+import { counterNoticeHTML, counterSourceHTML } from './counterNotice.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -283,7 +283,7 @@ const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
  * Is every input to `team`'s score for this fixture in yet?
  *
  * A CompositeScore blends counter-matchup, which cannot be computed until BOTH
- * teams' Understat payloads have landed in the boot-time prefetch - so a score
+ * teams' counter shot tables have landed in the boot-time prefetch - so a score
  * shown before then is provisional and will rewrite itself when they do. This
  * is the test behind every skeleton on this page: both sides of the fixture,
  * not just the card's own team, because the metric reads the pairing.
@@ -430,7 +430,7 @@ function findFixtureId(team, entry) {
  */
 function counterMatchupTooltip(m) {
   if (typeof m.value !== 'number') {
-    return 'No Understat shot data published for these teams yet, so this metric '
+    return 'No shot data for these teams yet, so this metric '
          + 'is not scoring and contributes nothing to the total. The rows below '
          + 'will fill in once matches have been played.';
   }
@@ -588,12 +588,12 @@ const STYLE_RULE_LABELS = {
  * @param {string} key          pairing key, for CHANNEL_PHASE_NOUN
  * @param {'attacking'|'defending'} perspective
  * @param {boolean} isChannel   channel tier (shares) vs retired position tier
- * @param {boolean} hasValue    false when Understat has not published yet
+ * @param {boolean} hasValue    false when there is no shot data for it yet
  */
 function buildPairingExplainer(p, key, perspective, isChannel, hasValue) {
   if (!hasValue) {
     return `<p class="counter-pairing-info__note">`
-         + `No Understat data for this axis yet - the row fills in once the`
+         + `No shot data for this axis yet - the row fills in once the`
          + ` season's shot data covers it. It contributes nothing to the score`
          + ` until then.</p>`;
   }
@@ -1115,10 +1115,13 @@ function countersHTML(m) {
     : donutKey() + '<div class="ctr">' + (awayLeads(m)
       ? counterBlock(away, home, 0, settled) + counterBlock(home, away, 3, settled)
       : counterBlock(home, away, 0, settled) + counterBlock(away, home, 3, settled)) + '</div>';
-  // The bar sits ABOVE the section and appears only while Understat is down.
-  return counterNoticeHTML(store.getLeagueXg())
+  // The bar sits ABOVE the section and appears only while the counter data is
+  // unavailable; the source line sits under it once the data has loaded.
+  const index = store.getCounterIndex();
+  return counterNoticeHTML(index)
     + sec('detail', 'Detail', 'Counter-matchups',
-      `Each attack/defence pair splits 100 ${infoButton('donut', copy('donut'), 'how to read the donuts')}`, body);
+      `Each attack/defence pair splits 100 ${infoButton('donut', copy('donut'), 'how to read the donuts')}`, body)
+    + counterSourceHTML(index);
 }
 
 // ─── Render: outlook (Horizon) ────────────────────────────────────────────────

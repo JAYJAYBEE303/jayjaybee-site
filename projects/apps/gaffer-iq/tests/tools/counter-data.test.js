@@ -18,6 +18,7 @@ import {
 } from '../../tools/counter-data/lib.js';
 import { leagueMatches, matchShots, get, findKey } from '../../tools/counter-data/fotmob.js';
 import { buildChannelProfilesByTeamId } from '../../js/engine/channel.js';
+import { readFileSync } from 'node:fs';
 
 const inside = { isFromInsideBox: true, x: 95, y: 34 };
 const outside = { isFromInsideBox: false, x: 80, y: 30 };
@@ -201,6 +202,46 @@ test('matchShots reads the API shot map and keeps only the fields the build uses
   const r = await matchShots('42', opts(f));
   assert.equal(r.via, 'api');
   assert.deepEqual(r.shots, [{ teamId: 1, xg: 0.12, situation: 'RegularPlay', x: 95, y: 34, isFromInsideBox: true, isOwnGoal: false }]);
+});
+
+test('matchShots skips per-player shotmap arrays and reads the match-level one (real matchDetails layout)', async () => {
+  const body = { content: {
+    matchFacts: { playerOfTheMatch: { shotmap: [{ ...SHOT, expectedGoals: 9 }] } },
+    playerStats: { 1: { shotmap: [] } },
+    shotmap: { shots: [SHOT], Periods: {} },
+  } };
+  const f = fakeFetch({ matchDetails: { status: 200, body: JSON.stringify(body) } });
+  const r = await matchShots('42', opts(f));
+  assert.equal(r.via, 'api');
+  assert.deepEqual(r.shots.map(s => s.xg), [0.12]);
+});
+
+test('REAL fixture (tests/fixtures/fotmob-match.json): bucket totals checked by hand', async () => {
+  const body = readFileSync(new URL('../fixtures/fotmob-match.json', import.meta.url), 'utf8');
+  const { shots, via } = await matchShots('4813374', opts(fakeFetch({ matchDetails: { status: 200, body } })));
+  assert.equal(via, 'api');
+  assert.equal(shots.length, 8);
+  // Liverpool 8650 (home) -> 1, AFC Bournemouth 8678 -> 2. Expected values are
+  // sums of the shots' xG at 4 dp, worked out from the fixture by hand.
+  const out = aggregate([{ id: '4813374', homeId: 8650, awayId: 8678, shots }], { 8650: 1, 8678: 2 });
+  const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 3e-4, `${what}: ${actual} vs ${expected}`);
+  const L = out[1].statistics;
+  const B = out[2].statistics;
+  near(L.situation.OpenPlay.xG, 0.0209 + 0.3391 + 0.1273, 'LIV open play');      // 2 regular + fast break
+  near(L.situation.SetPiece.xG, 0.0200 + 0.0492, 'LIV set piece');               // throw-in (D-1) + set piece
+  near(L.attackSpeed.Fast.xG, 0.1273, 'LIV fast');
+  near(L.attackSpeed.Normal.xG, 0.0209 + 0.3391 + 0.0200 + 0.0492, 'LIV normal');
+  near(L.shotZone.shotSixYardBox.xG, 0.3391, 'LIV six-yard');                     // x 99.50, y 32.70
+  near(L.shotZone.shotPenaltyArea.xG, 0.1273 + 0.0200 + 0.0492, 'LIV area');
+  near(L.shotZone.shotOboxTotal.xG, 0.0209, 'LIV outside box');
+  near(B.situation.FromCorner.xG, 0.1058, 'BOU corner');
+  near(B.situation.DirectFreekick.xG, 0.0367, 'BOU free kick');
+  near(B.situation.OpenPlay.xG, 0.2079, 'BOU open play');
+  near(B.attackSpeed.Fast.xG, 0.2079, 'BOU fast');
+  near(B.shotZone.shotSixYardBox.xG, 0.1058, 'BOU six-yard');                     // x 100.16, y 27.61
+  near(B.shotZone.shotOboxTotal.xG, 0.0367 + 0.2079, 'BOU outside box');
+  near(B.situation.OpenPlay.against.xG, 0.0209 + 0.3391 + 0.1273, 'BOU conceded open play');
+  assert.equal(L.situation.Penalty.xG, 0);
 });
 
 test('matchShots falls back to the page __NEXT_DATA__ when the API is refused', async () => {

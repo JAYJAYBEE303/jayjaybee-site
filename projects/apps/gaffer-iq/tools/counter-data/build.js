@@ -11,7 +11,7 @@
  *
  *   node tools/counter-data/build.js [--season 2026] [--full] [--calibrate]
  *
- * --season  start year, '2026' = 2026/27. Default: UNDERSTAT_SEASON.
+ * --season  start year, '2026' = 2026/27. Default: CURRENT_SEASON.
  * --full    refetch every finished match, ignoring the cache.
  * --calibrate  derive pooled SDs and decision D-1 from this season.
  *
@@ -27,7 +27,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
 import {
-  UNDERSTAT_SEASON, UNDERSTAT_PREV_SEASON, CHANNEL_WEIGHTS, CHANNEL_AXIS_POOLED_SD,
+  CURRENT_SEASON, UNDERSTAT_PREV_SEASON, CHANNEL_WEIGHTS, CHANNEL_AXIS_POOLED_SD,
   CHANNEL_MATURITY_FULL_MATCHES,
 } from '../../js/config.js';
 import { parseCsv } from '../minutes/lib.js';
@@ -44,7 +44,7 @@ const UNDERSTAT_2025 = {
 
 const { values: args } = parseArgs({
   options: {
-    season: { type: 'string', default: UNDERSTAT_SEASON },
+    season: { type: 'string', default: CURRENT_SEASON },
     full: { type: 'boolean', default: false },
     calibrate: { type: 'boolean', default: false },
   },

@@ -7,14 +7,14 @@
  * See ARCHITECTURE.md §6 (caching) and CONVENTIONS.md §8 (event naming).
  */
 
-// The ONE engine import this file makes. buildUnderstatSlugsByTeamId is a pure
+// The ONE engine import this file makes. buildCounterSlugsByTeamId is a pure
 // lookup builder over payloads the store already holds, and isTeamScoreSettled
-// (below) needs the same team-id → Understat-slug mapping the engine uses to
+// (below) needs the same team-id → counter-data slug mapping the engine uses to
 // decide which payload feeds which team. Re-deriving that mapping in every
 // module that wants to ask "is this team's score final yet?" is how the two
 // would drift apart, so the question is answered here, once, against the same
 // function the scoring path uses.
-import { buildUnderstatSlugsByTeamId } from './engine/channel.js';
+import { buildCounterSlugsByTeamId } from './engine/channel.js';
 import { SEASON_MAX_AGE_MS } from './config.js';
 
 // Bump the version suffix when the normalised model shape changes - old
@@ -54,6 +54,10 @@ const state = {
   // failed to fetch are simply absent, never null.
   leagueXgHistory: [],
   teamXg: {},
+  // This season's counter-data manifest (api.js fetchCounterIndex): which club
+  // shot tables exist, when they were built, and the calibration. null until
+  // loaded, and for the session when it fails - the counter then stays blank.
+  counterIndex: null,
   // Understat team-xG PREFETCH BOOKKEEPING (not data - see teamXg above for
   // that). Every team's payload feeds the counter-matchup metric, which is a
   // weighted component of CompositeScore, so a score computed before its
@@ -237,6 +241,9 @@ function setLeagueXgHistory(list) {
   state.leagueXgHistory = Array.isArray(list) ? list.filter(Boolean) : [];
 }
 
+function getCounterIndex() { return state.counterIndex; }
+function setCounterIndex(index) { state.counterIndex = index; }
+
 function setTeamXg(teamSlug, data) {
   state.teamXg[teamSlug] = data;
 }
@@ -304,11 +311,11 @@ function settleAllTeamXg() {
   return stranded;
 }
 
-// Cached team-id → Understat-slug map, plus the leagueXg payload it was built
-// from. buildUnderstatSlugsByTeamId walks the whole league payload, and
+// Cached team-id → counter-data slug map, plus the manifest it was built
+// from. buildCounterSlugsByTeamId walks every club name, and
 // isTeamScoreSettled is called once per rendered score chip - several hundred
 // times per Ranker render - so rebuilding it per call is not viable. Keyed by
-// payload IDENTITY rather than a dirty flag: leagueXg and season are each
+// payload IDENTITY rather than a dirty flag: counterIndex and season are each
 // written exactly once per load, so a reference check is both sufficient and
 // impossible to forget to invalidate.
 let _slugCacheKey = null;
@@ -316,13 +323,13 @@ let _slugCacheSeason = null;
 let _slugCacheValue = {};
 
 function slugsByTeamId() {
-  const leagueXg = state.leagueXg;
-  const season   = state.season;
-  if (leagueXg !== _slugCacheKey || season !== _slugCacheSeason) {
-    _slugCacheKey = leagueXg;
+  const index  = state.counterIndex;
+  const season = state.season;
+  if (index !== _slugCacheKey || season !== _slugCacheSeason) {
+    _slugCacheKey = index;
     _slugCacheSeason = season;
     _slugCacheValue = season
-      ? buildUnderstatSlugsByTeamId(leagueXg, season.teamsById)
+      ? buildCounterSlugsByTeamId(index?.clubs?.map(c => c.slug), season.teamsById)
       : {};
   }
   return _slugCacheValue;
@@ -333,7 +340,7 @@ function slugsByTeamId() {
  *
  * True once the team's Understat payload has settled - or once it is known
  * that no payload is coming for it at all, which is the case for any team the
- * slug mapping cannot resolve (buildUnderstatSlugsByTeamId does not always
+ * slug mapping cannot resolve (buildCounterSlugsByTeamId does not always
  * map all 20 - see the Coventry note in config.js's club-name aliases). A
  * team with no slug is at its final tier already, so treating it as unsettled
  * would leave its scores skeletoned for ever.
@@ -466,6 +473,7 @@ function setError(err) {
   // and will be re-fetched on demand after a successful reload.
   state.season = null;
   state.leagueXg = null;
+  state.counterIndex = null;
   state.leagueXgPrev = null;
   state.leagueXgHistory = [];
   state.live = {};
@@ -486,6 +494,7 @@ function clearCache() {
   state.leagueXg = null;
   state.leagueXgPrev = null;
   state.leagueXgHistory = [];
+  state.counterIndex = null;
   state.teamXg = {};
   // Must reset alongside the payloads they describe: a stale dispatched flag
   // with an empty pending set would report every score as settled through the
@@ -543,12 +552,12 @@ export const store = {
   getSeason, getTeams, getTeam, getPlayers, getPlayer,
   getFixtures, getFixture, getPositions, getEvents,
   getCurrentGw, getNextGw, getUpcomingGw, getPlayerSummary, getAllPlayerSummaries,
-  getLeagueXg, getLeagueXgPrev, getLeagueXgHistory, getTeamXg, getAllTeamXg,
+  getLeagueXg, getLeagueXgPrev, getLeagueXgHistory, getTeamXg, getAllTeamXg, getCounterIndex,
   isTeamScoreSettled, isTeamXgSettled,
   getLive, getMatchDetail,
   getActiveHorizon, getActiveModule, getSquad, getSquadPicks, getSavedXi,
   getError, getLastRefreshAt, isFresh, isSeasonExpired,
-  setSeason, setPlayerSummary, setLeagueXg, setLeagueXgPrev, setLeagueXgHistory, setTeamXg,
+  setSeason, setPlayerSummary, setLeagueXg, setLeagueXgPrev, setLeagueXgHistory, setTeamXg, setCounterIndex,
   markTeamXgRequested, settleTeamXg, settleAllTeamXg,
   setLive, setMatchDetail,
   setActiveHorizon, setActiveModule, setSquad, setSquadPicks, setError, markDataReady,

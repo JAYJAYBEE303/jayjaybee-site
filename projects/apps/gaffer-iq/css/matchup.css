@@ -159,6 +159,7 @@
   .alert p { margin: 0; font: 600 14px/1.35 var(--font-sans); }
   .alert b { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
   .alert + .pn { padding-top: var(--space-5); }
+  .src-note { margin: var(--space-2) 0 0; font-size: 12px; color: var(--color-muted); }
 
   /* reveal */
   [data-rv] { opacity: 0; transform: translateY(8px); transition: opacity 380ms var(--ease-out), transform 380ms var(--ease-out); }
