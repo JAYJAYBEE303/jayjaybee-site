@@ -1,2 +1,6 @@
 # tools/counter-data/build.js shot-map cache (raw-ish FotMob data, never committed)
 .cache/
+
+# The repo root ignores *Aston* (unrelated private files); Aston Villa's counter
+# tables must still ship, or the club's counter is blank in production.
+!data/counter-matchup/**/*Aston*
