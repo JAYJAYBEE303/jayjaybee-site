@@ -83,6 +83,9 @@ export async function leagueMatches(season, opts) {
   const res = await get(`${BASE}/api/data/leagues?id=${PL_LEAGUE_ID}&season=${encodeURIComponent(label)}`, opts);
   const all = findKey(asJson(res), 'allMatches');
   if (!Array.isArray(all)) throw new Error(`FotMob league list: no allMatches array (${head(res)})`);
+  // A 20-club double round robin. Anything else is a partial list (findKey
+  // reached the wrong block) and would build quietly from too few matches.
+  if (all.length !== 380) throw new Error(`FotMob league list: ${all.length} matches, expected 380`);
   return all.map((m) => {
     if (!m?.id || !m.home?.id || !m.away?.id) throw new Error(`FotMob league list: odd row ${JSON.stringify(m).slice(0, 200)}`);
     return {
@@ -110,9 +113,13 @@ function trimShot(s) {
   };
 }
 
+const refused = (r) => r.status === 403 || r.status === 429;
+let refusedRun = 0;
+
 /**
  * One match's shot map: the JSON API first, then the match page's
- * __NEXT_DATA__. Throws when both answer 403 (blocked: stop, don't push on).
+ * __NEXT_DATA__. Throws when both answer 403, or when 3 matches in a row end
+ * without a shot map after a 403/429 (FotMob is refusing: stop, don't push on).
  *
  * @param {string} matchId
  * @returns {Promise<{shots: object[]|null, via: 'api'|'next_data'|null}>}
@@ -121,13 +128,16 @@ function trimShot(s) {
 export async function matchShots(matchId, opts) {
   const api = await get(`${BASE}/api/data/matchDetails?matchId=${matchId}`, opts);
   const apiShots = findKey(findKey(asJson(api), 'shotmap'), 'shots');
-  if (Array.isArray(apiShots)) return { shots: apiShots.map(trimShot), via: 'api' };
+  if (Array.isArray(apiShots)) { refusedRun = 0; return { shots: apiShots.map(trimShot), via: 'api' }; }
 
   const page = await get(`${BASE}/match/${matchId}`, opts);
   if (api.status === 403 && page.status === 403) {
     throw new Error(`FotMob blocked match ${matchId}: API ${head(api)} / page ${head(page)}`);
   }
   const pageShots = findKey(findKey(page.status === 200 ? parseNextData(page.body) : null, 'shotmap'), 'shots');
-  if (Array.isArray(pageShots)) return { shots: pageShots.map(trimShot), via: 'next_data' };
+  if (Array.isArray(pageShots)) { refusedRun = 0; return { shots: pageShots.map(trimShot), via: 'next_data' }; }
+  if ((refused(api) || refused(page)) && ++refusedRun >= 3) {
+    throw new Error(`FotMob refusing: 3 matches in a row without a shot map, last ${matchId}: API ${head(api)} / page ${head(page)}`);
+  }
   return { shots: null, via: null, why: `API ${head(api)} / page ${head(page)}` };
 }

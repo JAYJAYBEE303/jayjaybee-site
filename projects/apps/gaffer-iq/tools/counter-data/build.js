@@ -96,7 +96,8 @@ const records = [];
 let fetched = 0;
 for (const m of finished) {
   const file = new URL(`${m.id}.json`, CACHE);
-  let rec = args.full ? null : await readJson(file);
+  // A cache file truncated by a cancelled job is refetched, not fatal.
+  let rec = args.full ? null : await readJson(file).catch(() => null);
   if (!rec) {
     const { shots, via, why } = await matchShots(m.id);
     rec = { id: m.id, homeId: m.homeId, awayId: m.awayId, via, shots };
@@ -122,7 +123,16 @@ if (failures.length) fail(failures);
 const prevConstants = await readJson(CONSTANTS);
 let throwIns = prevConstants?.decisions?.throwIns ?? 'SetPiece';
 let variants = null;
-if (args.calibrate) {
+// PARTIAL mode (brief §5.4.7): a season other than the last finished one is in
+// progress, so its calibration is provisional - and a provisional calibration
+// never replaces a full-season one. D-1 is re-decided only when constants.json
+// will record it, so the club files and constants never disagree.
+const provisional = season !== UNDERSTAT_PREV_SEASON;
+const calibrating = args.calibrate && !(provisional && prevConstants && !prevConstants.provisional);
+if (args.calibrate && !calibrating) {
+  console.log('calibration skipped: constants.json holds a full-season calibration; a provisional one never replaces it');
+}
+if (calibrating) {
   // Decision D-1. No Understat per-club cache exists in the repo, so the
   // variant whose league set-piece mean sits closer to Understat 2025's wins.
   variants = {};
@@ -161,23 +171,18 @@ manifest.generatedAt = !changed && sameIndex ? prevIndex.generatedAt : new Date(
 await writeIfChanged(indexUrl, json(manifest));
 console.log(`wrote ${clubs.length} clubs to data/counter-matchup/${season}/ (${changed || !sameIndex ? 'changed' : 'unchanged'})`);
 
-if (args.calibrate) await calibrate();
+if (calibrating) await calibrate();
 
 // ─── Calibration ────────────────────────────────────────────────────────────
 
 async function calibrate() {
-  // PARTIAL mode (brief §5.4.7): a season other than the last finished one is
-  // in progress, so only clubs with a full maturity window count, and the
-  // result is provisional. Too few such clubs -> keep the Understat constants.
-  const provisional = season !== UNDERSTAT_PREV_SEASON;
-  if (provisional && prevConstants && !prevConstants.provisional) {
-    console.log('calibration skipped: constants.json holds a full-season calibration; a provisional one never replaces it');
-    return;
-  }
-  const pool = provisional
-    ? Object.fromEntries(Object.entries(payloads).filter(([, p]) => p.datesData.length >= CHANNEL_MATURITY_FULL_MATCHES))
-    : payloads;
-  const base = Object.keys(pool).length >= 2 ? baselines(pool) : null;
+  // MODEL: a provisional calibration waits for EVERY club to reach a full
+  // maturity window. A league SD over a handful of clubs can sit near 0, and a
+  // near-0 pooled SD would turn any edge into a 0-or-100 counter. Until then
+  // the Understat 2025 constants stand.
+  const ready = !provisional
+    || Object.values(payloads).every(p => p.datesData.length >= CHANNEL_MATURITY_FULL_MATCHES);
+  const base = ready ? baselines(payloads) : null;
 
   const constants = base
     ? {
@@ -198,7 +203,7 @@ async function calibrate() {
       baselines: UNDERSTAT_2025,
     };
   await writeIfChanged(CONSTANTS, json(constants));
-  await writeIfChanged(new URL(`calibration-${season}.md`, TOOLS), calibrationMarkdown(constants, base, Object.keys(pool).length));
+  await writeIfChanged(new URL(`calibration-${season}.md`, TOOLS), calibrationMarkdown(constants, base, base ? Object.keys(payloads).length : 0));
   console.log(`calibration: ${constants.source}${constants.provisional ? ' (provisional)' : ''}, throw-ins -> ${throwIns}`);
 }
 

@@ -232,12 +232,28 @@ test('leagueMatches finds allMatches by key and flags finished, uncancelled matc
     { id: 2, home: { id: 8, name: 'Chelsea' }, away: { id: 9, name: 'Arsenal' }, status: { finished: false } },
     { id: 3, home: { id: 8, name: 'Chelsea' }, away: { id: 9, name: 'Arsenal' }, status: { finished: true, cancelled: true } },
   ];
-  const f = fakeFetch({ leagues: { status: 200, body: JSON.stringify({ fixtures: { allMatches: all } }) } });
+  const pad = Array.from({ length: 377 }, (_, i) => ({ id: 100 + i, home: { id: 9 }, away: { id: 8 }, status: {} }));
+  const f = fakeFetch({ leagues: { status: 200, body: JSON.stringify({ fixtures: { allMatches: [...all, ...pad] } }) } });
   const ms = await leagueMatches('2025', opts(f));
   assert.match(f.calls[0], /id=47&season=2025%2F2026$/);
-  assert.deepEqual(ms.map(m => [m.id, m.finished]), [['1', true], ['2', false], ['3', false]]);
+  assert.deepEqual(ms.slice(0, 3).map(m => [m.id, m.finished]), [['1', true], ['2', false], ['3', false]]);
   assert.equal(ms[0].homeId, 9);
   await assert.rejects(leagueMatches('2025', opts(fakeFetch({ leagues: { status: 403, body: '<html>' } }))), /no allMatches/);
+});
+
+test('leagueMatches rejects a list that is not a full 380-match season', async () => {
+  const all = [{ id: 1, home: { id: 9 }, away: { id: 8 }, status: { finished: true } }];
+  const f = fakeFetch({ leagues: { status: 200, body: JSON.stringify({ fixtures: { allMatches: all } }) } });
+  await assert.rejects(leagueMatches('2025', opts(f)), /380/);
+});
+
+test('matchShots stops after 3 matches in a row refused (403/429) without a shot map', async () => {
+  const ok = fakeFetch({ matchDetails: { status: 200, body: JSON.stringify({ shotmap: { shots: [SHOT] } }) } });
+  await matchShots('1', opts(ok)); // a success resets the run
+  const f = fakeFetch({ matchDetails: { status: 429, body: '' }, '/match/': { status: 200, body: '<html></html>' } });
+  assert.equal((await matchShots('2', opts(f))).shots, null);
+  assert.equal((await matchShots('3', opts(f))).shots, null);
+  await assert.rejects(matchShots('4', opts(f)), /refus/);
 });
 
 test('findKey searches depth-first and ignores non-objects', () => {
