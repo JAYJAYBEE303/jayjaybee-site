@@ -222,7 +222,7 @@ export function buildChannelProfile(statistics, matchesPlayed = 0) {
  * which engine/composite.js uses to scale their weight (revised 2026-08-21).
  *
  * @param {Object<string,object>|null} teamXgBySlug   store.getAllTeamXg()
- * @param {Object<number,string>|null} slugsByTeamId  buildUnderstatSlugsByTeamId()
+ * @param {Object<number,string>|null} slugsByTeamId  buildCounterSlugsByTeamId()
  * @returns {Object<number,object>}  FPL team id → channel profile. {} when empty.
  */
 export function buildChannelProfilesByTeamId(teamXgBySlug, slugsByTeamId) {
@@ -403,7 +403,7 @@ export function channelPersonnelFactor(players, roles, axisKey, ctx) {
  *
  * MODEL: matched by the two clubs' NAMES via canonicalClubKey, never by either
  * feed's numeric team ids - those are unrelated between the two sources (see
- * buildUnderstatSlugsByTeamId above, same reasoning). Home + away already
+ * buildCounterSlugsByTeamId above, same reasoning). Home + away already
  * identify a meeting almost uniquely, since each pairing occurs once per venue
  * per season; kickoff time is a tiebreak and a sanity bound, so a rescheduled
  * fixture still resolves but a wrong season's record cannot.

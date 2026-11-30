@@ -61,3 +61,18 @@ test('a proxy failure still rejects with ApiError', async (t) => {
   await assert.rejects(fetchLeagueXg('2026'), err => err instanceof ApiError
     && /Understat league xG unavailable for 2026/.test(err.message));
 });
+
+// ─── Counter-matchup static files ───────────────────────────────────────────
+
+import { fetchCounterTeam } from '../../js/api.js';
+
+test('fetchCounterTeam still loads where AbortSignal.timeout is missing (Safari/iOS < 16)', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, json: async () => ({ statistics: {} }) }));
+  const timeout = AbortSignal.timeout;
+  AbortSignal.timeout = undefined;
+  try {
+    assert.deepEqual(await fetchCounterTeam('Arsenal'), { statistics: {} });
+  } finally {
+    AbortSignal.timeout = timeout;
+  }
+});

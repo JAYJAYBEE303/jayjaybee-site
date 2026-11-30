@@ -155,7 +155,7 @@ async function loadInitialData({ force = false } = {}) {
 
   if (seasonFresh && xgFresh) {
     // ORDER MATTERS. The prefetch must be DISPATCHED before ready is announced,
-    // not after. Modules skeleton any score whose Understat payloads are still
+    // not after. Modules skeleton any score whose counter shot tables are still
     // outstanding, and "outstanding" is only distinguishable from "never asked
     // for" once the prefetch has registered what it is waiting on (see
     // store.markTeamXgRequested). Announcing first means every module renders
@@ -417,7 +417,7 @@ function prefetchAllTeamXg() {
   // Announced BEFORE the first fetch is started, and unconditionally - even
   // when `dispatched` is empty, which is what latches the store's dispatched
   // flag and lets every score read as settled when there was never anything
-  // to wait for (no Understat league payload, so no slugs to resolve). Do this
+  // to wait for (no counter manifest, so no slugs to resolve). Do this
   // after the loop rather than inside it so the pending set is never
   // momentarily one-slug-deep, which a synchronously-resolving fetch could
   // otherwise read as "prefetch complete".

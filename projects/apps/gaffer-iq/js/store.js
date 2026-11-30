@@ -37,7 +37,7 @@ const state = {
   playerSummaries: {},  // playerId → normalised PlayerSummary
   // Phase 3A - Understat (external xG). leagueXg is the CURRENT season's
   // league/EPL payload (teamsData/datesData/playersData) shared by every
-  // engine call; teamXg is a per-team lazy cache keyed by Understat slug.
+  // engine call; teamXg is a per-team lazy cache keyed by counter-data slug.
   leagueXg: null,
   // Phase 3B - last season's leagueXg payload, same shape, fetched alongside
   // the current season purely so calcHomeAwaySplit's rolling 38-game window
@@ -65,7 +65,7 @@ const state = {
   // skeleton-loads such scores rather than printing a number that silently
   // moves a second later, and these two fields are what it asks.
   //
-  // teamXgPending holds the Understat slugs whose fetch is still outstanding;
+  // teamXgPending holds the counter-data slugs whose fetch is still outstanding;
   // main.js adds them when it dispatches the prefetch and removes each one as
   // it settles - on FAILURE as well as success, because a failed fetch is just
   // as final an answer as a successful one for "is more data still coming?".
@@ -263,7 +263,7 @@ function setTeamXg(teamSlug, data) {
  * dispatched flag latches true on the first call and is cleared only by
  * clearCache(), alongside the payloads it describes.
  *
- * @param {string[]} slugs  Understat slugs whose fetch has just been started.
+ * @param {string[]} slugs  counter-data slugs whose fetch has just been started.
  */
 function markTeamXgRequested(slugs) {
   state.teamXgDispatched = true;
@@ -338,7 +338,7 @@ function slugsByTeamId() {
 /**
  * Is this team's contribution to a CompositeScore final, or can it still move?
  *
- * True once the team's Understat payload has settled - or once it is known
+ * True once the team's counter shot table has settled - or once it is known
  * that no payload is coming for it at all, which is the case for any team the
  * slug mapping cannot resolve (buildCounterSlugsByTeamId does not always
  * map all 20 - see the Coventry note in config.js's club-name aliases). A

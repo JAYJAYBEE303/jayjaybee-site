@@ -128,7 +128,7 @@ function meetingKey(m) {
  *
  * MODEL: matched by team NAME via canonicalClubKey, never by Understat's own
  * numeric ids, which are as unstable across seasons as FPL's. Same resolver
- * buildRollingVenueStatsByTeamId and buildUnderstatSlugsByTeamId use.
+ * buildRollingVenueStatsByTeamId and buildCounterSlugsByTeamId use.
  *
  * @param {number} teamAId
  * @param {number} teamBId

@@ -187,7 +187,7 @@ export const TEAM_NAME_ALIASES = {
   // Understat says 'Coventry', FPL says 'Coventry City'. Missing this entry
   // left Coventry the ONE club in the league that never resolved to an
   // Understat slug, so it silently ran a tier below every other club in the
-  // counter-matchup engine (buildUnderstatSlugsByTeamId mapped 19 of 20).
+  // counter-matchup engine (the then buildUnderstatSlugsByTeamId mapped 19 of 20).
   'coventry':        'Coventry City',
   'luton':           'Luton Town',
   'hull':            'Hull City',

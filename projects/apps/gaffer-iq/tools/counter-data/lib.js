@@ -198,7 +198,7 @@ export function sentinelFailures(base) {
 
 /**
  * FotMob clubs -> FPL clubs, by name then short name through canonicalClubKey
- * (same order as engine/channel.js buildUnderstatSlugsByTeamId). Throws unless
+ * (same order as engine/channel.js buildCounterSlugsByTeamId). Throws unless
  * every one of exactly 20 clubs resolves, one-to-one.
  *
  * @param {{id: number, name: string, shortName?: string}[]} fotmobTeams

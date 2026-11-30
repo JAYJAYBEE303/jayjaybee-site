@@ -305,7 +305,9 @@ async function fetchCounterFile(name) {
   let response;
   try {
     response = await fetch(new URL(`../data/${path}`, import.meta.url),
-      { signal: AbortSignal.timeout(COUNTER_FETCH_TIMEOUT_MS) });
+      // AbortSignal.timeout is missing before Safari/iOS 16: load without the
+      // timeout there rather than not at all.
+      { signal: AbortSignal.timeout?.(COUNTER_FETCH_TIMEOUT_MS) });
   } catch (err) {
     throw new ApiError(`Counter-matchup data unavailable (${path}): ${err.message}`, { path });
   }
@@ -322,7 +324,8 @@ async function fetchCounterFile(name) {
  *   matchesIncluded: number, clubs: {title: string, slug: string, fplId: number,
  *   matchesPlayed: number}[], constants: object|null}>}
  *   `constants` is null when constants.json is missing or unreadable - the
- *   in-code calibration (config.js CHANNEL_*) then stands.
+ *   calibration already in force then stands (the in-code config.js CHANNEL_*
+ *   values, unless an earlier load this session applied the file).
  * @throws {ApiError}  when the manifest itself is unavailable
  */
 export async function fetchCounterIndex() {
