@@ -375,6 +375,10 @@ axisScore(a) = clamp(0,100, 50 + (axisEdge(a) / CHANNEL_AXIS_POOLED_SD[a]) * CHA
 value        = Σ axisScore(a) * CHANNEL_WEIGHTS[a] / Σ CHANNEL_WEIGHTS[a]
 ```
 
+Each pairing also carries its working - `edge`, `sd` (the pooled SD actually
+used), `z = edge / sd` and `sensitivity` - so the Matchup page's calculation
+panel (the "i" beside each defence row) can show the real arithmetic.
+
 Axes: `setPieceThreat` (dead-ball share of non-penalty xG, weight 0.50),
 `wideTransition` (Fast share of attack-speed xG, 0.30), `boxThreat` (in-box
 share of shot-zone xG, 0.20). No open-play axis exists - `openPlayShare` is

@@ -169,6 +169,17 @@ test('calcChannelCounter scores an axis off attackShare minus concedeShare', () 
   assert.ok(Math.abs(out.pairings.setPieceThreat.value - 74.64) < 0.5);
 });
 
+test('calcChannelCounter publishes the working behind each axis score', () => {
+  // The Matchup "i" panel shows these, so they must be the very numbers the
+  // score was made from: value === 50 + z * sensitivity, z === edge / sd.
+  const p = calcChannelCounter(teamA, teamB, ctxAB).pairings.setPieceThreat;
+  assert.ok(Math.abs(p.edge - (p.attackShare * p.personnel - p.concedeShare)) < 1e-12);
+  assert.equal(p.sd, CHANNEL_AXIS_POOLED_SD.setPieceThreat);
+  assert.equal(p.sensitivity, CHANNEL_SENSITIVITY);
+  assert.equal(p.z, p.edge / p.sd);
+  assert.equal(p.value, 50 + p.z * p.sensitivity);
+});
+
 test('calcChannelCounter aggregates axes by CHANNEL_WEIGHTS', () => {
   const out = calcChannelCounter(teamA, teamB, ctxAB);
   assert.ok(out.value > 50 && out.value <= 100);
@@ -342,7 +353,7 @@ test('calcChannelCounter is not estimated when axes exist, however thin', () => 
 // ─── Calibration from data/counter-matchup/constants.json ───────────────────
 
 import { applyChannelCalibration } from '../../js/engine/channel.js';
-import { CHANNEL_AXIS_POOLED_SD, CHANNEL_WEIGHTS } from '../../js/config.js';
+import { CHANNEL_AXIS_POOLED_SD, CHANNEL_WEIGHTS, CHANNEL_SENSITIVITY } from '../../js/config.js';
 
 test('applyChannelCalibration replaces the in-code pooled SDs and weights', () => {
   const sd = { ...CHANNEL_AXIS_POOLED_SD };
