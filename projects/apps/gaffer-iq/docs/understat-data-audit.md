@@ -1,5 +1,7 @@
 # Understat data audit - Gaffer IQ
 
+> **Update 2026-12-03:** the counter matchup is back, on FotMob per-match shot maps (Opta xG) instead of Understat (PR #12). An offline build (`tools/counter-data/`) commits per-club `statistics`/`datesData` tables to `data/counter-matchup/{season}/`, refreshed by the `counter-data` GitHub Action; the browser never calls FotMob. The `team/{slug}/{season}` proxy path (§1a, §2d) is removed, and `constants.json` carries the FotMob pooled SDs (setPiece 0.0597, box 0.0236, fast 0.0472). The five D9 maturity tests are fixed. D2 (FWD/MID constant 50) and the role-signature fields (§2b) are unchanged. See `docs/counter-matchup-data.md`.
+>
 > **Update 2026-11-26:** `understat.com` has served a "We will come back soon" placeholder since 2026-11-03. The finished-season payloads (§5a) are now rebuilt from FPL results in `data/understat-compat/`, and the live season has an FPL-derived stand-in; see `ARCHITECTURE.md` §6 and `docs/superpowers/specs/2026-11-26-understat-compat-layer-design.md`. The counter matchup stays parked. Findings below describe the code as audited on 2026-11-09.
 
 Audited 2026-11-09. Inventory only: no source changed, no network call made.
