@@ -137,6 +137,16 @@
   .counter-pairing-info__terms { display: grid; gap: 6px; font-size: 13px; color: var(--color-muted); }
   .counter-pairing-info__terms li { display: grid; grid-template-columns: 76px 1fr; gap: 8px; }
   .counter-pairing-info__term { font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  /* "The calculation" panel behind each defence row's "i" (buildCalculationPanel in matchup.js) */
+  .calc { display: grid; gap: 14px; }
+  .calc b { color: var(--color-text); }
+  .calc p { margin: 0; color: var(--color-muted); text-wrap: pretty; }
+  .calc__r { display: grid; gap: 4px; }
+  .calc__h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .calc__k { font-weight: 700; color: var(--color-text); }
+  .calc__v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .calc__d { font-size: 12px; }
+  .calc__r--res .calc__v { font: 700 22px/1 var(--font-score); letter-spacing: .02em; }
   .individual-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--color-border-subtle); font-size: 12px; }
   .individual-duel__attacker, .individual-duel__defender { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; font-weight: 600; }
   .individual-duel__defender { justify-content: flex-end; text-align: right; }
