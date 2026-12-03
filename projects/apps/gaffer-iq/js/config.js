@@ -531,6 +531,16 @@ export const CHAIN_UNIT_ANCHORS = { min: 0.15, max: 0.80 };
 export const COUNTER_ATTACK_WEIGHT  = 0.5;
 export const COUNTER_DEFENCE_WEIGHT = 0.5;
 
+// How far the fixture-level Counter-Matchup score is pushed from level (50)
+// after that blend: score = 50 + STRETCH * (blend - 50). MODEL: 2 doubles the
+// distance, so a 53/47 blend reads 56/44 and 60/40 reads 70/30. It stays
+// zero-sum (the stretch is symmetric about 50, clamping included).
+// Applied ONLY to the combined metric the composite weights. The pairings and
+// their donuts, and the per-player counter edges, read the unstretched values,
+// so the donut arithmetic is untouched: this raises the metric's collective
+// pull on the fixture score without changing any pairing score.
+export const COUNTER_MATCHUP_STRETCH = 2;
+
 // ─── Channel counter-matchup (Understat team statistics) ────────────────────
 // Three INDEPENDENT partitions of the same shots - not one partition of
 // threat. An open-play axis is deliberately absent: openPlayShare is

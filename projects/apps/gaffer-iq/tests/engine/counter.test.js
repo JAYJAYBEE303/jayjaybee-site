@@ -340,6 +340,26 @@ test('calcCombinedCounterMatchup takes the lower maturity of the two sides', () 
   assert.equal(calcCombinedCounterMatchup(attacking, defending).maturity, 0.2);
 });
 
+test('calcCombinedCounterMatchup stretches the blend away from 50 and stays zero-sum', () => {
+  const mk = value => ({ value, estimated: false, maturity: 1, mode: 'channel', pairings: {} });
+  const combine = (a, d) => calcCombinedCounterMatchup(mk(a), mk(d));
+  // The away side's counters are the home side's mirrored: (a, d) -> (100 - d, 100 - a).
+  // 53 & 47 -> 56 & 44
+  assert.equal(combine(56, 50).value, 56);
+  assert.equal(combine(50, 44).value, 44);
+  // 60 & 40 -> 70 & 30
+  assert.equal(combine(66, 54).value, 70);
+  assert.equal(combine(46, 34).value, 30);
+  // The unstretched blend and the inputs the donuts read are not touched.
+  const home = combine(66, 54);
+  assert.equal(home.blendedValue, 60);
+  assert.equal(home.attackingValue, 66);
+  assert.equal(home.defendingValue, 54);
+  // Clamped at both ends, so a lopsided pair still sums to 100.
+  assert.equal(combine(90, 90).value, 100);
+  assert.equal(combine(10, 10).value, 0);
+});
+
 // ─── defensiveCounterEdge ────────────────────────────────────────────────────
 
 test('defensiveCounterEdge inverts the opponent\'s attacking counter', () => {
