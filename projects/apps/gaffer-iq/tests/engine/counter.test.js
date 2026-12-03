@@ -344,12 +344,13 @@ test('calcCombinedCounterMatchup stretches the blend away from 50 and stays zero
   const mk = value => ({ value, estimated: false, maturity: 1, mode: 'channel', pairings: {} });
   const combine = (a, d) => calcCombinedCounterMatchup(mk(a), mk(d));
   // The away side's counters are the home side's mirrored: (a, d) -> (100 - d, 100 - a).
-  // 53 & 47 -> 60.5 & 39.5 (x3.5 from level)
-  assert.equal(combine(56, 50).value, 60.5);
-  assert.equal(combine(50, 44).value, 39.5);
-  // 60 & 40 -> 85 & 15
-  assert.equal(combine(66, 54).value, 85);
-  assert.equal(combine(46, 34).value, 15);
+  const near = (got, want) => assert.ok(Math.abs(got - want) < 1e-9, `${got} != ${want}`);
+  // 53 & 47 -> 59.6 & 40.4 (x3.2 from level)
+  near(combine(56, 50).value, 59.6);
+  near(combine(50, 44).value, 40.4);
+  // 60 & 40 -> 82 & 18
+  near(combine(66, 54).value, 82);
+  near(combine(46, 34).value, 18);
   // The unstretched blend and the inputs the donuts read are not touched.
   const home = combine(66, 54);
   assert.equal(home.blendedValue, 60);

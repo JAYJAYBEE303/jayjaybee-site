@@ -532,18 +532,18 @@ export const COUNTER_ATTACK_WEIGHT  = 0.5;
 export const COUNTER_DEFENCE_WEIGHT = 0.5;
 
 // How far the fixture-level Counter-Matchup score is pushed from level (50)
-// after that blend: score = 50 + STRETCH * (blend - 50). MODEL: 3.5 multiplies
-// the distance by three and a half, so a 53/47 blend reads 60.5/39.5 and 60/40
-// reads 85/15. It is set against CHANNEL_SENSITIVITY = 10, which keeps each
-// donut soft: the two multiply, so the net lift on the metric versus the old
-// 14-sensitivity, no-stretch model is 3.5 x 10/14 = 2.5x. A blend about 14.3 or
-// more from level (50 / 3.5) saturates at 0/100. It stays zero-sum (the stretch
-// is symmetric about 50, clamping included).
+// after that blend: score = 50 + STRETCH * (blend - 50). MODEL: 3.2 multiplies
+// the distance by 3.2, so a 53/47 blend reads 59.6/40.4 and 60/40 reads 82/18.
+// It is set against CHANNEL_SENSITIVITY = 10, which keeps each donut soft: the
+// two multiply, so the net lift on the metric versus the old 14-sensitivity,
+// no-stretch model is 3.2 x 10/14 = about 2.3x. A blend about 15.6 or more from
+// level (50 / 3.2) saturates at 0/100. It stays zero-sum (the stretch is
+// symmetric about 50, clamping included).
 // Applied ONLY to the combined metric the composite weights. The pairings and
 // their donuts, and the per-player counter edges, read the unstretched values,
 // so the donut arithmetic is untouched: this raises the metric's collective
 // pull on the fixture score without changing any pairing score.
-export const COUNTER_MATCHUP_STRETCH = 3.5;
+export const COUNTER_MATCHUP_STRETCH = 3.2;
 
 // ─── Channel counter-matchup (Understat team statistics) ────────────────────
 // Three INDEPENDENT partitions of the same shots - not one partition of
