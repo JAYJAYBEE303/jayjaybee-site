@@ -30,7 +30,7 @@ import {
 // (config.js explains why). buildXgProfilesByTeamId stays: the xG profiles it
 // builds are still consumed by engine/counter.js and displayed by the UI.
 import { buildXgProfilesByTeamId } from './style.js';
-import { buildUnderstatSlugsByTeamId, buildChannelProfilesByTeamId } from './channel.js';
+import { buildCounterSlugsByTeamId, buildChannelProfilesByTeamId } from './channel.js';
 import {
   calcCounterMatchup, calcCounterMatchupMirrored, calcCombinedCounterMatchup, defensiveCounterEdge,
 } from './counter.js';
@@ -183,15 +183,15 @@ export function buildScoreContext(season, opts = {}) {
     ? buildUnderstatPlayerLookup(leagueXg)
     : null;
 
-  // Channel tier: the per-team Understat `statistics` block, fetched eagerly
-  // for every team at startup (js/main.js prefetchAllTeamXg). {} only until
-  // that boot-time fetch resolves, in which case calcCounterMatchup degrades
-  // to the role tier - see the design spec §8 for why the tier is chosen by
-  // data availability rather than by which module is asking.
+  // Channel tier: each club's season shot table (data/counter-matchup, built
+  // from FotMob by tools/counter-data/build.js), fetched eagerly for every team
+  // at startup (js/main.js prefetchAllTeamXg) and keyed by slug. Until a team's
+  // table lands it has no profile and calcChannelCounter returns its blank
+  // shell (no value, no weight) - there is no other tier to fall back to.
   const teamXgBySlug = opts.teamXgBySlug ?? null;
   const channelProfilesByTeamId = buildChannelProfilesByTeamId(
     teamXgBySlug,
-    buildUnderstatSlugsByTeamId(leagueXg, season.teamsById),
+    buildCounterSlugsByTeamId(Object.keys(teamXgBySlug ?? {}), season.teamsById),
   );
 
   // Phase 3B: precompute calcHomeAwaySplit's rolling cross-season window once

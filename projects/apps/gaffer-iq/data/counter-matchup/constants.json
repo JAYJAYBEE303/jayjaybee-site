@@ -1,0 +1,48 @@
+{
+  "source": "fotmob",
+  "calibrationSeason": "2025",
+  "provisional": false,
+  "pooledSd": {
+    "setPieceThreat": 0.0597,
+    "boxThreat": 0.0236,
+    "wideTransition": 0.0472
+  },
+  "weights": {
+    "setPieceThreat": 0.5,
+    "wideTransition": 0.3,
+    "boxThreat": 0.2
+  },
+  "decisions": {
+    "throwIns": "OpenPlay",
+    "penaltiesInZone": true
+  },
+  "baselines": {
+    "setPiece": {
+      "meanFor": 0.2459,
+      "sdFor": 0.0447,
+      "meanAgainst": 0.2402,
+      "sdAgainst": 0.0397,
+      "minFor": 0.1812,
+      "maxFor": 0.3275,
+      "pooledSd": 0.0597
+    },
+    "box": {
+      "meanFor": 0.8832,
+      "sdFor": 0.0196,
+      "meanAgainst": 0.8843,
+      "sdAgainst": 0.0131,
+      "minFor": 0.8511,
+      "maxFor": 0.9153,
+      "pooledSd": 0.0236
+    },
+    "fast": {
+      "meanFor": 0.0965,
+      "sdFor": 0.035,
+      "meanAgainst": 0.0995,
+      "sdAgainst": 0.0316,
+      "minFor": 0.037,
+      "maxFor": 0.1838,
+      "pooledSd": 0.0472
+    }
+  }
+}

@@ -187,7 +187,7 @@ export const TEAM_NAME_ALIASES = {
   // Understat says 'Coventry', FPL says 'Coventry City'. Missing this entry
   // left Coventry the ONE club in the league that never resolved to an
   // Understat slug, so it silently ran a tier below every other club in the
-  // counter-matchup engine (buildUnderstatSlugsByTeamId mapped 19 of 20).
+  // counter-matchup engine (the then buildUnderstatSlugsByTeamId mapped 19 of 20).
   'coventry':        'Coventry City',
   'luton':           'Luton Town',
   'hull':            'Hull City',
@@ -1146,7 +1146,8 @@ export const PROXY_BASE = '/api/fpl';
 // Bump both of these every close season (this file has no automatic
 // "current season" derivation - same manual-maintenance category as
 // PL_SEASONS above, which needs the same yearly addition).
-export const UNDERSTAT_SEASON       = '2026';  // this season (2026/27)
+export const CURRENT_SEASON         = '2026';  // this season (2026/27) - counter-matchup data too
+export const UNDERSTAT_SEASON       = CURRENT_SEASON;
 export const UNDERSTAT_PREV_SEASON  = '2025';  // last completed season (2025/26)
 // Older seasons, fetched ONLY to deepen the head-to-head record (engine/h2h.js,
 // and through its shared collector calcFixtureHistory's cross-season window).

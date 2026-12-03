@@ -7,7 +7,7 @@
  * See ARCHITECTURE.md §5 (proxy) and §6 (fetch strategy), CONVENTIONS.md §9.
  */
 
-import { UNDERSTAT_SEASON, UNDERSTAT_COMPAT_SEASONS } from './config.js';
+import { CURRENT_SEASON, UNDERSTAT_COMPAT_SEASONS } from './config.js';
 
 // Absolute URL of the Vercel proxy function.
 // Using an absolute URL means the app can be embedded on any origin
@@ -290,24 +290,63 @@ export async function fetchLeagueXg(season) {
   }
 }
 
-/**
- * Fetches a single team's Understat season page (per-match xG / xGA / shots).
- * @param {string} teamSlug  Understat URL slug (e.g. 'Arsenal', 'Manchester_City')
- * @returns {Promise<object>}  embedded JSON blocks for that team's season
- * @throws {ApiError}  with message "Understat team xG unavailable for <slug>: …"
- */
-export async function fetchTeamXg(teamSlug) {
-  if (typeof teamSlug !== 'string' || !/^[A-Za-z_]+$/.test(teamSlug)) {
-    throw new ApiError(`Invalid Understat teamSlug: ${teamSlug}`, { path: 'understat-team' });
-  }
+// ─── Counter-matchup shot data (static) ──────────────────────────────────────
+// Per-club shot tables rebuilt from FotMob by tools/counter-data/build.js (a
+// scheduled GitHub Action) and committed under data/counter-matchup/. Static
+// files on the same origin: nothing here calls FotMob.
+
+// MODEL: a stalled static file must not hold the counter's skeletons on screen;
+// after this the request is abandoned and the counter stays blank, as when the
+// file is missing.
+const COUNTER_FETCH_TIMEOUT_MS = 8000;
+
+async function fetchCounterFile(name) {
+  const path = `counter-matchup/${name}`;
+  let response;
   try {
-    return await callProxy(`team/${teamSlug}/${UNDERSTAT_SEASON}`, 'understat');
+    response = await fetch(new URL(`../data/${path}`, import.meta.url),
+      // AbortSignal.timeout is missing before Safari/iOS 16: load without the
+      // timeout there rather than not at all.
+      { signal: AbortSignal.timeout?.(COUNTER_FETCH_TIMEOUT_MS) });
   } catch (err) {
-    throw new ApiError(
-      `Understat team xG unavailable for ${teamSlug}: ${err.message}`,
-      { upstreamStatus: err.upstreamStatus ?? null, path: `team/${teamSlug}/${UNDERSTAT_SEASON}` },
-    );
+    throw new ApiError(`Counter-matchup data unavailable (${path}): ${err.message}`, { path });
   }
+  if (!response.ok) {
+    throw new ApiError(`Counter-matchup data unavailable (${path}): HTTP ${response.status}`,
+      { upstreamStatus: response.status, path });
+  }
+  return response.json();
+}
+
+/**
+ * This season's counter-data manifest, with the calibration attached.
+ * @returns {Promise<{season: string, source: string, generatedAt: string,
+ *   matchesIncluded: number, clubs: {title: string, slug: string, fplId: number,
+ *   matchesPlayed: number}[], constants: object|null}>}
+ *   `constants` is null when constants.json is missing or unreadable - the
+ *   calibration already in force then stands (the in-code config.js CHANNEL_*
+ *   values, unless an earlier load this session applied the file).
+ * @throws {ApiError}  when the manifest itself is unavailable
+ */
+export async function fetchCounterIndex() {
+  const [index, constants] = await Promise.all([
+    fetchCounterFile(`${CURRENT_SEASON}/index.json`),
+    fetchCounterFile('constants.json').catch(() => null),
+  ]);
+  return { ...index, constants };
+}
+
+/**
+ * One club's season shot table, in the `{statistics, datesData}` shape
+ * engine/channel.js buildChannelProfilesByTeamId reads.
+ * @param {string} slug  from the manifest, e.g. 'Man_City'
+ * @throws {ApiError}
+ */
+export async function fetchCounterTeam(slug) {
+  if (typeof slug !== 'string' || !/^[A-Za-z_]+$/.test(slug)) {
+    throw new ApiError(`Invalid counter-data slug: ${slug}`, { path: 'counter-team' });
+  }
+  return fetchCounterFile(`${CURRENT_SEASON}/${slug}.json`);
 }
 
 // ─── Understat match timeline (Fixtures tab) ─────────────────────────────────

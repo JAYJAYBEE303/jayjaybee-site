@@ -1,29 +1,41 @@
 /**
  * js/modules/counterNotice.js
  * Layer: module helper (pure). No DOM, no store access - the caller passes the
- * payload in, so it is unit-testable (CONVENTIONS §3.3).
+ * manifest in, so it is unit-testable (CONVENTIONS §3.3).
  *
- * The bright-red bar above the Matchup page's Counter-matchups while the data
- * behind them is unavailable. The counter reads Understat's per-team shot data
- * (engine/channel.js) and has no other source, so when Understat.com is down the
- * section can only draw blanks - this says why, instead of leaving a silent gap.
+ * Two lines around the Matchup page's Counter-matchups:
+ *   - a bright-red bar ABOVE them while their data cannot be loaded, so the
+ *     blanks say why instead of leaving a silent gap;
+ *   - a muted source line UNDER them once it has loaded.
  *
- * Driven by DATA STATE, not a flag, so it removes itself on recovery: main.js
- * installs the FPL-derived stand-in (`synthetic: true`, engine/fpl-league.js) only
- * when the live-season Understat call FAILED. A real payload - including an empty
- * one at the start of a season, which is not an outage - shows nothing.
+ * Driven by DATA STATE, not a flag, so the bar removes itself on recovery: the
+ * input is store.getCounterIndex(), the counter-data manifest (api.js
+ * fetchCounterIndex), which is null exactly when it failed to load.
  *
- * Styled by `.alert` in css/matchup.css.
+ * Styled by `.alert` and `.src-note` in css/matchup.css.
  */
 
 /**
- * @param {object|null} leagueXg  store.getLeagueXg(): the live-season league payload
- * @returns {string}  the bar's HTML, or '' when Understat answered
+ * @param {object|null} index  store.getCounterIndex()
+ * @returns {string}  the bar's HTML, or '' when the data loaded
  */
-export function counterNoticeHTML(leagueXg) {
-  if (leagueXg && !leagueXg.synthetic) return '';
+export function counterNoticeHTML(index) {
+  if (index) return '';
   return '<div class="alert" role="note">'
     + '<span class="alert__i" aria-hidden="true">!</span>'
-    + '<p><b>Counter-matchup data is unavailable</b> - its source, Understat.com, is down. A fix is being worked on.</p>'
+    + '<p><b>Counter-matchup data is unavailable</b> - the shot data could not be loaded. Try again later.</p>'
     + '</div>';
+}
+
+/**
+ * @param {object|null} index  store.getCounterIndex()
+ * @returns {string}  the source line's HTML, or '' without data
+ */
+export function counterSourceHTML(index) {
+  if (!index) return '';
+  const built = Date.parse(index.generatedAt);
+  const date = Number.isNaN(built) ? '' : `, updated ${new Date(built).toLocaleDateString('en-GB',
+    { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+  const provisional = index.constants?.provisional ? ' · calibration provisional' : '';
+  return `<p class="src-note">Shot data: FotMob (Opta xG)${date}${provisional}</p>`;
 }

@@ -24,42 +24,57 @@ import { canonicalClubKey } from './normalise.js';
 import { buildRoleSignature, classifyRole } from './counter.js';
 
 /**
- * Map FPL team id → Understat URL slug, derived from the league payload that
- * is already loaded rather than a hardcoded table.
+ * Map FPL team id → counter-data slug: the file name of that club's shot table
+ * under data/counter-matchup/{season}/ (tools/counter-data/build.js).
  *
- * MODEL: matched by NAME via canonicalClubKey, never by Understat's numeric
- * team id - FPL reassigns ids every season as clubs are promoted and
- * relegated, which is exactly what silently broke the previous id-keyed
- * UNDERSTAT_TEAM_SLUGS table (see engine/style.js buildXgProfilesByTeamId).
- * The slug is Understat's own convention: the team title with spaces replaced
- * by underscores.
+ * MODEL: matched by NAME via canonicalClubKey, never by numeric team id - FPL
+ * reassigns ids every season as clubs are promoted and relegated, which is
+ * exactly what silently broke the old id-keyed UNDERSTAT_TEAM_SLUGS table (see
+ * engine/style.js buildXgProfilesByTeamId). A slug is the club's FPL name with
+ * spaces as underscores ("Man_City", "Nottm_Forest"), so it resolves through
+ * the same TEAM_NAME_ALIASES as every other club name.
  *
- * @param {object|null} leagueXg   parsed Understat league/EPL payload
+ * @param {Iterable<string>|null} slugs  the season manifest's club slugs, or
+ *   the keys of the team payloads already loaded
  * @param {Object<number,Team>} teamsById
- * @returns {Object<number,string>}  {} when no payload or no match, and for the
- *   FPL-derived stand-in (`synthetic`, engine/fpl-league.js): it names clubs but
- *   is not Understat, so nothing may request team/{slug} on its strength.
+ * @returns {Object<number,string>}  {} when there are no slugs or no match
  */
-export function buildUnderstatSlugsByTeamId(leagueXg, teamsById) {
-  if (!leagueXg || !leagueXg.teamsData || leagueXg.synthetic) return {};
-
-  const titleByKey = {};
-  for (const t of Object.values(leagueXg.teamsData)) {
-    if (t && t.title) titleByKey[canonicalClubKey(t.title)] = t.title;
-  }
+export function buildCounterSlugsByTeamId(slugs, teamsById) {
+  const slugByKey = {};
+  for (const slug of slugs || []) slugByKey[canonicalClubKey(slug.replace(/_/g, ' '))] = slug;
 
   const out = {};
   for (const team of Object.values(teamsById || {})) {
     for (const raw of [team.name, team.shortName]) {
-      if (!raw) continue;
-      const title = titleByKey[canonicalClubKey(raw)];
-      if (title) {
-        out[team.id] = title.replace(/ /g, '_');
+      const slug = raw && slugByKey[canonicalClubKey(raw)];
+      if (slug) {
+        out[team.id] = slug;
         break;
       }
     }
   }
   return out;
+}
+
+/**
+ * Install the calibration tools/counter-data/build.js --calibrate derived
+ * (data/counter-matchup/constants.json) over the in-code CHANNEL_AXIS_POOLED_SD
+ * and CHANNEL_WEIGHTS. Called once at boot by main.js, before anything scores.
+ *
+ * MODEL: the ONE place engine state is written. The constants are a
+ * calibration of the data source, so they travel with the data rather than the
+ * code; the in-code values stay as the fallback. A table is taken whole or not
+ * at all - every axis present, finite and positive - so a half-written file can
+ * never mix two calibrations.
+ *
+ * @param {{pooledSd?: object, weights?: object}|null} constants
+ */
+export function applyChannelCalibration(constants) {
+  for (const [target, src] of [[CHANNEL_AXIS_POOLED_SD, constants?.pooledSd], [CHANNEL_WEIGHTS, constants?.weights]]) {
+    const keys = Object.keys(target);
+    if (!keys.every(k => Number.isFinite(src?.[k]) && src[k] > 0)) continue;
+    for (const k of keys) target[k] = src[k];
+  }
 }
 
 // Every axis value is null rather than a neutral number when the inputs are
@@ -207,7 +222,7 @@ export function buildChannelProfile(statistics, matchesPlayed = 0) {
  * which engine/composite.js uses to scale their weight (revised 2026-08-21).
  *
  * @param {Object<string,object>|null} teamXgBySlug   store.getAllTeamXg()
- * @param {Object<number,string>|null} slugsByTeamId  buildUnderstatSlugsByTeamId()
+ * @param {Object<number,string>|null} slugsByTeamId  buildCounterSlugsByTeamId()
  * @returns {Object<number,object>}  FPL team id → channel profile. {} when empty.
  */
 export function buildChannelProfilesByTeamId(teamXgBySlug, slugsByTeamId) {
@@ -388,7 +403,7 @@ export function channelPersonnelFactor(players, roles, axisKey, ctx) {
  *
  * MODEL: matched by the two clubs' NAMES via canonicalClubKey, never by either
  * feed's numeric team ids - those are unrelated between the two sources (see
- * buildUnderstatSlugsByTeamId above, same reasoning). Home + away already
+ * buildCounterSlugsByTeamId above, same reasoning). Home + away already
  * identify a meeting almost uniquely, since each pairing occurs once per venue
  * per season; kickoff time is a tiebreak and a sanity bound, so a rescheduled
  * fixture still resolves but a wrong season's record cannot.

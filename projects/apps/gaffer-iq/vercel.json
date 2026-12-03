@@ -40,7 +40,7 @@
       ]
     },
     {
-      "source": "/data/(.*)",
+      "source": "/data/((?!counter-matchup/).*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -49,11 +49,29 @@
       ]
     },
     {
-      "source": "/v2/data/(.*)",
+      "source": "/v2/data/((?!counter-matchup/).*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/data/counter-matchup/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/v2/data/counter-matchup/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },

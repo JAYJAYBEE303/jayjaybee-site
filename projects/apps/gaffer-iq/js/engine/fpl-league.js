@@ -10,8 +10,9 @@
  * with no change of their own. If Understat is up, its real payload wins.
  *
  * It is deliberately NOT a fake Understat:
- *   - `synthetic: true`. engine/channel.js buildUnderstatSlugsByTeamId returns {}
- *     for it, so no team/{slug} request is ever made on its strength.
+ *   - `synthetic: true`, so callers can tell it from a real payload (the
+ *     Matchup page no longer keys anything off it: the counter matchup reads
+ *     FotMob-built data/counter-matchup instead).
  *   - No `id` on any `datesData` row. findUnderstatMatchId skips id-less rows,
  *     so an FPL fixture id can never be sent to match/{id} (which, were Understat
  *     back, would fetch a DIFFERENT match).

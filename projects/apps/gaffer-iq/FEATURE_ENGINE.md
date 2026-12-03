@@ -386,8 +386,8 @@ Counters stay arithmetic (`100 − attacking`), preserving the identity above.
 **Channel is the only tier (revised 2026-08-21).** The `role` and `element`
 position-pairing ladders are retired - commented out in place in
 `engine/counter.js`, not deleted, with a re-enable note. `calcCounterMatchup`
-always returns the channel read. When Understat has published nothing for a
-team, it returns a blank shell: the three rows still render (as `-`), `value`
+always returns the channel read. When there is no shot data for a team, it
+returns a blank shell: the three rows still render (as `-`), `value`
 is `null`, and `maturity` is 0, so the metric contributes nothing at all rather
 than falling back to a different model. `classifyRole`, `buildRoleSignature`,
 `classifyRoleFromSignature` and the `ROLE_*` groups remain LIVE - channel
