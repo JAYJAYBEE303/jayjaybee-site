@@ -25,7 +25,7 @@ import { store } from '../store.js';
 import {
   HORIZONS, WEIGHTS, FORM_WINDOW_GWS, CHANNEL_MATURITY_FULL_MATCHES,
   H2H_MEETING_WINDOW, CHIP_RESET_AFTER_GW, BANDS_V2,
-  CHANNEL_WEIGHTS, COUNTER_ATTACK_WEIGHT, COUNTER_DEFENCE_WEIGHT,
+  CHANNEL_WEIGHTS, COUNTER_ATTACK_WEIGHT, COUNTER_DEFENCE_WEIGHT, COUNTER_MATCHUP_STRETCH,
 } from '../config.js';
 import {
   buildScoreContext, scoreFixture, scoreOverHorizon, bandFromValue,
@@ -437,8 +437,9 @@ function counterMatchupTooltip(m) {
   }
   const blend = `Blend of Attacking Counters (${Math.round(m.attackingValue)} - this team's `
     + `attack vs the opponent's defence) and Defending Counters (${Math.round(m.defendingValue)} `
-    + `- this team's defence vs the opponent's attack). See the sections below for the `
-    + `pairing-level detail.`;
+    + `- this team's defence vs the opponent's attack). They average ${Math.round(m.blendedValue)}, `
+    + `which is pushed ${COUNTER_MATCHUP_STRETCH}x further from level (50) to give ${Math.round(m.value)}. `
+    + `See the sections below for the pairing-level detail.`;
   const maturity = m.maturity ?? 1;
   if (maturity >= 1) return blend;
   return `${blend} Built on ${Math.round(maturity * 100)}% of a full season's shot data, `
@@ -714,7 +715,7 @@ function buildCalculationPanel(p, key, dKey, A, D) {
     + row('Result', `${a} / ${100 - a}`,
       `<b>${aName}</b> ${aLabel} ${a}, rounded. <b>${dName}</b> ${dLabel} is its mirror, 100 − ${a} = ${100 - a}, so the pair always totals 100.`, ' calc__r--res')
     + `<p class="calc__n"><b>Where it goes.</b> Each side’s counter blends three axes (${axes}). This one adds ${num(p.value, 1)} × ${w}% = ${(p.value * p.weight).toFixed(1)} points to ${poss(aName)} attacking counter and ${num(mirror, 1)} × ${w}% = ${(mirror * p.weight).toFixed(1)} points to ${poss(dName)} defending counter.</p>`
-    + `<p class="calc__n">A team’s Counter-Matchup averages its attacking and defending counters (${Math.round(COUNTER_ATTACK_WEIGHT * 100)}% / ${Math.round(COUNTER_DEFENCE_WEIGHT * 100)}%). It carries ${Math.round(WEIGHTS.counterMatchup * 100)}% of the fixture score once both teams have played ${CHANNEL_MATURITY_FULL_MATCHES} matches, and less before that.</p>`
+    + `<p class="calc__n">A team’s Counter-Matchup averages its attacking and defending counters (${Math.round(COUNTER_ATTACK_WEIGHT * 100)}% / ${Math.round(COUNTER_DEFENCE_WEIGHT * 100)}%), then multiplies that average’s distance from level (50) by ${COUNTER_MATCHUP_STRETCH}, so a 60 becomes ${50 + COUNTER_MATCHUP_STRETCH * 10}. It carries ${Math.round(WEIGHTS.counterMatchup * 100)}% of the fixture score once both teams have played ${CHANNEL_MATURITY_FULL_MATCHES} matches, and less before that.</p>`
     + `<p class="calc__n">Figures are rounded for display; the engine keeps full precision.</p>`
     + `</div>`;
 }
