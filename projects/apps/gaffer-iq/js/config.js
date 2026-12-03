@@ -531,6 +531,20 @@ export const CHAIN_UNIT_ANCHORS = { min: 0.15, max: 0.80 };
 export const COUNTER_ATTACK_WEIGHT  = 0.5;
 export const COUNTER_DEFENCE_WEIGHT = 0.5;
 
+// How far the fixture-level Counter-Matchup score is pushed from level (50)
+// after that blend: score = 50 + STRETCH * (blend - 50). MODEL: 3.2 multiplies
+// the distance by 3.2, so a 53/47 blend reads 59.6/40.4 and 60/40 reads 82/18.
+// It is set against CHANNEL_SENSITIVITY = 10, which keeps each donut soft: the
+// two multiply, so the net lift on the metric versus the old 14-sensitivity,
+// no-stretch model is 3.2 x 10/14 = about 2.3x. A blend about 15.6 or more from
+// level (50 / 3.2) saturates at 0/100. It stays zero-sum (the stretch is
+// symmetric about 50, clamping included).
+// Applied ONLY to the combined metric the composite weights. The pairings and
+// their donuts, and the per-player counter edges, read the unstretched values,
+// so the donut arithmetic is untouched: this raises the metric's collective
+// pull on the fixture score without changing any pairing score.
+export const COUNTER_MATCHUP_STRETCH = 3.2;
+
 // ─── Channel counter-matchup (Understat team statistics) ────────────────────
 // Three INDEPENDENT partitions of the same shots - not one partition of
 // threat. An open-play axis is deliberately absent: openPlayShare is
@@ -563,9 +577,11 @@ export const CHANNEL_WEIGHTS = {
 };
 
 // Points per pooled standard deviation of axis edge.
-// MODEL: 14 puts a 2-SD mismatch at ±28 points, comparable to the spread
-// COUNTER_SENSITIVITY produces on the role tier.
-export const CHANNEL_SENSITIVITY = 14;
+// MODEL: 10 puts a 2-SD mismatch at ±20 points. Lowered from 14 (±28) to damp
+// the channel tier: at 14 a lopsided matchup pushed axis scores to the extremes
+// too readily, so the Counter-Matchup wheel read as more decisive than the
+// underlying shot-share edges justify.
+export const CHANNEL_SENSITIVITY = 10;
 
 // Shots in a team's situation partition at which its channel profile is
 // considered fully mature - the TOP of the maturity ramp, not an on/off bar.

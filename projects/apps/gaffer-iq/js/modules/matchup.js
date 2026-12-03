@@ -25,6 +25,7 @@ import { store } from '../store.js';
 import {
   HORIZONS, WEIGHTS, FORM_WINDOW_GWS, CHANNEL_MATURITY_FULL_MATCHES,
   H2H_MEETING_WINDOW, CHIP_RESET_AFTER_GW, BANDS_V2,
+  CHANNEL_WEIGHTS, COUNTER_ATTACK_WEIGHT, COUNTER_DEFENCE_WEIGHT, COUNTER_MATCHUP_STRETCH,
 } from '../config.js';
 import {
   buildScoreContext, scoreFixture, scoreOverHorizon, bandFromValue,
@@ -436,8 +437,9 @@ function counterMatchupTooltip(m) {
   }
   const blend = `Blend of Attacking Counters (${Math.round(m.attackingValue)} - this team's `
     + `attack vs the opponent's defence) and Defending Counters (${Math.round(m.defendingValue)} `
-    + `- this team's defence vs the opponent's attack). See the sections below for the `
-    + `pairing-level detail.`;
+    + `- this team's defence vs the opponent's attack). They average ${Math.round(m.blendedValue)}, `
+    + `which is pushed ${COUNTER_MATCHUP_STRETCH}x further from level (50) to give ${Math.round(m.value)}. `
+    + `See the sections below for the pairing-level detail.`;
   const maturity = m.maturity ?? 1;
   if (maturity >= 1) return blend;
   return `${blend} Built on ${Math.round(maturity * 100)}% of a full season's shot data, `
@@ -642,6 +644,80 @@ function buildPairingExplainer(p, key, perspective, isChannel, hasValue) {
         that it has earned so far.
       </p>
     </div>`.trim();
+}
+
+// What each channel axis's share is a share OF, for the calculation panel.
+// STATIC: these describe how engine/channel.js buildChannelProfile defines the
+// axes, so they change only if that does.
+const CHANNEL_SHARE_DESC = {
+  setPieceThreat: 'xG from set pieces ÷ xG from set pieces and open play',
+  wideTransition: 'xG from fast attacks ÷ xG from all attacks',
+  boxThreat:      'xG from shots inside the box ÷ xG from all shots',
+};
+
+/**
+ * The "i" beside a defence row: the one channel calculation behind the donut,
+ * worked through with this fixture's real numbers.
+ *
+ * The donut's two halves are ONE calculation - the attacking pairing `p`
+ * (engine/channel.js calcChannelCounter), with the defence side its 100 − x
+ * mirror - so this explains `p` and then shows the mirror.
+ *
+ * DYNAMIC (read off the pairing or config, never typed here): team names, both
+ * shares, availability, edge, the pooled SD actually used (a runtime
+ * calibration - see applyChannelCalibration), z, the sensitivity, the score,
+ * the three axis weights, the attack/defence blend and the composite weight and
+ * maturity horizon. STATIC: the sentences and the axis definitions above.
+ * Every figure is the engine's own working (pairing.edge/sd/z/sensitivity), so
+ * nothing is re-derived and this cannot drift from the score.
+ *
+ * @param {object} p   attacking channel pairing (value, weight, attackShare,
+ *                     concedeShare, personnel, edge, sd, z, sensitivity)
+ * @param {string} key  attacking pairing key
+ * @param {string} dKey its defending mirror key (DEFENDING_PAIRING_LABELS)
+ * @param {{team: object}} A  the attacking side
+ * @param {{team: object}} D  the defending side
+ */
+function buildCalculationPanel(p, key, dKey, A, D) {
+  const aName = esc(A.team.name), dName = esc(D.team.name);
+  const poss = n => (/s$/i.test(n) ? `${n}’` : `${n}’s`);
+  const num = (n, dp) => `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(dp)}`;
+  const pct = v => `${(v * 100).toFixed(1)}%`;
+  const row = (label, value, desc, cls = '') =>
+    `<div class="calc__r${cls}"><div class="calc__h"><span class="calc__k">${label}</span>`
+    + `<b class="calc__v">${value}</b></div><p class="calc__d">${desc}</p></div>`;
+
+  const aLabel = esc(PAIRING_LABELS[key] ?? key);
+  const dLabel = esc(DEFENDING_PAIRING_LABELS[dKey] ?? dKey);
+  const a = Math.round(p.value);
+  const sens = p.sensitivity;
+  const edgePts = `${p.edge < 0 ? '−' : '+'}${Math.abs(p.edge * 100).toFixed(1)} pts`;
+  const fit = p.personnel === 1;
+  const mirror = 100 - p.value;
+  const axes = Object.entries(CHANNEL_WEIGHTS)
+    .map(([k, w]) => `${esc(PAIRING_SHORT[k] ?? k)} ${Math.round(w * 100)}%`).join(' · ');
+  const w = Math.round(p.weight * 100);
+
+  return `<div class="calc">`
+    + `<p class="calc__lede">Worked from the source: <b>FotMob (Opta) xG</b> for both teams, split by how each chance came about. This row is <b>${aName}</b> attacking <b>${dName}</b>.</p>`
+    + row(`${aName} attack share`, pct(p.attackShare), `Season to date: ${CHANNEL_SHARE_DESC[key]}.`)
+    + row(`${dName} concede share`, pct(p.concedeShare), `The same share, of the xG ${dName} gives up.`)
+    + row('Availability', `× ${p.personnel.toFixed(2)}`, fit
+      ? 'No adjustment: the players behind this axis are all fit, or there is not enough player data to say.'
+      : `${poss(aName)} attack share is scaled by this, to reflect who is actually fit for this fixture.`)
+    + row('Edge', edgePts, fit
+      ? `${pct(p.attackShare)} − ${pct(p.concedeShare)}: attack share minus concede share.`
+      : `${pct(p.attackShare)} × ${p.personnel.toFixed(2)} − ${pct(p.concedeShare)}: availability-adjusted attack share minus concede share.`)
+    + row('In league spreads', num(p.z, 2),
+      `${edgePts} ÷ ${(p.sd * 100).toFixed(1)} pts, the usual league-wide spread of this edge. It puts all three axes on one scale.`)
+    + row('Score', num(p.value, 1),
+      `50 + (${num(p.z, 2)} × ${sens}). 50 is level. ${sens} is a fixed tuning constant that sets how many points one league spread is worth: at ${sens}, a very lopsided edge of 2 spreads lands ${2 * sens} points from level (${50 - 2 * sens} or ${50 + 2 * sens}). The score is kept between 0 and 100.`)
+    + row('Result', `${a} / ${100 - a}`,
+      `<b>${aName}</b> ${aLabel} ${a}, rounded. <b>${dName}</b> ${dLabel} is its mirror, 100 − ${a} = ${100 - a}, so the pair always totals 100.`, ' calc__r--res')
+    + `<p class="calc__n"><b>Where it goes.</b> Each side’s counter blends three axes (${axes}). This one adds ${num(p.value, 1)} × ${w}% = ${(p.value * p.weight).toFixed(1)} points to ${poss(aName)} attacking counter and ${num(mirror, 1)} × ${w}% = ${(mirror * p.weight).toFixed(1)} points to ${poss(dName)} defending counter.</p>`
+    + `<p class="calc__n">A team’s Counter-Matchup averages its attacking and defending counters (${Math.round(COUNTER_ATTACK_WEIGHT * 100)}% / ${Math.round(COUNTER_DEFENCE_WEIGHT * 100)}%), then multiplies that average’s distance from level (50) by ${COUNTER_MATCHUP_STRETCH}, so a 60 becomes ${50 + COUNTER_MATCHUP_STRETCH * 10}. It carries ${Math.round(WEIGHTS.counterMatchup * 100)}% of the fixture score once both teams have played ${CHANNEL_MATURITY_FULL_MATCHES} matches, and less before that.</p>`
+    + `<p class="calc__n">Figures are rounded for display; the engine keeps full precision.</p>`
+    + `</div>`;
 }
 
 /**
@@ -1079,11 +1155,15 @@ function donutRow(A, D, key, p, dKey, dp, i, settled) {
     kicker: 'Attacking counter', title: aLabel, ctx,
     body: buildPairingExplainer(p, key, 'attacking', isChannel, hasValue) + buildPairingPlayers(A.duels, key, 'attacking'),
   }, aLabel);
-  const ibD = infoButton(`c-${D.team.id}-${dKey}`, {
-    kicker: 'Defending counter', title: dLabel, ctx,
-    body: buildPairingExplainer(dp, dKey, 'defending', isChannel, typeof dp.value === 'number')
-      + buildPairingPlayers(A.duels, dKey, 'defending'),
-  }, dLabel);
+  // A scored channel row opens the worked calculation; without one (no shot
+  // data yet, or the retired position tier) the old explainer still applies.
+  const ibD = infoButton(`c-${D.team.id}-${dKey}`, isChannel && usable
+    ? { kicker: 'The calculation', title: dLabel, ctx, body: buildCalculationPanel(p, key, dKey, A, D) }
+    : {
+      kicker: 'Defending counter', title: dLabel, ctx,
+      body: buildPairingExplainer(dp, dKey, 'defending', isChannel, typeof dp.value === 'number')
+        + buildPairingPlayers(A.duels, dKey, 'defending'),
+    }, dLabel);
   const val = v => (settled
     ? `<b class="dn__v" aria-hidden="true">${shown(v)}</b>`
     : '<b class="dn__v sk-t" aria-hidden="true">00</b>');

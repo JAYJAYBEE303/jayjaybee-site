@@ -375,6 +375,10 @@ axisScore(a) = clamp(0,100, 50 + (axisEdge(a) / CHANNEL_AXIS_POOLED_SD[a]) * CHA
 value        = Σ axisScore(a) * CHANNEL_WEIGHTS[a] / Σ CHANNEL_WEIGHTS[a]
 ```
 
+Each pairing also carries its working - `edge`, `sd` (the pooled SD actually
+used), `z = edge / sd` and `sensitivity` - so the Matchup page's calculation
+panel (the "i" beside each defence row) can show the real arithmetic.
+
 Axes: `setPieceThreat` (dead-ball share of non-penalty xG, weight 0.50),
 `wideTransition` (Fast share of attack-speed xG, 0.30), `boxThreat` (in-box
 share of shot-zone xG, 0.20). No open-play axis exists - `openPlayShare` is
@@ -492,8 +496,10 @@ Pairing key mirrors (`cbVsSt`, `fbVsWm`, `cbDmVsCm` for role-mode; `cbVsFwd`, `f
 attackingCounter = calcCounterMatchup(team, opponent, ctx)                          # team's attack vs opponent's defence
 defendingCounter = calcCounterMatchupMirrored(calcCounterMatchup(opponent, team, ctx)) # team's defence vs opponent's attack
 counter = calcCombinedCounterMatchup(attackingCounter, defendingCounter)
-        = clamp(0, 100, COUNTER_ATTACK_WEIGHT * attackingCounter.value + COUNTER_DEFENCE_WEIGHT * defendingCounter.value)
+blend   = COUNTER_ATTACK_WEIGHT * attackingCounter.value + COUNTER_DEFENCE_WEIGHT * defendingCounter.value
+value   = clamp(0, 100, 50 + COUNTER_MATCHUP_STRETCH * (blend - 50))
 ```
+`COUNTER_MATCHUP_STRETCH = 3.2` (`config.js`) multiplies the blend's distance from 50 by 3.2, so a 53/47 pair reads 59.6/40.4 and 60/40 reads 82/18 (a blend about 15.6 or more from level saturates at 0/100). It is deliberately paired with `CHANNEL_SENSITIVITY = 10`: the donuts stay soft and this metric's final result is the part that is amplified (net 3.2 x 10/14, about 2.3x the old 14-sensitivity, no-stretch distance). The stretch is symmetric about 50 (clamping included), so the two sides still sum to 100. It applies **only** to this combined fixture-level metric: `pairings`, `attackingValue` and `defendingValue` stay unstretched, so the donuts and their calculation panels are unchanged, and the per-player counter edges (which read `calcCounterMatchup` directly) are unaffected. The pre-stretch blend is exposed as `breakdown.counterMatchup.blendedValue`. It raises the metric's collective pull on the fixture score (and its share of the stacking penalty) without changing any pairing score.
 `COUNTER_ATTACK_WEIGHT = COUNTER_DEFENCE_WEIGHT = 0.5` (`config.js`) - an even split; neither pairing is a more "primary" read than the other. `counter.pairings` stays the unblended **attacking** pairings (so the Matchup Analyser's Attacking Counters rows and its `calcCounterMatchupMirrored` call for Defending Counters keep reading pure attacking data, preserving the sum-to-100 identity above). The unblended inputs are exposed as `breakdown.counterMatchup.attackingValue`/`.defendingValue` so the blend stays explainable (ARCHITECTURE.md §12 rule 6) - the Matchup Analyser's Score Breakdown row shows both in a tooltip.
 
 **MODEL - a subtlety worth stating plainly:** because `defendingCounter` is *entirely derived* from the opponent's own `attackingCounter` (`100 - opponentAttackingValue`), blending it into a team's raw composite at the SAME total `WEIGHTS.counterMatchup` would be a no-op for the final §8.7 relative score's linear term - the algebra collapses back to exactly `WEIGHTS.counterMatchup * (attackingA - attackingB)` regardless of the attack/defence split chosen, since the two teams' raw composites both end up encoding the identical `attackingA`/`attackingB` pair either way. Blending alone only changes what's *displayed* per side (now honest about both pairings) and slightly perturbs the nonlinear §8.6 stacking penalty (which reads the raw `counter.value`, not the linear edge). To make defensive strength genuinely move the final predicted score - not just the breakdown display - `WEIGHTS.counterMatchup` itself was raised (§8.1) so the now-doubled underlying signal carries proportionally more real weight in the composite.

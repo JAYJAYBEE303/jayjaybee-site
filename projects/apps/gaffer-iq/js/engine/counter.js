@@ -26,6 +26,7 @@ import {
   CHAIN_UNIT_ANCHORS,
   COUNTER_ATTACK_WEIGHT,
   COUNTER_DEFENCE_WEIGHT,
+  COUNTER_MATCHUP_STRETCH,
   BANDS_V2,
 } from '../config.js';
 import { clamp, normaliseLinear } from '../util.js';
@@ -645,14 +646,21 @@ export function defensiveCounterEdge(attackingCounter) {
  *   this team's defence vs the opponent's attack (already mirrored).
  * @returns {{value: number, estimated: boolean, pairings: Object,
  *            attackingValue: number, defendingValue: number}}
- *   value: 0–100, blend of attackingCounter.value and defendingCounter.value.
+ *   value: 0–100, the blend of attackingCounter.value and defendingCounter.value
+ *   stretched away from 50 by COUNTER_MATCHUP_STRETCH. blendedValue: the blend
+ *   before the stretch.
  *   attackingValue/defendingValue: the two unblended inputs, exposed so the
  *   UI can explain the blend (ARCHITECTURE.md §12 rule 6).
  */
 export function calcCombinedCounterMatchup(attackingCounter, defendingCounter) {
+  const blendedValue =
+    (COUNTER_ATTACK_WEIGHT * attackingCounter.value) + (COUNTER_DEFENCE_WEIGHT * defendingCounter.value);
   return {
-    value: clamp(0, 100,
-      (COUNTER_ATTACK_WEIGHT * attackingCounter.value) + (COUNTER_DEFENCE_WEIGHT * defendingCounter.value)),
+    // MODEL: the blend is then stretched away from 50 by COUNTER_MATCHUP_STRETCH
+    // (config.js) so this metric pulls harder on the fixture score. `pairings`,
+    // attackingValue and defendingValue stay unstretched - the donuts read those.
+    value: clamp(0, 100, 50 + COUNTER_MATCHUP_STRETCH * (blendedValue - 50)),
+    blendedValue,
     estimated:      attackingCounter.estimated || defendingCounter.estimated,
     pairings:       attackingCounter.pairings,
     attackingValue: attackingCounter.value,

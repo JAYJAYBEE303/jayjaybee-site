@@ -314,10 +314,19 @@ export function calcChannelCounter(teamA, teamB, ctx) {
     // describes how B leaks, which this week's availability in A's squad
     // cannot change.
     const edge = (attackShare * personnel) - concedeShare;
-    const value = clamp(0, 100, 50 + (edge / CHANNEL_AXIS_POOLED_SD[key]) * CHANNEL_SENSITIVITY);
+    const sd = CHANNEL_AXIS_POOLED_SD[key];
+    const z = edge / sd;
+    const value = clamp(0, 100, 50 + z * CHANNEL_SENSITIVITY);
     const weight = CHANNEL_WEIGHTS[key];
 
-    pairings[key] = { value, weight, estimated: false, attackShare, concedeShare, personnel };
+    // edge / sd / z / sensitivity are the working behind `value`, published so
+    // the Matchup "i" panel shows the numbers the engine actually used - sd is
+    // the live (possibly calibrated) pooled SD, which the UI cannot read back
+    // reliably from config once applyChannelCalibration has run.
+    pairings[key] = {
+      value, weight, estimated: false, attackShare, concedeShare, personnel,
+      edge, sd, z, sensitivity: CHANNEL_SENSITIVITY,
+    };
     weightedSum += value * weight;
     totalWeight += weight;
   }

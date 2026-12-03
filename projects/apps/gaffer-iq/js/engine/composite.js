@@ -520,6 +520,7 @@ function computeRawFixtureScore(team, opponent, fixture, isHome, ctx) {
         // defence; defendingValue: this team's defence vs the opponent's attack.
         attackingValue: counter.attackingValue,
         defendingValue: counter.defendingValue,
+        blendedValue:   counter.blendedValue,   // the 50/50 blend, before COUNTER_MATCHUP_STRETCH
         mode:           counter.mode,
         // 0–1 share of this metric's configured weight that actually applied.
         // 0 = no Understat data yet; 1 = fully mature profile on both sides.
