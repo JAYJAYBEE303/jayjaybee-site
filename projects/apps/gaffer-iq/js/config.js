@@ -563,9 +563,11 @@ export const CHANNEL_WEIGHTS = {
 };
 
 // Points per pooled standard deviation of axis edge.
-// MODEL: 14 puts a 2-SD mismatch at ±28 points, comparable to the spread
-// COUNTER_SENSITIVITY produces on the role tier.
-export const CHANNEL_SENSITIVITY = 14;
+// MODEL: 10 puts a 2-SD mismatch at ±20 points. Lowered from 14 (±28) to damp
+// the channel tier: at 14 a lopsided matchup pushed axis scores to the extremes
+// too readily, so the Counter-Matchup wheel read as more decisive than the
+// underlying shot-share edges justify.
+export const CHANNEL_SENSITIVITY = 10;
 
 // Shots in a team's situation partition at which its channel profile is
 // considered fully mature - the TOP of the maturity ramp, not an on/off bar.

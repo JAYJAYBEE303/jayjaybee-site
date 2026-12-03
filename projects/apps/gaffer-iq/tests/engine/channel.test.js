@@ -165,8 +165,8 @@ const ctxAB = { channelProfilesByTeamId: { 1: profileA, 2: profileB } };
 
 test('calcChannelCounter scores an axis off attackShare minus concedeShare', () => {
   const out = calcChannelCounter(teamA, teamB, ctxAB);
-  // edge = 0.35 − 0.18 = 0.17; z = 0.17/0.0690 = 2.464; 50 + 2.464*14 = 84.5
-  assert.ok(Math.abs(out.pairings.setPieceThreat.value - 84.50) < 0.5);
+  // edge = 0.35 − 0.18 = 0.17; z = 0.17/0.0690 = 2.464; 50 + 2.464*10 = 74.6
+  assert.ok(Math.abs(out.pairings.setPieceThreat.value - 74.64) < 0.5);
 });
 
 test('calcChannelCounter aggregates axes by CHANNEL_WEIGHTS', () => {
