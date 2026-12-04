@@ -291,7 +291,23 @@ function ensurePop() {
   // Fixed to body, not inside .module-view - onRouteChanged closes it so it
   // can't float over another page.
   document.body.append(_scrim, _pop);
-  _pop.addEventListener('click', e => { if (e.target.closest('.season-pop__x')) closePop(true); });
+  _pop.addEventListener('click', e => {
+    if (e.target.closest('.season-pop__x')) { closePop(true); return; }
+    const row = e.target.closest('[data-fixture-id]');
+    if (row) goToFixture(+row.dataset.fixtureId);
+  });
+}
+
+/** Select a fixture on the matchup cards and bring them into view. Reuses the
+ *  'player:selected' channel the Ranker emits - matchup.js's only "show this
+ *  fixture" entry point. Closes the pop instantly: it would otherwise morph back
+ *  into a cell that is scrolling away. */
+function goToFixture(fixtureId) {
+  forceClose();
+  setPressed(null);
+  ring(null);
+  store.emit('player:selected', { fixtureId });
+  scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' });
 }
 
 function crestHTML(team) {
@@ -323,9 +339,11 @@ function matchRowHTML(m) {
       + '<span class="season-bn season-bn--muted">Postponed</span></span></div>';
   }
   const b = esc(bandFromValue(m.value));
-  return `<div class="season-pop__r">${teams}<span class="season-pop__s">`
+  // A live row opens that fixture on the matchup cards above (see goToFixture).
+  // Postponed rows above stay plain: no gameweek to land in.
+  return `<button type="button" class="season-pop__r season-pop__r--go" data-fixture-id="${+m.fixtureId}">${teams}<span class="season-pop__s">`
     + `<span class="season-chip" data-band="${b}">${Math.round(m.value)}</span>`
-    + `<span class="season-bn" data-band="${b}">${BAND_LABEL[b] ?? b}</span></span></div>`;
+    + `<span class="season-bn" data-band="${b}">${BAND_LABEL[b] ?? b}</span></span></button>`;
 }
 
 function playerRowHTML(p, i) {
