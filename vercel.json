@@ -20,6 +20,11 @@
       "permanent": true
     },
     {
+      "source": "/projects/apps/gaffer-iq/showcase",
+      "destination": "/projects/apps/gaffer-iq/showcase/",
+      "permanent": true
+    },
+    {
       "source": "/projects/apps/f1live",
       "destination": "/projects/apps/f1live/",
       "permanent": true
@@ -54,6 +59,10 @@
     {
       "source": "/projects/apps/gaffer-iq/",
       "destination": "https://gaffer-iq-project-try2.vercel.app/"
+    },
+    {
+      "source": "/projects/apps/gaffer-iq/showcase/",
+      "destination": "https://gaffer-iq-project-try2.vercel.app/showcase/"
     },
     {
       "source": "/projects/apps/gaffer-iq/:path*",
