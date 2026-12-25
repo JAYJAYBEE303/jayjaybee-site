@@ -181,6 +181,7 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
 │
 ├── assets/
 │   ├── fonts/, fonts.css       # The self-hosted display fonts.
+│   ├── showcase/               # Pictures of the app for the showcase; written by tools/showcase/screens.js.
 │   └── vendor/highs/1.15.4/    # HiGHS as WebAssembly, for the Planner's solver (§4); hashes pinned.
 │
 ├── data/
@@ -206,7 +207,9 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
 │   │                           #   writes REPORT.md (fit.js; model.js builds the model,
 │   │                           #   lib.js holds the maths).
 │   ├── showcase/               # snapshot.js: captures data/showcase/snapshot.json from live FPL,
-│   │                           #   less every field the app's normalisers never read.
+│   │                           #   less every field the app's normalisers never read. screens.js: photographs
+│   │                           #   the running app into assets/showcase/ and js/showcase/screens.js, with
+│   │                           #   most-owned.js's squad. Needs Playwright.
 │   └── understat-compat/       # build.js writes data/understat-compat/*.json from vaastav's
 │                               #   fixtures.csv + teams.csv; lib.js is the pure converter.
 │
@@ -277,11 +280,12 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
     │   ├── main.js             # Entry: page state, controls, loading, GSAP (§4).
     │   ├── stage.js            # The signature moment: numeral, 46 pieces, rack.
     │   ├── shards.js           # Pure: cuts a numeral into equal pieces of ink.
-    │   ├── sections.js, html.js # Renderers for the sections; shared markup and formatting.
-    │   ├── worker.js           # Module worker entry: loads the data and answers picks and plans.
+    │   ├── tour.js             # The app's pages as 3D slabs that scroll themselves, and the closing shelf.
+    │   ├── screens.js          # Generated: size, date and chapters of each picture in assets/showcase/.
+    │   ├── html.js             # Shared markup and formatting.
+    │   ├── worker.js           # Module worker entry: loads the data and scores the fixtures.
     │   ├── data.js             # Live FPL data within 8 s, or the snapshot.
-    │   ├── model.js            # Pure: the page's view model over the app's engine.
-    │   └── memory-storage.js   # In-memory storage for the worker, so saved squads are never touched.
+    │   └── model.js            # Pure: the page's view model over the app's engine.
     │
     └── modules/                # The feature views. These OWN the DOM; engine never does.
         ├── landing.js          # Landing page - the front page at the bare URL.

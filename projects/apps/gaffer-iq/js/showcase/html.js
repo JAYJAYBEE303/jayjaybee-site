@@ -13,14 +13,6 @@ export const BAND_LABEL = {
   tough: 'Tough', brutal: 'Brutal', extreme: 'Extreme',
 };
 
-export const money = millions => `£${millions.toFixed(1)}m`;
-
-/** 1st, 2nd, 3rd, 4th, 11th. */
-export function ordinal(n) {
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  return n + (teen ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
-}
-
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const DAY_TIME = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -34,7 +26,7 @@ export function fixtureName(tag) {
   return `${home.name} v ${away.name}`;
 }
 
-/** The page's ticket: club, opponent, score. Used on the rack and in the top bar. */
+/** The page's ticket: club, opponent, score. */
 export function ticketHTML(tag) {
   return `<span class="tkt__in"><span class="tkt__club">${esc(tag.club.short)}</span>`
     + `<span class="tkt__opp">${esc(tag.opponent.short)} ${tag.isHome ? 'H' : 'A'}</span>`
@@ -51,9 +43,4 @@ export function radiosHTML(name, options, chosen) {
   return options.map(({ value, label, title }) => `<label class="opt"${title ? ` title="${esc(title)}"` : ''}>`
     + `<input type="radio" name="${name}" value="${esc(value)}"${String(value) === String(chosen) ? ' checked' : ''}`
     + `${title ? ` aria-label="${esc(title)}"` : ''}><span>${esc(label)}</span></label>`).join('');
-}
-
-/** Write markup only when it differs, so live regions and focus are left alone. */
-export function setHTML(el, html) {
-  if (el.innerHTML !== html) el.innerHTML = html;
 }

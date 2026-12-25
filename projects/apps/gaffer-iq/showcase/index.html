@@ -26,7 +26,6 @@
 
   <header class="bar">
     <a class="bar__brand" href="../" aria-label="Gaffer IQ"><span aria-hidden="true">⚡</span> <span class="bar__name">Gaffer IQ</span></a>
-    <a class="bar__tag" id="carried" href="#why" hidden></a>
     <a class="btn btn--sm" href="../#matchup">Open the app</a>
   </header>
 
@@ -75,88 +74,53 @@
       </div>
     </section>
 
-    <!-- 3. Why -->
-    <section class="sec why" id="why" data-needs-data>
-      <div class="wrap">
-        <div class="sec__head">
-          <h2 class="h2" id="why-h">Why that score</h2>
-          <p class="lede">Five factors, scored for both sides. The longer bar has the better of it, and the two totals always make 100.</p>
-          <label class="field">
-            <span>Fixture</span>
-            <select id="why-fixture"></select>
-          </label>
-        </div>
-        <div class="duel" id="duel"></div>
-        <ul class="factors" id="factors"></ul>
-        <p class="more"><a class="link" href="../#matchup">Open the full breakdown in Matchup</a></p>
-      </div>
-    </section>
-
-    <!-- 4. The run -->
-    <section class="sec run" id="run" data-needs-data>
-      <div class="wrap">
-        <div class="sec__head">
-          <h2 class="h2" id="run-h">Their next five</h2>
-          <p class="lede" id="run-sub" aria-live="polite"></p>
-        </div>
-        <ol class="cols" id="run-cols"></ol>
-        <fieldset class="clubs">
-          <legend>Change club</legend>
-          <div class="clubs__row" id="clubs"></div>
-        </fieldset>
-      </div>
-    </section>
-
-    <!-- 5. The players -->
-    <section class="sec shop" id="players" data-needs-data>
-      <div class="wrap">
-        <div class="sec__head">
-          <h2 class="h2">Shop by budget</h2>
-          <p class="lede" id="shop-sub"></p>
-        </div>
-        <form class="shop__ctl" id="shop-form">
-          <fieldset class="seg">
-            <legend>Position</legend>
-            <div class="seg__row" id="positions"></div>
-          </fieldset>
-          <div class="budget">
-            <label for="budget">Most you'll pay <output id="budget-out" for="budget"></output></label>
-            <input type="range" id="budget" step="0.5">
+    <!-- 3 to 6. Inside the app: its own pages, standing in one pinned space and scrolling as you do. -->
+    <section class="tour" id="tour" aria-label="Inside the app">
+      <div class="tour__pin">
+        <article class="scene" id="matchup" data-page="matchup">
+          <div class="scene__copy">
+            <div class="scene__say">
+              <h2 class="h2">See how a score is made</h2>
+              <p class="lede">Five factors for both sides, then set pieces, transitions and the box.</p>
+            </div>
+            <div class="chapters" role="group" aria-label="Scroll the Matchup screen to"></div>
+            <p class="scene__foot"><a class="link" href="../#matchup">Open Matchup</a> <span data-captured="{fixture}, {day}"></span></p>
           </div>
-        </form>
-        <ul class="tags" id="picks" aria-live="polite" aria-busy="true"></ul>
-        <p class="more"><a class="link" href="../#ranker">Rank every player in Ranker</a></p>
-      </div>
-    </section>
-
-    <!-- 6. Your team -->
-    <section class="sec team" id="team" data-needs-data>
-      <div class="wrap">
-        <div class="sec__head">
-          <h2 class="h2">Now your team</h2>
-          <p class="lede" id="team-sub">Enter your Team ID for your own captain, XI and next move. Until then, here is a legal squad of FPL's most-owned players.</p>
-        </div>
-        <form class="import" id="import" novalidate>
-          <div class="field">
-            <label for="team-id">FPL Team ID</label>
-            <input id="team-id" name="team-id" type="text" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"
-              autocomplete="off" required aria-invalid="false" aria-describedby="team-help">
+          <div class="scene__world"></div>
+        </article>
+        <article class="scene" id="ranker" data-page="ranker">
+          <div class="scene__copy">
+            <div class="scene__say">
+              <h2 class="h2">Every player, best first</h2>
+              <p class="lede">Form, fixtures, matchup and minutes, rolled into one Value score.</p>
+            </div>
+            <div class="chapters" role="group" aria-label="Scroll the Ranker screen to"></div>
+            <p class="scene__foot"><a class="link" href="../#ranker">Open Ranker</a> <span data-captured="Real screen, {day}"></span></p>
           </div>
-          <button class="btn" type="submit" id="import-go">Use my team</button>
-          <button class="btn btn--quiet" type="button" id="import-reset" hidden>Back to most-owned</button>
-          <p class="import__help" id="team-help">It's the number in the address of your Points page on the FPL site. Read-only, no password.</p>
-          <p class="import__err" id="team-error" role="alert"></p>
-        </form>
-        <div class="plan" id="plan" aria-busy="true">
-          <div class="field-of-play" id="xi"></div>
-          <div class="move">
-            <fieldset class="seg">
-              <legend>Plan for</legend>
-              <div class="seg__row" id="modes"></div>
-            </fieldset>
-            <div id="move" aria-live="polite"></div>
+          <div class="scene__world"></div>
+        </article>
+        <article class="scene" id="dashboard" data-page="dashboard">
+          <div class="scene__copy">
+            <div class="scene__say">
+              <h2 class="h2">Your 15, scored</h2>
+              <p class="lede">Who starts, who takes the armband and what could go wrong.</p>
+            </div>
+            <div class="chapters" role="group" aria-label="Scroll the Dashboard screen to"></div>
+            <p class="scene__foot"><a class="link" href="../#dashboard">Open Dashboard</a> <span data-captured="Most-owned squad, {day}"></span></p>
           </div>
-        </div>
+          <div class="scene__world"></div>
+        </article>
+        <article class="scene" id="planner" data-page="planner">
+          <div class="scene__copy">
+            <div class="scene__say">
+              <h2 class="h2">Your next move, worked out</h2>
+              <p class="lede">One best transfer for each way of planning, this week or long term.</p>
+            </div>
+            <div class="chapters" role="group" aria-label="Scroll the Planner screen to"></div>
+            <p class="scene__foot"><a class="link" href="../#planner">Open Planner</a> <span data-captured="Most-owned squad, {day}"></span></p>
+          </div>
+          <div class="scene__world"></div>
+        </article>
       </div>
     </section>
 
@@ -164,14 +128,10 @@
     <section class="full" id="full-time">
       <div class="wrap">
         <h2 class="full__h">Your move, gaffer</h2>
-        <p class="full__sub">No account, no password.</p>
+        <p class="full__sub">No account, no password. Pick a page and start.</p>
         <a class="btn btn--ink" href="../#matchup">Open Gaffer IQ</a>
-        <ul class="ways">
-          <li><a href="../#fixtures">Fixtures</a><span>Results, table, head-to-heads</span></li>
-          <li><a href="../#ranker">Ranker</a><span>Every player in order</span></li>
-          <li><a href="../#planner">Planner</a><span>Your transfers, weeks ahead</span></li>
-        </ul>
       </div>
+      <ul class="shelf" id="shelf"></ul>
     </section>
   </main>
 

@@ -1,26 +1,24 @@
 /**
  * tests/showcase/model.test.js
- * js/showcase/model.js on the page's own fallback snapshot: the objects the page draws agree with the
- * engine, and the most-owned squad is one FPL would accept.
+ * js/showcase/model.js on the page's own fallback snapshot: the rack agrees with the engine. Also the
+ * pictures the tour scrolls through, and the squad they were taken with, which FPL would accept.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 
-import { MAX_PER_CLUB, SQUAD_LIMITS, WEIGHTS } from '../../js/config.js';
+import { MAX_PER_CLUB, SQUAD_LIMITS } from '../../js/config.js';
 import { buildScoreContext, scoreFixture } from '../../js/engine/composite.js';
 import { buildFplLeaguePayload } from '../../js/engine/fpl-league.js';
 import { normaliseSeason } from '../../js/engine/normalise.js';
-import {
-  REGULAR_MINUTES, SHOWCASE_MODES, SQUAD_BUDGET_TENTHS, buildPick, buildPlan, buildRatings, buildRuns,
-  buildTags, mostOwnedSquad, openingRating, planningGwOf, regularStarters,
-} from '../../js/showcase/model.js';
+import { SCREENS } from '../../js/showcase/screens.js';
+import { buildRatings, buildTags, openingRating } from '../../js/showcase/model.js';
+import { SQUAD_BUDGET_TENTHS, mostOwnedSquad } from '../../tools/showcase/most-owned.js';
 
 const read = async path => JSON.parse(await readFile(new URL(`../../data/${path}`, import.meta.url)));
 
 const snapshot = await read('showcase/snapshot.json');
-const now = Date.parse(snapshot.capturedAt);
 const season = normaliseSeason(snapshot.bootstrap, snapshot.fixtures);
 const ctx = buildScoreContext(season, {
   leagueXg: buildFplLeaguePayload(season),
@@ -40,21 +38,6 @@ test('every unplayed fixture in the horizon gives one tag a side, scored by the 
   }
 });
 
-test('the five factors carry the config weights and leave out what the engine left out', () => {
-  for (const { factors } of tags) {
-    assert.deepEqual(Object.fromEntries(factors.map(f => [f.key, f.weight])), { ...WEIGHTS });
-    const counter = factors.find(f => f.key === 'counterMatchup');
-    assert.equal(counter.value, null, 'no shot data was given, so the factor cannot have a value');
-  }
-});
-
-test('opponent strength is flipped, so both sides of a factor read higher = better', () => {
-  for (const { factors } of tags) {
-    const base = factors.find(f => f.key === 'baseDifficulty');
-    assert.ok(Math.abs(base.value - (100 - base.facts.strength)) <= 1);
-  }
-});
-
 test('ratings count every rated tag, and the page opens on the widest well-stocked one', () => {
   const ratings = buildRatings(tags);
   assert.equal(ratings.reduce((n, r) => n + r.count, 0), tags.length);
@@ -64,21 +47,6 @@ test('ratings count every rated tag, and the page opens on the widest well-stock
     { rating: 5, count: 3, low: 0, high: 60 },
   ]), 3);
   assert.equal(openingRating([]), null);
-});
-
-test('runs rank all twenty clubs, kindest first', () => {
-  const runs = buildRuns(tags);
-  assert.equal(runs.length, 20);
-  assert.deepEqual(runs.map(r => r.rank), runs.map((_, i) => i + 1));
-  assert.ok(runs[0].average >= runs.at(-1).average);
-});
-
-test('only fit regulars are listed, at the price FPL shows', () => {
-  const gwsPlayed = season.events.filter(e => e.complete).length;
-  const starters = regularStarters(season);
-  assert.ok(starters.length > 100);
-  for (const p of starters) assert.ok(p.status === 'available' && p.totals.minutes >= REGULAR_MINUTES * gwsPlayed);
-  assert.equal(buildPick(starters[0], season, ctx).price, starters[0].price);
 });
 
 test('the most-owned squad is legal and inside the budget', () => {
@@ -95,20 +63,13 @@ test('the most-owned squad is legal and inside the budget', () => {
   assert.ok(bankTenths >= 0);
 });
 
-test('a plan has an XI, a bench, an armband in the XI and a call for each view', () => {
-  const plan = buildPlan(mostOwnedSquad(season.players), { season, ctx, now });
-  assert.equal(plan.xi.length, 11);
-  assert.equal(plan.bench.length, 4);
-  assert.ok(plan.xi.some(p => p.id === plan.captainId));
-  assert.deepEqual(plan.modes.map(m => m.id), SHOWCASE_MODES);
-  for (const mode of plan.modes) assert.equal(mode.call === 'roll', mode.in === null);
-});
-
-test('the planning gameweek moves on once a deadline has passed', () => {
-  const at = (isComplete, deadline) => planningGwOf({
-    nextGw: 6, events: [{ id: 5, isCurrent: true, complete: isComplete, dataChecked: false, deadline }],
-  }, Date.parse('2026-10-01T12:00:00Z'));
-  assert.equal(at(true, '2026-09-28T10:00:00Z'), 6);
-  assert.equal(at(false, '2026-10-01T11:00:00Z'), 6);
-  assert.equal(at(false, '2026-10-02T11:00:00Z'), 5);
+test('every showcase picture exists at the size the page expects, with its chapters inside it', async () => {
+  for (const [page, sizes] of Object.entries(SCREENS)) {
+    assert.deepEqual(sizes.desk.chapters.map(c => c.label), sizes.phone.chapters.map(c => c.label));
+    for (const [size, { view, height, tabs, chapters }] of Object.entries(sizes)) {
+      const parts = ['', '-bar', ...(tabs ? ['-tabs'] : [])];
+      for (const part of parts) await access(new URL(`../../assets/showcase/${page}-${size}${part}.webp`, import.meta.url));
+      for (const { from, to } of chapters) assert.ok(from >= 0 && from <= to && to + view <= height, `${page} ${size}`);
+    }
+  }
 });

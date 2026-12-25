@@ -64,7 +64,7 @@ function readoutHTML(tag) {
     + `<p class="readout__n"><span>FPL</span> <b>${tag.rating}</b></p>`
     + `<p class="readout__n" data-band="${tag.band}"><span>Gaffer IQ</span> <b class="chip">${tag.score}</b>`
     + ` <span>${BAND_LABEL[tag.band]}</span></p>`
-    + '<a class="btn btn--sm" href="#why">See why</a>';
+    + '<a class="btn btn--sm" href="#matchup" data-tour="matchup">How it\'s scored</a>';
 }
 
 /**

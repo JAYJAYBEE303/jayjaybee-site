@@ -30,6 +30,12 @@ Open `http://localhost:3000`. API calls will fail because the proxy is not runni
 node tools/showcase/snapshot.js
 ```
 
+The app screens on it are pictures. Retake them after a visible change to the app, or each few gameweeks, with a server running (needs `npm i --no-save playwright`):
+
+```bash
+node tools/showcase/screens.js http://localhost:3000
+```
+
 ## Deploy
 
 Push to the repository. Vercel is configured with the root directory set to `projects/gaffer-iq/`. There is no build step - files are served exactly as authored.
