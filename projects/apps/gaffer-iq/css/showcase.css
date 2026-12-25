@@ -425,7 +425,7 @@ html {
 .sc .cam, .sc .rig { pointer-events: none; }
 .sc .scr { pointer-events: auto; }
 .sc .cam { position: absolute; inset: 0; }
-.sc .rig { position: absolute; inset: 0; transform: rotateY(-12deg) rotateX(3deg); }
+.sc .rig { position: absolute; inset: 0; transform: var(--rest, rotateY(-12deg) rotateX(3deg)); }
 .sc .scr { --thick: 22px; position: absolute; aspect-ratio: var(--w) / var(--h); }
 .sc .scr--desk { top: 50%; left: 0; width: min(93%, calc((100svh - var(--top) - 150px) * 1.5)); transform: translateY(-53%) rotateY(calc(var(--lean-y) * 1deg)) rotateX(calc(var(--lean-x) * 1deg)); }
 .sc .scr--phone { --thick: 14px; right: -1%; bottom: 6%; width: min(25%, calc((100svh - var(--top)) * 0.34)); transform: translateZ(150px) rotateY(calc(var(--lean-y) * 1.6deg)) rotateX(calc(var(--lean-x) * 1deg)); }
@@ -446,6 +446,39 @@ html {
 .sc .scr__edge--r { inset: 0 0 0 auto; width: var(--thick); transform-origin: right; transform: rotateY(-90deg); }
 .sc .scr__edge--b { inset: auto 0 0; height: var(--thick); transform-origin: bottom; transform: rotateX(90deg); background: var(--color-border); }
 .sc .scr__open { display: none; }
+
+/* The four pages are laid out four ways. Matchup is the plain one above; tour.js has the matching turns. */
+.sc .scene--mirror { --rest: rotateY(12deg) rotateX(3deg); }
+.sc .scene--lead { --rest: rotateY(-14deg) rotateX(5deg); }
+.sc .scene--wide { --rest: rotateX(9deg); }
+
+@media (min-width: 901px) {
+  /* Ranker: everything the other way round. */
+  .sc .scene--mirror { grid-template-columns: minmax(0, 1fr) minmax(270px, 24%); }
+  .sc .scene--mirror .scene__copy { grid-area: 1 / 2; }
+  .sc .scene--mirror .scene__world { grid-area: 1 / 1; perspective-origin: 22% 42%; }
+  .sc .scene--mirror .scr--desk { left: auto; right: 0; }
+  .sc .scene--mirror .scr--phone { right: auto; left: -1%; }
+
+  /* Dashboard: the phone leads, with the computer behind its shoulder. */
+  .sc .scene--lead .scr--desk { left: auto; right: -3%; width: min(74%, calc((100svh - var(--top) - 190px) * 1.5)); transform: translateY(-58%) translateZ(-90px) rotateY(calc(var(--lean-y) * 1deg)) rotateX(calc(var(--lean-x) * 1deg)); }
+  .sc .scene--lead .scr--phone { right: auto; left: 9%; bottom: 6%; width: min(31%, calc((100svh - var(--top)) * 0.45)); }
+
+}
+
+@media (min-width: 901px) and (min-height: 700px) {
+  /* Planner: words across the top, one wide screen leaning back under them. A short window keeps the plain layout. */
+  .sc .scene--wide { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); row-gap: var(--space-5); padding-top: calc(var(--top) + var(--space-7)); }
+  .sc .scene--wide .scene__copy { grid-template: "say chapters" auto "say foot" auto / minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--space-2) clamp(28px, 4vw, 72px); align-items: end; }
+  .sc .scene--wide .scene__say { grid-area: say; }
+  .sc .scene--wide .scene__foot { grid-area: foot; }
+  .sc .scene--wide .scene__world { height: max(420px, calc(100svh - var(--top) - 230px)); perspective-origin: 50% 20%; }
+  .sc .scene--wide .scr--desk { top: 0; left: 3%; width: min(74%, calc((100svh - var(--top) - 275px) * 1.5)); transform: rotateY(calc(var(--lean-y) * 1deg)) rotateX(calc(var(--lean-x) * 1deg)); }
+  .sc .scene--wide .scr--phone { right: 5%; bottom: auto; top: 3%; width: min(24%, calc((100svh - var(--top) - 275px) * 0.5)); transform: translateZ(90px) rotateY(calc(-9deg + var(--lean-y) * 1.6deg)) rotateX(calc(var(--lean-x) * 1deg)); }
+  .sc .scene--wide .chapters { grid-area: chapters; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-left: 0; border-top: 3px solid var(--ink); }
+  .sc .scene--wide .chapter { min-height: 50px; padding: 8px 6px 0; text-align: center; clip-path: polygon(0 8px, calc(50% - 8px) 8px, 50% 0, calc(50% + 8px) 8px, 100% 8px, 100% 100%, 0 100%); }
+  .is-motion .sc .scene--wide .scene__world { height: 100%; }
+}
 
 /* Pinned: every scene shares one screen and tour.js scrubs between them. */
 .is-motion .sc .tour { height: calc((var(--screens, 10) + 1) * 100svh); }
@@ -524,12 +557,14 @@ html {
     row-gap: var(--space-3);
     padding: calc(var(--top) + var(--cut) * 0.5 + var(--space-3)) var(--pad) max(var(--space-2), env(safe-area-inset-bottom));
   }
+  .sc .scene:is(.scene--mirror, .scene--wide) { grid-template: "world" minmax(0, 1fr) "chapters" auto "say" auto "foot" auto / minmax(0, 1fr); }
   .sc .scene__copy { display: contents; }
   .sc .scene__say { grid-area: say; }
   .sc .scene .h2 { font-size: clamp(2.1rem, 9.6vw, 4rem); }
   .sc .scene .lede { margin-top: var(--space-2); font-size: var(--font-size-md); line-height: 1.4; }
   .sc .scene__world { grid-area: world; height: max(440px, calc(100svh - 330px)); min-height: 0; perspective: 1000px; perspective-origin: 62% 40%; container-type: size; }
   .is-motion .sc .scene__world { height: auto; }
+  .sc .scene--mirror .scene__world { perspective-origin: 38% 40%; }
   .sc .scene__foot { grid-area: foot; justify-content: space-between; }
   .sc .scr--desk { display: none; }
   .sc .scr--phone { inset: 50% auto auto 50%; width: min(84cqw, calc(92cqh * 390 / 660)); transform: translate(-50%, -50%); }

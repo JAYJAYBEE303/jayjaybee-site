@@ -21,17 +21,62 @@ const SWAP = 1;
 const UNIT_SCREENS = 0.62;
 const SMOOTHING_S = 0.4;
 
-/** How a slab stands: where it comes in from, the turn it makes while read, and where it goes. */
+/** Moments within a swap, 0 to 1: the words go, one slab leaves as the next arrives, new words come. */
+const WORDS_GONE = 0.2;
+const NEXT_ARRIVES = 0.16;
+const LAST_GONE = 0.74;
+const WORDS_COME = 0.7;
+
+/**
+ * How each page's slabs stand and travel: where they come in from, the turn they make while read, and
+ * where they go. No two neighbours share a side, and each leaves on the far side from the next one's
+ * way in. x and y are fractions of the screen. The first page has no `in`: it stands up as its ground
+ * scrolls in. The last has no `out`: the page scrolls on.
+ */
 const POSE = {
-  wide: {
-    in:   { x: 0.55, y: 0.1, z: -900, rotationY: -70, rotationX: 10 },
-    read: [{ rotationY: -21, rotationX: 5 }, { rotationY: -9, rotationX: 2 }],
-    out:  { x: -1, y: -0.06, z: 260, rotationY: 48, rotationX: -4 },
+  matchup: {
+    wide: {
+      read: [{ rotationY: -21, rotationX: 5 }, { rotationY: -9, rotationX: 2 }],
+      out:  { x: 1, y: -0.06, z: 200, rotationY: -58, rotationX: 0 },
+    },
+    narrow: {
+      read: [{ rotationY: -17, rotationX: 7 }, { rotationY: 9, rotationX: 3 }],
+      out:  { x: 1.1, y: -0.05, z: 120, rotationY: -55, rotationX: 0 },
+    },
   },
-  narrow: {
-    in:   { x: 0.5, y: 0.25, z: -700, rotationY: -60, rotationX: 24 },
-    read: [{ rotationY: -17, rotationX: 7 }, { rotationY: 9, rotationX: 3 }],
-    out:  { x: -1.1, y: -0.1, z: 160, rotationY: 55, rotationX: -8 },
+  ranker: {
+    wide: {
+      in:   { x: -1, y: 0.06, z: -500, rotationY: 70, rotationX: 8 },
+      read: [{ rotationY: 20, rotationX: 4 }, { rotationY: 8, rotationX: 2 }],
+      out:  { x: 0.05, y: 1.15, z: 120, rotationY: 10, rotationX: -42 },
+    },
+    narrow: {
+      in:   { x: -1.1, y: 0.1, z: -400, rotationY: 62, rotationX: 10 },
+      read: [{ rotationY: 18, rotationX: 4 }, { rotationY: -7, rotationX: 2 }],
+      out:  { x: 0, y: 1.05, z: 80, rotationY: 0, rotationX: -45 },
+    },
+  },
+  dashboard: {
+    wide: {
+      in:   { x: 0, y: -1.15, z: -300, rotationY: -8, rotationX: -62 },
+      read: [{ rotationY: -12, rotationX: 15 }, { rotationY: -17, rotationX: 3 }],
+      out:  { x: -1, y: 0, z: 240, rotationY: 52, rotationX: 0 },
+    },
+    narrow: {
+      in:   { x: 0, y: -1.1, z: -300, rotationY: 0, rotationX: -65 },
+      read: [{ rotationY: 8, rotationX: 20 }, { rotationY: -10, rotationX: 4 }],
+      out:  { x: -1.1, y: 0, z: 140, rotationY: 55, rotationX: 0 },
+    },
+  },
+  planner: {
+    wide: {
+      in:   { x: 1, y: 0, z: -400, rotationY: -64, rotationX: 0 },
+      read: [{ rotationY: -7, rotationX: 20 }, { rotationY: 5, rotationX: 9 }],
+    },
+    narrow: {
+      in:   { x: 1.1, y: 0, z: -400, rotationY: -60, rotationX: 0 },
+      read: [{ rotationY: -19, rotationX: 3 }, { rotationY: 7, rotationX: 6 }],
+    },
   },
 };
 const LEAN = 3;   // degrees the space turns after the pointer
@@ -115,14 +160,15 @@ export function createTour() {
 
   // ─── Motion ────────────────────────────────────────────────────────────────
 
-  const pose = name => {
-    const { x, y, ...rest } = POSE[NARROW.matches ? 'narrow' : 'wide'][name];
-    return { ...rest, x: x * pin.offsetWidth, y: y * pin.offsetHeight };
-  };
-  /** One pose as values GSAP asks for again whenever the page is measured. */
-  const live = name => Object.fromEntries(['x', 'y', 'z', 'rotationY', 'rotationX'].map(key => [key, () => pose(name)[key]]));
-  const reading = i => Object.fromEntries(['rotationY', 'rotationX']
-    .map(key => [key, () => POSE[NARROW.matches ? 'narrow' : 'wide'].read[i][key]]));
+  const posesOf = ({ page }) => POSE[page][NARROW.matches ? 'narrow' : 'wide'];
+  /** Poses as values GSAP asks for again whenever the page is measured. */
+  const travel = (scene, name) => ({
+    x: () => posesOf(scene)[name].x * pin.offsetWidth,
+    y: () => posesOf(scene)[name].y * pin.offsetHeight,
+    ...Object.fromEntries(['z', 'rotationY', 'rotationX'].map(key => [key, () => posesOf(scene)[name][key]])),
+  });
+  const reading = (scene, i) => Object.fromEntries(['rotationY', 'rotationX']
+    .map(key => [key, () => posesOf(scene).read[i][key]]));
   const FLAT = { x: 0, y: 0, z: 0 };
 
   function buildTimeline(ScrollTrigger) {
@@ -135,12 +181,12 @@ export function createTour() {
       const readFor = chapters.length * HOLD + (chapters.length - 1) * MOVE;
 
       if (i > 0) {
-        const from = at - SWAP;
-        tl.fromTo(scene.rig, live('in'), { ...FLAT, ...reading(0), duration: SWAP, ease: 'power2.out', immediateRender: true }, from)
-          .fromTo(scene.rig, { autoAlpha: 0 }, { autoAlpha: 1, duration: SWAP * 0.3 }, from)
-          .fromTo(scene.copy, { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: SWAP * 0.4, stagger: SWAP * 0.05, ease: 'power2.out' }, from + SWAP * 0.62);
+        const swap = t => at - SWAP + SWAP * t;
+        tl.fromTo(scene.rig, travel(scene, 'in'), { ...FLAT, ...reading(scene, 0), duration: SWAP * (1 - NEXT_ARRIVES), ease: 'power2.out', immediateRender: true }, swap(NEXT_ARRIVES))
+          .fromTo(scene.rig, { autoAlpha: 0 }, { autoAlpha: 1, duration: SWAP * 0.08 }, swap(NEXT_ARRIVES))
+          .fromTo(scene.copy, { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: SWAP * 0.22, stagger: SWAP * 0.04, ease: 'power2.out' }, swap(WORDS_COME));
       }
-      tl.fromTo(scene.rig, reading(0), { ...reading(1), duration: readFor, immediateRender: i === 0 }, at);
+      tl.fromTo(scene.rig, reading(scene, 0), { ...reading(scene, 1), duration: readFor, immediateRender: i === 0 }, at);
       for (const { image, height, chapters: parts } of scene.shots) {
         const y = px => -px / height * 100;
         parts.forEach(({ from, to }, k) => {
@@ -153,9 +199,9 @@ export function createTour() {
       }
       at += readFor;
       if (i < scenes.length - 1) {
-        tl.to(scene.copy, { autoAlpha: 0, y: -36, duration: SWAP * 0.3, ease: 'power1.in' }, at)
-          .fromTo(scene.rig, { ...FLAT, ...reading(1) }, { ...live('out'), duration: SWAP, ease: 'power2.in', immediateRender: false }, at)
-          .to(scene.rig, { autoAlpha: 0, duration: SWAP * 0.14 }, at + SWAP * 0.56);
+        tl.to(scene.copy, { autoAlpha: 0, y: -36, duration: SWAP * WORDS_GONE, ease: 'power1.in' }, at)
+          .fromTo(scene.rig, { ...FLAT, ...reading(scene, 1) }, { ...travel(scene, 'out'), duration: SWAP * LAST_GONE, ease: 'power1.in', immediateRender: false }, at)
+          .to(scene.rig, { autoAlpha: 0, duration: SWAP * 0.1 }, at + SWAP * (LAST_GONE - 0.1));
         at += SWAP;
       }
     });

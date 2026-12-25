@@ -42,6 +42,9 @@ are pictures, not live frames: four running copies of the app would hold up the 
 - **The screens are dated pictures of the real app**, taken by `tools/showcase/screens.js`, which also
   records where each chapter starts. Each is labelled with its day; the squad shown is FPL's most-owned.
 - **The tour's ground is the colour of the number**, so the dark app stands out on it.
+- **Each page has its own layout and route**, at the owner's request: Matchup rises from below and leaves
+  right; Ranker is mirrored, in from the left, out through the floor; Dashboard drops from above with the
+  phone in front, out left; Planner has its words on top and comes in from the right (`POSE` in `tour.js`).
 - **Without motion** each slab stands still and is an ordinary scrolling box.
 - **The app's saved data is left alone.** The page writes nothing.
 - Left to the app: the multi-week solver, all 686 players, Understat views.
