@@ -18,8 +18,8 @@ const HOLD = 0.55;
 const MOVE = 0.6;
 const SWAP = 1;
 /** Scroll distance of one unit, in screen heights. */
-const UNIT_SCREENS = 0.62;
-const SMOOTHING_S = 0.4;
+const UNIT_SCREENS = 0.5;
+const SMOOTHING_S = 0.3;
 
 /** Moments within a swap, 0 to 1: the words go, one slab leaves as the next arrives, new words come. */
 const WORDS_GONE = 0.2;
