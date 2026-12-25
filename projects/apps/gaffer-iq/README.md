@@ -22,6 +22,14 @@ npx serve .
 
 Open `http://localhost:3000`. API calls will fail because the proxy is not running, but the app shell and ES module import chain can be verified.
 
+## Showcase
+
+`/showcase/` is a scroll-driven introduction for new users, on live FPL data. With either server running, open `/showcase/`. Add `?data=snapshot` to see it on its fallback data, and refresh that data with:
+
+```bash
+node tools/showcase/snapshot.js
+```
+
 ## Deploy
 
 Push to the repository. Vercel is configured with the root directory set to `projects/gaffer-iq/`. There is no build step - files are served exactly as authored.

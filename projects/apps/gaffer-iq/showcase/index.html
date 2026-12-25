@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gaffer IQ - same rating, different fixture</title>
+  <meta name="description" content="FPL gives fixtures a 1 to 5. Gaffer IQ scores every one from 0 to 100 and shows you why. Try it on this week's games.">
+  <meta name="theme-color" content="#0d1117">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Same rating. Different fixture.">
+  <meta property="og:description" content="FPL gives fixtures a 1 to 5. Gaffer IQ scores every one from 0 to 100 and shows you why.">
+
+  <!-- Every path below is relative, so /showcase has to become /showcase/ before any of them load. -->
+  <script>
+    if (!/(\/|\.html)$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+  </script>
+
+  <link rel="preload" href="../assets/fonts/bebas-neue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/teko-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/showcase.css">
+  <script type="module" src="../js/showcase/main.js"></script>
+</head>
+<body class="sc" data-state="loading">
+
+  <header class="bar">
+    <a class="bar__brand" href="../" aria-label="Gaffer IQ"><span aria-hidden="true">⚡</span> <span class="bar__name">Gaffer IQ</span></a>
+    <a class="bar__tag" id="carried" href="#why" hidden></a>
+    <a class="btn btn--sm" href="../#matchup">Open the app</a>
+  </header>
+
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <main>
+
+    <!-- 1 and 2. The number, and the split. In motion mode the two halves share one pinned screen. -->
+    <section class="stage" id="stage">
+      <div class="stage__pin">
+        <svg class="pitch" id="pitch" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <path d="M720 0V200M720 700V720M-1 210H200V690H-1M1441 210H1240V690H1441"/><circle cx="720" cy="450" r="250"/>
+        </svg>
+
+        <div class="hero" id="hero">
+          <h1 class="hero__h">
+            <span class="hero__l">Same rating.</span>
+            <span class="hero__r">Different fixture.</span>
+          </h1>
+          <p class="numeral" id="numeral" aria-hidden="true"><span id="numeral-text">3</span></p>
+          <div class="hero__foot">
+            <p class="hero__sub" id="hero-sub">FPL gives every fixture a 1 to 5. Gaffer IQ scores each one from 0 to 100.</p>
+            <div class="hero__go">
+              <a class="btn" href="#wall" id="break">Break it open</a>
+              <a class="link" href="../#matchup">Skip to the app</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="wall" id="wall" tabindex="-1">
+          <div class="wall__head">
+            <div data-wall-copy>
+              <h2 class="h2" id="wall-h">One rating, every fixture</h2>
+              <p class="lede" id="wall-sub">Scoring the next five gameweeks.</p>
+            </div>
+            <fieldset class="seg" id="ratings">
+              <legend>FPL rating</legend>
+              <div class="seg__row" id="ratings-row"></div>
+            </fieldset>
+          </div>
+          <div class="rack" id="rack" role="group" aria-label="Fixtures, from hardest to kindest"></div>
+          <div class="readout" id="readout" data-wall-copy aria-live="polite"></div>
+        </div>
+
+        <div class="shards" id="shards" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- 3. Why -->
+    <section class="sec why" id="why" data-needs-data>
+      <div class="wrap">
+        <div class="sec__head">
+          <h2 class="h2" id="why-h">Why that score</h2>
+          <p class="lede">Five factors, scored for both sides. The longer bar has the better of it, and the two totals always make 100.</p>
+          <label class="field">
+            <span>Fixture</span>
+            <select id="why-fixture"></select>
+          </label>
+        </div>
+        <div class="duel" id="duel"></div>
+        <ul class="factors" id="factors"></ul>
+        <p class="more"><a class="link" href="../#matchup">Open the full breakdown in Matchup</a></p>
+      </div>
+    </section>
+
+    <!-- 4. The run -->
+    <section class="sec run" id="run" data-needs-data>
+      <div class="wrap">
+        <div class="sec__head">
+          <h2 class="h2" id="run-h">Their next five</h2>
+          <p class="lede" id="run-sub" aria-live="polite"></p>
+        </div>
+        <ol class="cols" id="run-cols"></ol>
+        <fieldset class="clubs">
+          <legend>Change club</legend>
+          <div class="clubs__row" id="clubs"></div>
+        </fieldset>
+      </div>
+    </section>
+
+    <!-- 5. The players -->
+    <section class="sec shop" id="players" data-needs-data>
+      <div class="wrap">
+        <div class="sec__head">
+          <h2 class="h2">Shop by budget</h2>
+          <p class="lede" id="shop-sub"></p>
+        </div>
+        <form class="shop__ctl" id="shop-form">
+          <fieldset class="seg">
+            <legend>Position</legend>
+            <div class="seg__row" id="positions"></div>
+          </fieldset>
+          <div class="budget">
+            <label for="budget">Most you'll pay <output id="budget-out" for="budget"></output></label>
+            <input type="range" id="budget" step="0.5">
+          </div>
+        </form>
+        <ul class="tags" id="picks" aria-live="polite" aria-busy="true"></ul>
+        <p class="more"><a class="link" href="../#ranker">Rank every player in Ranker</a></p>
+      </div>
+    </section>
+
+    <!-- 6. Your team -->
+    <section class="sec team" id="team" data-needs-data>
+      <div class="wrap">
+        <div class="sec__head">
+          <h2 class="h2">Now your team</h2>
+          <p class="lede" id="team-sub">Enter your Team ID for your own captain, XI and next move. Until then, here is a legal squad of FPL's most-owned players.</p>
+        </div>
+        <form class="import" id="import" novalidate>
+          <div class="field">
+            <label for="team-id">FPL Team ID</label>
+            <input id="team-id" name="team-id" type="text" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"
+              autocomplete="off" required aria-invalid="false" aria-describedby="team-help">
+          </div>
+          <button class="btn" type="submit" id="import-go">Use my team</button>
+          <button class="btn btn--quiet" type="button" id="import-reset" hidden>Back to most-owned</button>
+          <p class="import__help" id="team-help">It's the number in the address of your Points page on the FPL site. Read-only, no password.</p>
+          <p class="import__err" id="team-error" role="alert"></p>
+        </form>
+        <div class="plan" id="plan" aria-busy="true">
+          <div class="field-of-play" id="xi"></div>
+          <div class="move">
+            <fieldset class="seg">
+              <legend>Plan for</legend>
+              <div class="seg__row" id="modes"></div>
+            </fieldset>
+            <div id="move" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Full time -->
+    <section class="full" id="full-time">
+      <div class="wrap">
+        <h2 class="full__h">Your move, gaffer</h2>
+        <p class="full__sub">No account, no password.</p>
+        <a class="btn btn--ink" href="../#matchup">Open Gaffer IQ</a>
+        <ul class="ways">
+          <li><a href="../#fixtures">Fixtures</a><span>Results, table, head-to-heads</span></li>
+          <li><a href="../#ranker">Ranker</a><span>Every player in order</span></li>
+          <li><a href="../#planner">Planner</a><span>Your transfers, weeks ahead</span></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p id="sources">Loading the data behind this page.</p>
+      <p>The scores are a model's opinion. They haven't been proven against results yet.</p>
+      <p>Unofficial. Not affiliated with the Premier League or FPL.</p>
+    </div>
+  </footer>
+
+  <noscript><p class="notice">This page needs JavaScript to score the fixtures.</p></noscript>
+</body>
+</html>

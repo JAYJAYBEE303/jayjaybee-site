@@ -349,6 +349,30 @@ export async function fetchCounterTeam(slug) {
   return fetchCounterFile(`${CURRENT_SEASON}/${slug}.json`);
 }
 
+// ─── Showcase snapshot (static) ──────────────────────────────────────────────
+
+/**
+ * Fetches the dated FPL snapshot the showcase page falls back to when the live
+ * feed fails or is slow. Written by tools/showcase/snapshot.js; the app itself
+ * never reads it.
+ * @returns {Promise<{capturedAt: string, bootstrap: object, fixtures: object[]}>}
+ * @throws {ApiError}  when the static file cannot be read
+ */
+export async function fetchShowcaseSnapshot() {
+  const path = 'showcase/snapshot.json';
+  let response;
+  try {
+    response = await fetch(new URL(`../data/${path}`, import.meta.url));
+  } catch (err) {
+    throw new ApiError(`Showcase snapshot unavailable: ${err.message}`, { path });
+  }
+  if (!response.ok) {
+    throw new ApiError(`Showcase snapshot unavailable: HTTP ${response.status}`,
+      { upstreamStatus: response.status, path });
+  }
+  return response.json();
+}
+
 // ─── Understat match timeline (Fixtures tab) ─────────────────────────────────
 // Two calls per match, because no single Understat response carries the whole
 // picture:
