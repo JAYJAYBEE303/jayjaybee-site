@@ -7,9 +7,11 @@
 
   <!-- Display fonts - three self-hosted roles (--font-head, --font-team,
        --font-score), declared with their metric overrides in assets/fonts.css.
-       The team face's latin file is preloaded because the landing intro waits
-       on it (capped) so the headline can't reflow mid-animation. -->
+       All three latin files are preloaded because the landing's first frame is
+       set in them. -->
   <link rel="preload" href="assets/fonts/bebas-neue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/teko-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/oswald-600-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/fonts.css">
 
   <link rel="stylesheet" href="v2/css/base.css">
@@ -66,92 +68,65 @@
         <button class="app-error-banner__retry" id="app-error-retry" type="button">Retry</button>
       </div>
 
-      <!-- LANDING - the front page at /projects/apps/gaffer-iq/ ("Matchnight
-           Scoreboard"; styles css/landing.css, behaviour js/modules/landing.js).
+      <!-- LANDING - the front page at /projects/apps/gaffer-iq/ ("Behind the 2";
+           styles and the whole timeline in css/landing.css, skip/replay in
+           js/modules/landingIntro.js, leaving for a module in js/modules/landing.js).
            A module view like any other, so hash routing, deep links and the
            render-when-visible contract are unchanged; main.js just defaults to
-           this one when there is no hash. Presentational: every fixture and
-           number on the scoreboard is a sample, not live data. The only value
-           the module rewrites is the gameweek in the ticker tag. -->
+           this one when there is no hash. Presentational: the fixture and every
+           number is a fixed sample, not live data. Written out in full here, not
+           built by script, so the first paint is already the intro's first frame. -->
       <section class="module-view landing is-active" data-module="landing"
                aria-label="Gaffer IQ">
         <div class="page">
-          <div class="lights" aria-hidden="true">
-            <div class="floor"><svg viewBox="0 0 1050 680"><rect x="2" y="2" width="1046" height="676"/><line x1="525" y1="0" x2="525" y2="680"/><circle cx="525" cy="340" r="92"/><rect x="2" y="138" width="165" height="404"/><rect x="883" y="138" width="165" height="404"/><rect x="2" y="248" width="55" height="184"/><rect x="993" y="248" width="55" height="184"/></svg></div>
-            <div class="beam beam--l2"></div><div class="beam beam--l1"></div>
-            <div class="beam beam--r2"></div><div class="beam beam--r1"></div>
-            <div class="bank bank--l" id="bank-l"></div>
-            <div class="bank bank--r" id="bank-r"></div>
-            <div class="vignette"></div>
-          </div>
+          <header class="top"><a class="wordmark" href="./">Gaffer IQ</a></header>
 
-          <header class="top">
-            <a class="wordmark" href="./">Gaffer IQ</a>
-            <p class="top__meta">Fixture analysis for FPL</p>
-          </header>
-
-          <div class="ticker" id="ticker" role="region" aria-label="Sample fixtures - choose one to put it on the scoreboard">
-            <span class="ticker__tag" data-landing-gw>Sample fixtures</span>
-            <div class="ticker__view"><div class="ticker__track" id="track"></div></div>
-            <button class="ticker__pause" id="pause" type="button" aria-pressed="false">Pause</button>
-          </div>
-
-          <!-- A div, not <main>: it already sits inside the app's <main>. -->
-          <div class="main">
-            <div class="rigwrap">
-              <div class="cast" id="cast" aria-hidden="true"><i id="castI"></i></div>
-              <div class="rig" id="rig">
-                <div class="hang" id="hang"><div class="obj" id="obj"><div class="tilt" id="tilt">
-                  <span class="cable cable--l" aria-hidden="true"></span><span class="cable cable--r" aria-hidden="true"></span>
-                  <section class="board" id="board" tabindex="0" aria-labelledby="board-title" aria-describedby="readout board-hint">
-                    <span class="back" aria-hidden="true"></span><span class="side side--t" aria-hidden="true"></span><span class="side side--b" aria-hidden="true"></span><span class="side side--l" aria-hidden="true"></span><span class="side side--r" aria-hidden="true"></span>
-                    <div class="screen">
-                      <h2 class="sr-only" id="board-title">Sample scoreboard</h2>
-                      <div class="board__meta">
-                        <span class="l0"><span class="lampi" id="lamp"><i></i>Sample</span><span class="l">Now showing <b id="nowfx">NEW v BRE</b></span></span>
-                        <span class="r"><span>Composite / 100</span><button class="bbtn" type="button" id="next">Next <span aria-hidden="true">›</span></button><button class="bbtn" type="button" id="snd" aria-pressed="false">Sound off</button></span>
-                      </div>
-                      <div class="board__main" aria-hidden="true">
-                        <div class="team" id="home" data-band="great"><span class="flaps f-md" id="hcode"></span><span class="team__score"><span class="flaps f-lg" id="hscore"></span><span class="chip is-off" id="hband" data-band="great">Great</span></span></div>
-                        <span class="board__v">v</span>
-                        <div class="team team--away" id="away" data-band="tough"><span class="team__score"><span class="flaps f-lg" id="ascore"></span><span class="chip is-off" id="aband" data-band="tough">Tough</span></span><span class="flaps f-md" id="acode"></span></div>
-                      </div>
-                      <ol class="board__metrics" id="metrics" aria-hidden="true"></ol>
-                      <p class="sr-only" id="readout"></p>
-                      <p class="sr-only" id="board-hint">Press Enter for the next sample fixture.</p>
-                      <p class="sr-only" id="announce" aria-live="polite"></p>
-                      <div class="board__foot"><span>Official FDR for <span id="fdrteam">NEW</span> <b class="flaps f-xs" id="fdr" aria-hidden="true"></b></span><span>Illustrative values, not a prediction.</span></div>
-                    </div>
-                    <span class="lit" id="lit" aria-hidden="true"></span>
-                    <span class="bezel" aria-hidden="true"><span class="edge" id="edge"></span><span class="bezel__row"><span class="fix"></span><span></span><span class="plate">Gaffer IQ · Match centre</span><span class="vent"></span><span class="fix"></span></span></span>
-                    <span class="glass" aria-hidden="true"><i class="sheen" id="sheen"></i><i class="spec" id="spec"></i></span>
-                  </section>
-                </div></div></div>
+          <div class="scene" aria-hidden="true">
+            <div class="floor"></div>
+            <div class="cam">
+              <div class="plate" style="--k:1"><span class="plate__face"><span class="plate__label" data-band="great"><b>70</b><i>Base difficulty</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:2"><span class="plate__face"><span class="plate__label" data-band="excellent"><b>81</b><i>Counter-matchup</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:3"><span class="plate__face"><span class="plate__label" data-band="great"><b>66</b><i>Team form</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:4"><span class="plate__face"><span class="plate__label" data-band="great"><b>79</b><i>Home/away</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:5"><span class="plate__face"><span class="plate__label" data-band="great"><b>72</b><i>Style clash</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:6"><span class="plate__face"><span class="plate__label" data-band="good"><b>64</b><i><span>Head-to-</span>head</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate plate--in" style="--k:1"><span class="plate__face"><span class="plate__label"><i>Player rankings</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate plate--in" style="--k:2"><span class="plate__face"><span class="plate__label"><i>Captain picks</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate plate--in" style="--k:3"><span class="plate__face"><span class="plate__label"><i>Transfer plans</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="tile tile--away" data-band="tough">
+                <span class="tile__side"></span><span class="tile__lid"></span>
+                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Brentford</span><b>41</b></span></span>
+                <span class="half half--b"><span class="card card--old"><span class="tile__cap"></span><b></b></span></span>
+                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap"></span><b></b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Brentford</span><b>41</b></span></span></span>
+                <span class="tile__pin"></span><span class="tile__sheen"><i></i></span>
+              </div>
+              <div class="tile tile--home" data-band="great">
+                <span class="tile__side"></span><span class="tile__lid"></span>
+                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Newcastle</span><b>72</b></span></span>
+                <span class="half half--b"><span class="card card--old"><span class="tile__cap">FPL rating</span><b>2</b></span></span>
+                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap">FPL rating</span><b>2</b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Newcastle</span><b>72</b></span></span></span>
+                <span class="tile__pin"></span><span class="tile__sheen"><i></i></span>
               </div>
             </div>
+          </div>
 
-            <h1 class="headline" id="hl"><span class="ln l1"><span>The FPL scores a fixture <span class="strike">1–5<span class="strike__bar" aria-hidden="true"><i id="bar"></i></span></span>.</span></span> <span class="ln l2"><span>Gaffer-IQ gives you the reason.</span></span></h1>
-
-            <div class="lower">
-              <div class="intro">
-                <p class="sub">Every Premier League fixture, broken into six metrics - base difficulty, counter-matchup, form, home/away, style clash and head-to-head - then one <span class="nowrap">0–100</span> score for each side.</p>
-                <div class="actions">
-                  <span class="magnet"><a class="btn btn--primary" href="#matchup">Get started</a></span>
-                  <button class="btn btn--ghost" type="button" id="how-open" aria-haspopup="dialog">See how the score works</button>
-                </div>
-              </div>
-              <nav class="modules" aria-label="Modules">
-                <a class="mod" href="#matchup"><span class="mod__read" aria-hidden="true">72·41</span><span class="mod__name">Matchup Analyser</span><span class="mod__hint">One fixture, both sides, all six metrics.</span></a>
-                <a class="mod" href="#ranker"><span class="mod__read" aria-hidden="true">#1</span><span class="mod__name">Player Ranker</span><span class="mod__hint">Players ranked by projected value.</span></a>
-                <a class="mod" href="#dashboard"><span class="mod__read" aria-hidden="true">(C)</span><span class="mod__name">GW Dashboard</span><span class="mod__hint">Captain, bench and transfer calls.</span></a>
-                <a class="mod" href="#planner"><span class="mod__name">Transfer Planner</span><span class="mod__hint">One best move per mode, scored on your whole squad.</span></a>
-              </nav>
+          <div class="copy">
+            <div class="lines">
+              <p class="line line--1" aria-hidden="true">FPL rates Newcastle v Brentford a 2.</p>
+              <p class="line line--2" aria-hidden="true">Gaffer IQ looks behind it.</p>
+              <p class="line line--3" aria-hidden="true">One score out of 100 for each side.</p>
+              <h1 class="line line--4">See what’s behind every rating.</h1>
+            </div>
+            <p class="sr-only">FPL rates a fixture from 1 to 5. Gaffer IQ looks at base difficulty, counter-matchup, form, home/away, style clash and head-to-head, then gives each side one score from 0 to 100. In this sample fixture, FPL rates it 2; Newcastle score 72 and Brentford 41. Also inside: player rankings, captain picks and transfer plans.</p>
+            <div class="actions">
+              <a class="btn btn--primary" href="#matchup">Get started</a>
+              <button class="link" type="button" id="how-open" aria-haspopup="dialog">How the score works</button>
             </div>
           </div>
 
           <footer class="foot">
-            <p>Unofficial. Not affiliated with the Premier League or FPL.</p>
-            <p class="foot__aux">All figures on this page are samples.</p>
+            <p>Unofficial. Not affiliated with the Premier League or FPL. <span>Sample figures, not a prediction.</span></p>
+            <button class="link" type="button" id="intro-toggle">Skip intro</button>
           </footer>
         </div>
 
@@ -554,6 +529,8 @@
     </main>
   </div>
 
+  <!-- On its own, ahead of the app's module graph, so the intro can be skipped at once. -->
+  <script type="module" src="v2/js/modules/landingIntro.js"></script>
   <script type="module" src="v2/js/main.js"></script>
   <!-- Shared "back to jayjaybee.com" link (jayjaybee.com/projects/ pages only) -->
   <script src="../../../assets/js/back-to-jayjaybee.js" defer></script>

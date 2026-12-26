@@ -137,6 +137,7 @@ jayjaybee-site/                   ← repo root (not Gaffer IQ's concern)
             │       └── worker.js
             └── modules/
                 ├── landing.js
+                ├── landingIntro.js
                 ├── matchup.js
                 ├── fixtures.js
                 ├── ranker.js
@@ -289,8 +290,10 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
     │
     └── modules/                # The feature views. These OWN the DOM; engine never does.
         ├── landing.js          # Landing page - the front page at the bare URL.
-        │                       #   Presentational: sample split-flap scoreboard,
-        │                       #   intro/exit timeline (GSAP, see §4), live GW tag.
+        │                       #   Presentational, fixed sample figures. The dialog,
+        │                       #   and the exit into / return from a module.
+        ├── landingIntro.js    # Skip/replay for the landing intro. The timeline is CSS
+        │                       #   (landing.css); loads before main.js, imports nothing.
         ├── matchup.js          # Matchup Analyser: command bar + fixture/team drawers,
         │                       #   score tape, breakdown, counter donuts, 10-GW outlook.
         ├── counterNotice.js    # Pure: the red "data unavailable" bar above the Matchup page's
@@ -329,7 +332,7 @@ Because there is no build step, modules are loaded as **native ES modules**, and
 - Use `import`/`export` (ESM) throughout. No global `window.GafferIQ` namespace, no IIFE pattern, no `<script>` tag per file. One entry module, dependency graph resolved by the browser.
 - This works on Vercel and locally with any static file server. It does **not** work from `file://` (ESM + CORS), so local dev uses `npx serve` or `vercel dev` (documented in README).
 
-**One external runtime import: GSAP (landing and showcase).** `js/modules/landing.js` loads GSAP 3.12.5 with a dynamic `import()` from jsDelivr for the landing page's intro and exit timelines - the design it was built from depends on it. Dynamic, not static, so it never enters `main.js`'s graph: a blocked or slow CDN costs only the intro (the module waits at most 1.5s, then runs without it), and nothing in the app outside the landing depends on it. `js/showcase/main.js` loads the same pinned version with ScrollTrigger, under the same rule: without it, or with reduced motion, the showcase is an ordinary page with nothing missing. Self-hosted assets live in `assets/` (the Anton display font, declared in `base.css`).
+**One external runtime import: GSAP (showcase only).** `js/showcase/main.js` loads GSAP 3.12.5 and ScrollTrigger from jsDelivr with a dynamic `import()`. Dynamic, not static, so a blocked or slow CDN costs only the motion: without it, or with reduced motion, the showcase is an ordinary page with nothing missing. The landing page used the same import until its redesign; its intro is now CSS keyframes and loads no library. Self-hosted assets live in `assets/` (the Anton display font, declared in `base.css`).
 
 **One self-hosted WebAssembly build: HiGHS, the Planner's multi-week solver.** `assets/vendor/highs/1.15.4/` holds `highs.mjs`, `highs.wasm`, the MIT `LICENSE` and a `README` naming the source package and how to update. Nothing loads it at start-up: the solver worker (`js/engine/solver/worker.js`) is created on first use. It fetches `highs.wasm` with the file's SHA-256 as the fetch's `integrity` (both hashes are pinned in `DECISION_ENGINE.solver.vendor`, and `tests/engine/solver/vendor.test.js` checks the shipped files against them), so a changed file fails to load and the Planner stays on the single-move engine. `worker.js` is the one file under `engine/` that fetches, and what it fetches is a same-origin static file, not data: data still goes through `api.js` alone.
 

@@ -133,8 +133,8 @@
    position: fixed rather than sticky so the bar leaves the flex flow entirely
    and the landing keeps the full viewport height it lays out against. The bar
    matches the landing's own top row (.top in landing.css) so the link sits on
-   that row's right-hand end, in the slot the tagline otherwise fills, and lets
-   clicks through everywhere but the link itself. */
+   that row's right-hand end, and lets clicks through everywhere but the link
+   itself. */
 body:has(.landing.is-active) .app-nav {
   position: fixed;
   top: 0;
@@ -157,10 +157,6 @@ body:has(.landing.is-active) .app-nav .jjb-back-link {
   padding: 0;
   border: none;
   pointer-events: auto;
-}
-
-body:has(.jjb-back-link) .landing .top__meta {
-  visibility: hidden;
 }
 
 body:has(.landing.is-active) .app-nav__brand,
