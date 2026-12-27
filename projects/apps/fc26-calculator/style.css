@@ -27,8 +27,8 @@
   --night: #050c16;
   --floor-a: #0b1c27;
   --floor-b: #060b12;
-  --panel-a: #1a3044;
-  --panel-b: #14263a;
+  --panel-a: #253c52;
+  --panel-b: #1c3046;
   --carbon-a: #21202a;
   --carbon-b: #191820;
 
@@ -145,6 +145,7 @@ input::placeholder { color: var(--mute); opacity: 1; }
 /* The lit row gives up its own hairline, and the one above it, so the rim runs unbroken. */
 :is(.ps, .sq, .cmp).has-plate, :is(.ps, .sq, .cmp):has(+ .has-plate) { border-bottom-color: transparent; }
 .has-plate .row-led { bottom: 5px; }
+.has-plate:not(:focus-within) .row-led { visibility: hidden; }
 .row:has(+ .has-plate) .row-led { visibility: hidden; }
 
 /* ── The seam ─────────────────────────────────────────────────── */
@@ -231,7 +232,7 @@ input::placeholder { color: var(--mute); opacity: 1; }
 .row-b { font-size: .8125rem; font-weight: 700; color: var(--up); padding-right: .375rem; }
 .row-n { width: 2.375rem; height: 100%; min-height: 2.25rem; background: none; border: 0; padding: 0; text-align: right; font: 800 1.0625rem/1 var(--wide); font-stretch: 118%; font-variant-numeric: tabular-nums; border-radius: .25rem; }
 .row-n:focus-visible { outline: none; }
-.row:focus-within .row-led { height: 2px; background: var(--led-hot); }
+.row:focus-within .row-led { transform: scaleY(2); background: var(--led-hot); }
 .row:focus-within .row-led b { background: var(--led-hot); }
 .row-led { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); overflow: hidden; }
 .row-led b { display: block; height: 100%; background: #7295a8; transform-origin: 0 50%; }
