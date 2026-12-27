@@ -190,19 +190,25 @@ function getError()                   { return state.lastError; }
 function getLastRefreshAt()           { return state.lastRefreshAt; }
 function isFresh()                    { return state.season !== null; }
 
+// ─── The season kept from before a reload ────────────────────────────────────
+// Read from sessionStorage on load, but NOT put in state.season there: it is one
+// of the payloads a score needs, and the others are still on their way. A module
+// that found it would render a page of blanks, and report as missing whatever had
+// simply not arrived. main.js puts it in place when the rest has landed, so a
+// reload reaches the modules exactly as a first visit does: all at once, on
+// data:ready.
+
+/** @type {{at: number|null, data: object}|null} */
+let _keptSeason = null;
+
 /**
- * Whether the season in memory is too old to stand in for a fetch on load.
- * A season restored from sessionStorage carries its fetch time; past
- * SEASON_MAX_AGE_MS, main.js fetches again rather than serving stale prices
- * and injury flags. Asked only when deciding whether to fetch - never by the
- * modules, for which isFresh() means "there is a season to render from", which
- * stays true however long a tab is left open.
+ * Whether the kept season can stand in for a fetch. Past SEASON_MAX_AGE_MS
+ * main.js fetches again rather than serving stale prices and injury flags.
  * @param {number} [now]  epoch ms, injectable for tests
- * @returns {boolean}  true when there is no fetch time or it is too old
+ * @returns {boolean}  false when there is none, or no fetch time, or it is too old
  */
-function isSeasonExpired(now = Date.now()) {
-  return typeof state.lastRefreshAt !== 'number'
-    || now - state.lastRefreshAt > SEASON_MAX_AGE_MS;
+function hasKeptSeason(now = Date.now()) {
+  return typeof _keptSeason?.at === 'number' && now - _keptSeason.at <= SEASON_MAX_AGE_MS;
 }
 
 // ─── Setters (mutations + persistence) ───────────────────────────────────────
@@ -217,6 +223,12 @@ function setSeason(season) {
       JSON.stringify({ at: state.lastRefreshAt, data: season }),
     );
   } catch { /* quota exceeded or disabled - non-fatal */ }
+}
+
+/** Put the kept season in place of a fetched one. Its fetch time comes with it. */
+function restoreSeason() {
+  state.season = _keptSeason.data;
+  state.lastRefreshAt = _keptSeason.at;
 }
 
 function setPlayerSummary(playerId, summary) {
@@ -510,18 +522,15 @@ function clearCache() {
 }
 
 // ─── Hydration ────────────────────────────────────────────────────────────────
-// On module load, restore the season from sessionStorage if present so a
+// On module load, read back the season from sessionStorage if present so a
 // reload within the same tab skips the network round-trip. The decision to
-// re-fetch vs use the cache is made by main.js using isFresh().
+// re-fetch vs use it is made by main.js (hasKeptSeason / restoreSeason).
 (function hydrate() {
   try {
     const raw = sessionStorage.getItem(SS_KEY_SEASON);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.data) {
-        state.season = parsed.data;
-        state.lastRefreshAt = parsed.at ?? null;
-      }
+      if (parsed && parsed.data) _keptSeason = { at: parsed.at ?? null, data: parsed.data };
     }
   } catch { /* corrupt or absent - ignore and re-fetch */ }
 
@@ -556,8 +565,8 @@ export const store = {
   isTeamScoreSettled, isTeamXgSettled,
   getLive, getMatchDetail,
   getActiveHorizon, getActiveModule, getSquad, getSquadPicks, getSavedXi,
-  getError, getLastRefreshAt, isFresh, isSeasonExpired,
-  setSeason, setPlayerSummary, setLeagueXg, setLeagueXgPrev, setLeagueXgHistory, setTeamXg, setCounterIndex,
+  getError, getLastRefreshAt, isFresh, hasKeptSeason,
+  setSeason, restoreSeason, setPlayerSummary, setLeagueXg, setLeagueXgPrev, setLeagueXgHistory, setTeamXg, setCounterIndex,
   markTeamXgRequested, settleTeamXg, settleAllTeamXg,
   setLive, setMatchDetail,
   setActiveHorizon, setActiveModule, setSquad, setSquadPicks, setError, markDataReady,

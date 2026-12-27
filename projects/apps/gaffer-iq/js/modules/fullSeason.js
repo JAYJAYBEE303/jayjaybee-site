@@ -701,6 +701,8 @@ function onDataReady() {
     return;
   }
   _pendingRender = false;
+  // First drawn on the finished figures, along with the page above it (matchup.js).
+  if (!_model && !store.isTeamXgSettled()) return;
   rebuild();
 }
 
@@ -708,7 +710,7 @@ function onRouteChanged(module) {
   if (module !== 'matchup') { forceClose(); return; }
   if (!_pendingRender) return;
   _pendingRender = false;
-  rebuild();
+  onDataReady();
 }
 
 /** Initialise the strip. Called once from main.js on bootstrap. */
@@ -716,7 +718,6 @@ export function initFullSeason() {
   _root = document.querySelector('.season-strip');
   if (!_root) return;
   _body = _root.querySelector('.season-strip__body');
-  _root.querySelector('.season-strip__nojs')?.remove();
 
   store.subscribe('data:ready',    onDataReady);
   store.subscribe('route:changed', onRouteChanged);
@@ -727,6 +728,4 @@ export function initFullSeason() {
   document.addEventListener('pointerdown', onDocPointerdown);
   addEventListener('scroll', onViewportChange, { passive: true });
   addEventListener('resize', onViewportChange, { passive: true });
-
-  if (store.isFresh()) onDataReady();
 }

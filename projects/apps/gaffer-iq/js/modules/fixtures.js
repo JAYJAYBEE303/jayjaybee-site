@@ -2154,8 +2154,4 @@ export function initFixtures() {
 
   // Only the loading state can be drawn before data lands.
   if (_panel) _panel.innerHTML = loadingHTML();
-
-  // Defensive: if data is already fresh (sessionStorage hydration) trigger now,
-  // since data:ready was emitted before this subscription was registered.
-  if (store.isFresh()) onDataReady();
 }

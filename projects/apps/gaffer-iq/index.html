@@ -5,6 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gaffer IQ</title>
 
+  <!-- A refresh on a module, or a link straight to one, opens on that module: the landing is
+       never painted. js/main.js does the routing, but it sits behind the app's whole module
+       graph, and until it runs the page shows whatever the markup says. An observer, because it
+       runs as soon as the parser has added something and always before the next paint; a script
+       next to the landing waits for the stylesheets, and loses that race now and then. -->
+  <script>
+    if (/^#(?!landing$)./.test(location.hash)) {
+      new MutationObserver((_, watch) => {
+        const landing = document.querySelector('.landing');
+        if (!landing) return;
+        const items = [...document.querySelectorAll('.module-nav__item')];
+        if (!items.some(a => a.hash === location.hash)) { watch.disconnect(); return; }   // no such module: the landing it is
+        items.forEach(a => a.classList.toggle('is-active', a.hash === location.hash));
+        landing.classList.remove('is-active');
+        const view = document.querySelector(`[data-module="${location.hash.slice(1)}"]`);
+        if (view) { view.classList.add('is-active'); watch.disconnect(); }
+      }).observe(document, { childList: true, subtree: true });
+    }
+  </script>
+
   <!-- Display fonts - three self-hosted roles (--font-head, --font-team,
        --font-score), declared with their metric overrides in assets/fonts.css.
        All three latin files are preloaded because the landing's first frame is
@@ -82,22 +102,30 @@
           <header class="top"><a class="wordmark" href="./">Gaffer IQ</a></header>
 
           <!-- The same intro as a film, one for upright screens and one for wide landscape
-               ones; the * is which. The script runs before the first paint, so the CSS scene
-               never shows for a moment first. landingIntro.js plays it, and goes back to the
-               scene if the film cannot be played. -->
+               ones, frame for frame on the same clock; .is-on is the one showing. The script
+               runs before the first paint, so the CSS scene never shows for a moment first.
+               landingIntro.js plays it, fetches the other, and goes back to the scene if the
+               film cannot be played. -->
           <div class="film" aria-hidden="true">
-            <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-*.mp4"></video>
-            <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-*-end.jpg">
+            <div class="film__cut film__cut--desktop" data-shape="desktop">
+              <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-desktop.mp4"></video>
+              <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-desktop-end.jpg">
+            </div>
+            <div class="film__cut film__cut--phone" data-shape="phone">
+              <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-phone.mp4"></video>
+              <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-phone-end.jpg">
+            </div>
           </div>
           <script>
             (() => {
-              const root = document.querySelector('.landing'), film = root.querySelector('.film');
+              const root = document.querySelector('.landing');
               const shape = matchMedia('(max-aspect-ratio: 1/1)').matches ? 'phone' : matchMedia('(min-width: 900px)').matches ? 'desktop' : '';
-              if (!shape || !/^(#landing)?$/.test(location.hash) || navigator.connection?.saveData) return;
+              if (!shape || !root.classList.contains('is-active') || navigator.connection?.saveData) return;
               const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-              const media = film.querySelector(still ? 'img' : 'video');
+              const cut = root.querySelector(`[data-shape="${shape}"]`), media = cut.querySelector(still ? 'img' : 'video');
               root.classList.add('has-film', still ? 'is-still' : 'is-waiting');
-              media.src = media.dataset.src.replace('*', shape);
+              cut.classList.add('is-on');
+              media.src = media.dataset.src;
             })();
           </script>
 
@@ -204,7 +232,7 @@
                 <span class="season-strip__meta">League-wide: each tile is one of the week’s top three matchups, coloured by the favoured side’s band</span>
               </header>
               <div class="season-strip__body">
-                <p class="season-strip__nojs">Gaffer IQ needs JavaScript to score fixtures and draw the full season. Enable it and reload.</p>
+                <noscript><p class="season-strip__nojs">Gaffer IQ needs JavaScript to score fixtures and draw the full season. Enable it and reload.</p></noscript>
               </div>
             </div>
           </section>

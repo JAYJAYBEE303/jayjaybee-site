@@ -1484,10 +1484,4 @@ export function initDashboard() {
 
   // Wire now so the loading state shows before the first data:ready.
   wireDom();
-
-  // If the store is already hydrated from sessionStorage, data:ready won't
-  // fire again - wire the DOM and render immediately.
-  if (store.isFresh()) {
-    onDataReady();
-  }
 }

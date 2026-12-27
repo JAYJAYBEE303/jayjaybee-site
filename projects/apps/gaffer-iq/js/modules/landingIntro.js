@@ -12,6 +12,11 @@
  * (.has-film), one for each shape. The video is then the clock and the copy's
  * animations follow it. If it cannot start in time, or at all, .has-film goes
  * and the CSS scene plays instead.
+ *
+ * The two films are cut on the same clock, frame for frame. The one that fits
+ * plays; the other is fetched once the first has what it needs. When the shape
+ * changes, the film on screen carries on until the other has the coming frame
+ * ready, and they change over on that frame (follow, below).
  */
 
 const DONE = 'is-done';
@@ -26,22 +31,25 @@ const START_MS = 3000;          // how long a visitor waits for the film to star
 const STALL_MS = 3000;          // and to carry on, if it runs dry
 const REST_S = 9;               // nothing in the film moves after this
 const DRIFT_MS = 50;
+const KEY_S = 5;                // the films have a whole picture this often: a frame is found by decoding from the last one
+const CHASE = 4;                // times normal speed, for a film catching up with the other
 
 const root = document.querySelector('[data-module="landing"]');
 const toggle = document.getElementById('intro-toggle');
-const video = root?.querySelector('.film__video');
-const still = root?.querySelector('.film__end');
+const cuts = Object.fromEntries([...root?.querySelectorAll('.film__cut') ?? []].map(el => [el.dataset.shape,
+  { el, video: el.querySelector('video'), still: el.querySelector('img'), ready: null }]));
+let on = Object.values(cuts).find(c => c.el.classList.contains('is-on')) ?? cuts.desktop;   // the one showing
 let timer = 0;
+let cueing = 0;                 // goes up to call off a change of film under way
 
 const isDone = () => root.classList.contains(DONE);
 const inFilm = () => root.classList.contains(FILM);
 
-/** Which film fits the screen, if any. */
-const shape = () => (UPRIGHT.matches ? 'phone' : WIDE.matches ? 'desktop' : '');
-const source = el => el.dataset.src.replace('*', shape());
-const loaded = el => el.getAttribute('src') === source(el);
-const load = (el) => { if (!loaded(el)) el.src = source(el); };
-const canFilm = () => shape() && !(video.error && loaded(video)) && !navigator.connection?.saveData;
+/** Which film fits the screen, if any. Once one is up, every landscape screen keeps to the wide one. */
+const shape = () => (UPRIGHT.matches ? 'phone' : WIDE.matches || inFilm() ? 'desktop' : '');
+const load = (el) => { if (!el.getAttribute('src')) el.src = el.dataset.src; };
+const canFilm = () => shape() && !cuts[shape()].video.error && !navigator.connection?.saveData;
+const heard = (el, type) => new Promise(r => { el.addEventListener(type, r, { once: true }); });
 
 /* ─── The film ─────────────────────────────────────────────────────────────── */
 
@@ -54,17 +62,18 @@ function patience(ms, otherwise) {
 /** Back to the CSS scene: from its start, or at its final frame if the film had already begun. */
 function dropFilm() {
   if (!inFilm()) return;
-  const begun = video.currentTime > 0;
+  const begun = on.video.currentTime > 0;
   clearTimeout(timer);
+  cueing += 1;
   root.classList.remove(FILM, WAITING, STILL);
-  video.pause();
+  on.video.pause();
   if (begun) finishIntro();
 }
 
 /** Put the copy where the film is. */
 function sync() {
   if (!inFilm() || isDone()) return;
-  const now = video.currentTime * 1000;
+  const now = on.video.currentTime * 1000;
   root.getAnimations({ subtree: true }).forEach((a) => {
     if (a instanceof CSSAnimation && Math.abs(a.currentTime - now) > DRIFT_MS) a.currentTime = now;
   });
@@ -74,29 +83,115 @@ function sync() {
  *  iPhones load no more than the start of a video until it is asked to play. */
 function runFilm() {
   if (document.hidden) return;                       // hold() comes back here
+  const { video } = on;
   patience(START_MS, dropFilm);
   if (video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA
     && video.networkState !== HTMLMediaElement.NETWORK_IDLE) return;   // canplaythrough and suspend come back here
-  video.play().catch((e) => { if (e.name !== 'AbortError') dropFilm(); });
+  video.play().catch((e) => { if (e.name !== 'AbortError' && video === on.video) dropFilm(); });
 }
 
 function startFilm() {
+  cueing += 1;
+  show(cuts[shape()]);
   root.classList.remove(STILL);
   root.classList.add(FILM, WAITING);
-  load(video);
-  if (video.currentTime) video.currentTime = 0;
+  load(on.video);
+  if (on.video.currentTime) on.video.currentTime = 0;
   runFilm();
 }
 
 /** The film's last frame, over wherever the video stopped, or in place of the CSS scene's. */
 function showStill(fade) {
-  load(still);
-  const asked = source(still);
-  still.decode().then(() => {
-    if (!isDone() || source(still) !== asked) return;
+  const next = cuts[shape()];
+  load(next.still);
+  next.still.decode().then(() => {
+    if (!isDone() || cuts[shape()] !== next) return;
+    show(next);
     root.classList.add(FILM, STILL);
-    if (fade) still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
-  }, () => { if (isDone() && source(still) === asked) dropFilm(); });
+    if (fade) next.still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+  }, () => { if (isDone() && cuts[shape()] === next) dropFilm(); });
+}
+
+/* ─── From one film to the other ───────────────────────────────────────────── */
+
+/** Put `next` on screen in place of the other. */
+function show(next) {
+  if (next !== on) {
+    on.video.pause();
+    on.el.classList.remove('is-on');
+    on = next;
+  }
+  on.el.classList.add('is-on');
+}
+
+/** Fetch a film and its still ahead of need. The whole file, so that no phone stops at the
+ *  first second of it and no seek waits on the network. */
+function fetchCut(cut) {
+  cut.ready ??= (async () => {
+    load(cut.still);
+    const { video } = cut;
+    if (!video.getAttribute('src')) {
+      const res = await fetch(video.dataset.src, { priority: 'low' });
+      if (!res.ok) throw new Error(`${res.status} for ${video.dataset.src}`);
+      const file = await res.blob();
+      if (!video.getAttribute('src')) video.src = URL.createObjectURL(file);
+    }
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) await heard(video, 'loadedmetadata');
+  })().catch((e) => { cut.ready = null; throw e; });   // the next change of shape asks again
+  return cut.ready;
+}
+
+/** The film on screen has all it needs, so the connection is free for the other one. */
+function fetchOther() {
+  const { video } = on;
+  const { buffered } = video;
+  const whole = buffered.length && buffered.end(buffered.length - 1) >= video.duration - 0.1;
+  if (!inFilm() || !(whole || video.networkState === HTMLMediaElement.NETWORK_IDLE)) return;
+  Object.values(cuts).forEach((c) => { if (c !== on) fetchCut(c).catch(() => {}); });   // not needed yet
+}
+
+/**
+ * The screen's shape has changed mid-intro: carry on in the film that fits it.
+ * Finding a frame takes a video a moment, so the other one is cued a little ahead
+ * while this one plays on, and takes over when this one gets there. If it was not
+ * ready in time it runs on out of sight, faster, until it has drawn level. A paused
+ * film is matched where it is.
+ */
+async function follow() {
+  cueing += 1;
+  const turn = cueing;
+  const next = cuts[shape()];
+  if (next === on) return;                           // back again before the other was ready
+  const from = on.video;
+  const to = next.video;
+  if (!from.currentTime) { startFilm(); return; }    // nothing has been seen yet: start with the right one
+  try { await fetchCut(next); } catch { return; }    // no second film: the first plays to its end
+
+  const running = () => !from.paused && !root.classList.contains(WAITING);
+  while (turn === cueing) {
+    const moving = running();
+    const at = from.currentTime + (moving ? 0.1 + 0.08 * (from.currentTime % KEY_S) : 0);
+    if (at >= from.duration) return;                 // over first: finishIntro puts the right still up
+    to.currentTime = at;
+    while (to.seeking) await heard(to, 'seeked');
+
+    if (turn === cueing && moving && running() && from.currentTime > at) {
+      to.playbackRate = CHASE;
+      to.play().catch(() => {});                     // not allowed to: the gap below sends it round again
+    }
+    const level = () => (to.paused ? from.currentTime >= at : to.currentTime >= from.currentTime);
+    while (turn === cueing && moving && running() && !level()) await new Promise(requestAnimationFrame);
+    to.playbackRate = 1;
+    if (turn !== cueing) { if (next !== on) to.pause(); return; }
+    if (moving !== running() || Math.abs(from.currentTime - to.currentTime) > DRIFT_MS / 1000) {
+      to.pause();
+      continue;                                      // it stopped, or started, on the way
+    }
+    show(next);
+    if (moving && to.paused) runFilm();
+    sync();
+    return;
+  }
 }
 
 /* ─── The intro ────────────────────────────────────────────────────────────── */
@@ -104,13 +199,15 @@ function showStill(fade) {
 /** Settle on the final frame. `fade` softens the cut when the intro is interrupted. */
 export function finishIntro(fade = false) {
   if (!root || isDone()) return;
+  cueing += 1;
   root.classList.add(DONE);
   root.classList.remove(PLAYING, WAITING);
   toggle.textContent = RM.matches ? 'Play intro' : 'Replay intro';
   const soft = fade && !RM.matches;
   if (inFilm()) {
     clearTimeout(timer);
-    if (video.currentTime < REST_S) { video.pause(); showStill(soft); }   // else it is on its final frame already
+    // Else it is on its final frame already.
+    if (on.video.currentTime < REST_S || on !== cuts[shape()]) { on.video.pause(); showStill(soft); }
   }
   if (!soft) return;
   root.querySelectorAll('.scene, .lines').forEach(n => n.animate(
@@ -143,36 +240,34 @@ if (root) {
     if (e.animationName === 'landing-late') finishIntro();
   });
 
-  const ready = () => { if (inFilm() && !isDone() && video.paused) runFilm(); };
-  video.addEventListener('canplaythrough', ready);
-  video.addEventListener('suspend', ready);
-  video.addEventListener('playing', () => {
-    clearTimeout(timer);
-    root.classList.remove(WAITING);
-    sync();
-    load(still);   // ready for Skip
-  });
-  video.addEventListener('timeupdate', sync);
-  video.addEventListener('waiting', () => {
-    if (!inFilm() || isDone() || video.paused) return;
-    root.classList.add(WAITING);
-    patience(STALL_MS, () => (video.currentTime > 0 ? finishIntro(true) : dropFilm()));
-  });
-  video.addEventListener('ended', () => { if (inFilm()) finishIntro(); });
-  video.addEventListener('error', dropFilm);
-
-  // Turned or resized past the shape this film fits: the other version's final frame.
-  let was = shape();
-  const reshape = () => {
-    if (shape() === was) return;
-    was = shape();
-    if (inFilm()) {
-      root.classList.remove(FILM, WAITING, STILL);
+  Object.values(cuts).forEach(({ video }) => {
+    // Only the film on screen has a say. The other one is being fetched or cued.
+    const listen = (type, fn) => video.addEventListener(type, () => { if (video === on.video) fn(); });
+    const ready = () => { if (inFilm() && !isDone() && video.paused) runFilm(); };
+    listen('canplaythrough', ready);
+    listen('suspend', ready);
+    listen('playing', () => {
       clearTimeout(timer);
-      video.pause();
-      finishIntro();
-    }
-    if (isDone() && root.classList.contains('is-active')) landingShown();
+      root.classList.remove(WAITING);
+      sync();
+      load(on.still);   // ready for Skip
+    });
+    ['playing', 'progress', 'suspend', 'ended'].forEach(type => listen(type, fetchOther));
+    listen('timeupdate', sync);
+    listen('waiting', () => {
+      if (!inFilm() || isDone() || video.paused) return;
+      root.classList.add(WAITING);
+      patience(STALL_MS, () => (video.currentTime > 0 ? finishIntro(true) : dropFilm()));
+    });
+    listen('ended', () => { if (inFilm()) finishIntro(); });
+    listen('error', dropFilm);
+  });
+
+  // Turned, or resized past the shape this film fits.
+  const reshape = () => {
+    if (inFilm() && !isDone()) follow();
+    else if (inFilm()) { if (on !== cuts[shape()]) showStill(false); }
+    else if (isDone() && root.classList.contains('is-active')) landingShown();
   };
   UPRIGHT.addEventListener('change', reshape);
   WIDE.addEventListener('change', reshape);
@@ -184,13 +279,13 @@ if (root) {
       if (!document.hidden) { runFilm(); return; }
       clearTimeout(timer);
       root.classList.add(WAITING);
-      video.pause();
+      on.video.pause();
       return;
     }
     root.getAnimations({ subtree: true }).forEach(a => (document.hidden ? a.pause() : a.play()));
   };
   document.addEventListener('visibilitychange', hold);
   if (inFilm() && !isDone()) {
-    if (video.error) dropFilm(); else runFilm();
+    if (on.video.error) dropFilm(); else runFilm();
   } else if (document.hidden) hold();
 }
