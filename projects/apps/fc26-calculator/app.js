@@ -70,7 +70,10 @@
     fig.now = [h, w, b];
     const f = window.TP_FIGURE.slats(h, w, b), svg = $('figure');
     for (const k in f) svg.querySelector('.fig-' + k).setAttribute('d', f[k]);
-    svg.querySelector('.fig-head').setAttribute('d', `M-62 ${(-h).toFixed(1)}h50`);
+    // The live height takes over the scale: its line starts after its label, and nearby marks step aside.
+    svg.querySelector('.fig-head').setAttribute('d', `M-62 ${(-h).toFixed(1)}h6M-41 ${(-h).toFixed(1)}h29`);
+    const live = svg.querySelector('.fig-live'); live.setAttribute('y', (1.7 - h).toFixed(1)); text(live, Math.round(h));
+    svg.querySelectorAll('[data-h]').forEach(el => el.setAttribute('visibility', Math.abs(el.dataset.h - h) < 8 ? 'hidden' : 'visible'));
   }
 
   /* ── Tiers and differences ──────────────────────────────────── */
@@ -319,8 +322,8 @@
     const b = picks($('pickAccel'), U.ACCEL_TYPES, () => S.p.accelType, k => setP({ accelType: k }), point('accelType'));
     bodyPicks = () => { a(); b(); };
 
-    const ticks = []; for (let h = 150; h <= 210; h += 10) ticks.push(`<path class="fig-rule" d="M-62 ${-h}h${h % 30 ? 3 : 6}"/>` + (h % 30 ? '' : `<text class="fig-num" x="-54" y="${-h + 1.7}">${h}</text>`));
-    $('figure').innerHTML = `<g>${ticks.join('')}</g><path class="fig-head"/><path class="fig-body"/><path class="fig-mid"/><path class="fig-rim"/>`;
+    const ticks = []; for (let h = 150; h <= 210; h += 10) ticks.push(`<path class="fig-rule" d="M-62 ${-h}h${h % 30 ? 3 : 6}"/>` + (h % 30 ? '' : `<text class="fig-num" data-h="${h}" x="-54" y="${-h + 1.7}">${h}</text>`));
+    $('figure').innerHTML = `<g>${ticks.join('')}</g><path class="fig-head"/><text class="fig-num fig-live" x="-54"></text><path class="fig-body"/><path class="fig-mid"/><path class="fig-rim"/>`;
 
     plateB = L.plate($('attrs'), { outX: 10 });
     follow(plateB, $('attrs'), '.row', el => { set({ about: { id: el.dataset.row } }); });
@@ -350,7 +353,11 @@
     plateB.to(S.about.id ? $('attrs').querySelector(`[data-row="${S.about.id}"]`) : null);
     if (!phone.matches) renderExplain();
   }
-  /* What a nudge to this input would do, worked out by the engine. */
+  /* What a nudge to one input would do, worked out by the engine: five more, or five less at the top. */
+  function nudge(id) {
+    const st = U.ALL_INPUTS.find(x => x.id === id), v = +S.p[id], up = v < st.max, n = Math.min(5, up ? st.max - v : v - st.min);
+    return { st, up, n, res: E.computeFeel({ ...S.p, [id]: up ? v + n : v - n }) };
+  }
   function renderExplain() {
     let title, sub, to, from = resOf(S.p);
     if (S.about.pick) {
@@ -359,10 +366,9 @@
       sub = on ? 'Applied now. Point at another to see what it would change.' : 'Would change:';
       to = on ? from : E.computeFeel({ ...S.p, [S.about.pick]: S.about.key });
     } else {
-      const st = U.ALL_INPUTS.find(x => x.id === S.about.id), v = +S.p[st.id], up = v < st.max, n = Math.min(5, up ? st.max - v : v - st.min), unit = st.unit ? ' ' + st.unit : '';
-      title = st.label;
-      to = E.computeFeel({ ...S.p, [st.id]: up ? v + n : v - n });
-      sub = `${n}${unit} ${up ? 'more' : 'less'} would change:`;
+      const { st, up, n, res } = nudge(S.about.id);
+      title = st.label; to = res;
+      sub = `${n}${st.unit ? ' ' + st.unit : ''} ${up ? 'more' : 'less'} would change:`;
     }
     const ch = changes(from, to).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)), show = ch.slice(0, 8);
     if (!ch.length && !(S.about.pick && S.p[S.about.pick] === S.about.key)) sub = sub.replace(' would change:', ' would change nothing at this level.').replace('Would change:', 'Would change nothing on this player.');
@@ -470,7 +476,8 @@
     if (i === S.layer) return;
     const dir = Math.sign(i - S.layer);
     set({ layer: i });
-    if (!L.reduced()) requestAnimationFrame(() => requestAnimationFrame(() => $('feelMain').animate([{ opacity: 0, transform: `translateY(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: OUT })));
+    // Queued after the render that set() asked for, so both land in the same frame.
+    if (!L.reduced()) requestAnimationFrame(() => $('feelMain').animate([{ opacity: .35, transform: `translateY(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: OUT }));
   }
   const COL = { movement: { ACC: 0, SPR: 1, AGI: 2, TEN: 3 }, passing: { SP: 0, LP: 1, TB: 2, CR: 3 }, defending: { TK: 0, POS: 1, INT: 2, AER: 3, BULLY: 4, SLIDE: 5 }, shooting: { FIN: 0, PWR: 1, FNSE: 2, VOL: 3, LDR: 4, FK: 5 } };
   const cell = (v, base) => v === null ? '<span class="lg-v" role="cell" data-s=""><span aria-hidden="true">·</span></span>' : `<span class="lg-v" role="cell" data-s="${base ? 0 : v < 0 ? '-' : '+'}">${base ? v : signed(v)}</span>`;
@@ -593,7 +600,7 @@
     const st = S.axis === null ? null : U.ALL_STATS[S.axis], litId = ss.some(s => s.id === S.cmpLit) ? S.cmpLit : ss.length > 1 && !st ? ss[0].id : null;
     [...box.querySelectorAll('.cmp')].forEach((li, i) => { num(li.querySelector('.cmp-v'), st ? ss[i].flat[st.k] : ss[i].ovr); if (li.dataset.cmp === litId) plateM.to(li); });
     if (!litId) plateM.to(null);
-    text($('cmpHint'), !ss.length ? '' : st ? `Showing ${st.label.toLowerCase()}` : ss.length === 1 ? 'Add a player or an ideal profile to measure against.' : S.cmpView === 'radar' ? `Showing overall. ${mouse.matches ? 'Point at' : 'Tap'} a stat on the radar to read it.` : 'Showing overall. The best figure in each row is brightest.');
+    text($('cmpHint'), !ss.length ? '' : st ? `Showing ${st.label.toLowerCase()}` : ss.length === 1 ? 'Add a player or an ideal profile to measure against.' : S.cmpView === 'radar' ? phone.matches ? 'Showing overall. Tap a stat to read it.' : `Showing overall. ${mouse.matches ? 'Point at' : 'Tap'} a stat on the radar to read it.` : 'Showing overall. The best figure in each row is brightest.');
     markup($('cmpAdd'), full ? 'Six players is the limit' : I.use('ui-plus') + 'Add players');
     attr($('cmpAdd'), 'aria-disabled', full); $('cmpAdd').hidden = !ss.length;
     chart.toggleAttribute('data-many', ss.length > 3);
@@ -824,7 +831,7 @@
     set({ pre: null, chem: undefined });
     seam.mute(true); const p = viewPlate(); if (p) p.mute(true);
     d.showModal();
-    if (!L.reduced()) d.firstElementChild.animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
+    if (!L.reduced()) d.firstElementChild.animate([{ opacity: .35, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
   }
   [$('saveScene'), $('pickScene')].forEach(d => {
     d.addEventListener('close', () => { seam.mute(false); const p = viewPlate(); if (p) p.mute(false); if (formKeep) { S.form = formKeep; formKeep = null; } });
@@ -845,7 +852,7 @@
   $('undo').addEventListener('click', () => { const from = S.p; set({ p: { ...S.ref, activePS: [...S.ref.activePS] }, raw: {}, pre: null }); saveDraft(); say('Changes undone'); if (from) $('undo').blur(); });
   function renderFloor(res, from) {
     const o = overall(res), t = tier(o), was = layersOf(from), ch = changes(from, res);
-    num($('ovr'), o); text($('whoName'), S.name); attr($('whoName'), 'title', S.name);
+    num($('ovr'), o); [$('whoName'), $('heroName')].forEach(el => { text(el, S.name); el.style.setProperty('--n', Math.max(1, S.name.length)); }); attr($('whoName'), 'title', S.name);
     const wt = $('whoTier'); attr(wt.children[0], 'data-t', t[0]); text(wt.children[1], t[1]); delta(wt.children[2], o - overall(from));
     layersOf(res).forEach((l, i) => {
       const x = layerEls[i], d = l.avg - was[i].avg;
@@ -854,9 +861,12 @@
       attr(x.el, 'aria-label', `${l.title} ${l.avg}, ${tier(l.avg)[1]}${spoken(d)}. See what makes it up`);
     });
     const edited = !S.pre && !sameState(S.p, S.ref), chem = U.CHEMS.find(c => c.key === S.p.chemStyle), ps = S.p.activePS.length;
-    const top = ch.sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2).map(c => `${c.short} ${signed(c.d)}`).join(', ') + (ch.length > 2 && innerWidth >= 640 ? `, ${ch.length - 2} more` : '');
-    const note = S.say || (S.pre ? `Previewing ${S.pre.label}` : edited ? phone.matches ? top || 'Edited, same feel' : ch.length ? 'Edited' : 'Edited, same feel' : [chem ? chem.name : 'No chemistry', plural(ps, 'playstyle')].join(', '));
-    text($('whoNote'), note); $('whoNote').classList.toggle('is-say', !!(S.say || S.pre));
+    const topTwo = cs => cs.sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2).map(c => `${c.short} ${signed(c.d)}`).join(', ') + (cs.length > 2 && innerWidth >= 640 ? `, ${cs.length - 2} more` : '');
+    const top = topTwo(ch);
+    const at = phone.matches && S.view === 0 && !edited && document.activeElement;
+    const next = at && at.dataset && at.dataset.id ? nudge(at.dataset.id) : null;
+    const note = S.say || (S.pre ? `Previewing ${S.pre.label}` : next ? `${next.up ? '+' : '−'}${next.n}: ${topTwo(changes(res, next.res)) || 'no change'}` : edited ? phone.matches ? top || 'Edited, same feel' : ch.length ? 'Edited' : 'Edited, same feel' : [chem ? chem.name : 'No chemistry', plural(ps, 'playstyle')].join(', '));
+    text($('whoNote'), note); $('whoNote').classList.toggle('is-say', !!(S.say || S.pre)); $('whoNote').classList.toggle('is-live', !!(S.say || S.pre || edited || next));
     $('undo').hidden = !edited;
   }
 
@@ -892,10 +902,10 @@
     old.hidden = true; panels[i].hidden = false;
     render(); placeLed();
     room.style.setProperty('--pan', i);
-    if (phone.matches) { const top = $('floor').offsetTop; if (scrollY > 0) scrollTo(0, Math.min(scrollY, document.querySelector('.top').offsetHeight)); void top; } else wall.scrollTop = 0;
+    if (!phone.matches) wall.scrollTop = 0; else if (scrollY > 0) scrollTo(0, Math.min(scrollY, document.querySelector('.top').offsetHeight));
     if (hadFocus) tabs[i].focus({ preventScroll: true });
     if (enter) enter.cancel();
-    enter = panels[i].animate(L.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: L.reduced() ? 120 : 300, easing: OUT });
+    enter = panels[i].animate(L.reduced() ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: .35, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: L.reduced() ? 120 : 300, easing: OUT });
   }
 
   /* ═════════ Keys, lights, layout ═════════ */

@@ -70,10 +70,10 @@
       },
       to(t, instant) {
         if (t === target && t && t.offsetWidth + 2 * outX === w) return;
-        const first = !target; target = t || null;
+        const first = !target; if (target) target.classList.remove('has-plate'); target = t || null; if (t) t.classList.add('has-plate');
         if (!t) { el.style.opacity = '0'; strip.sync(); return; }
         const br = box.getBoundingClientRect(), r = t.getBoundingClientRect();
-        if (!r.width) { target = null; return; }
+        if (!r.width) { t.classList.remove('has-plate'); target = null; return; }
         const nw = Math.round(r.width) + 2 * outX, nh = Math.round(r.height) + 2 * outY;
         if (nw !== w || nh !== h) {
           w = nw; h = nh;
@@ -99,7 +99,8 @@
   function seam(el) {
     el.innerHTML = '<i class="seam-dot"></i>';
     const dot = el.firstChild;
-    const path = [{ transform: 'translateX(-100%)' }, { transform: 'translateX(100%)' }];
+    // The point sits mid-strip, so ±52% takes it from just off one end to just off the other.
+    const path = [{ transform: 'translateX(-52%)' }, { transform: 'translateX(52%)' }];
     const drift = dot.animate(path, { duration: 9000, iterations: Infinity }); drift.pause();
     let burst = null;
     const strip = {
