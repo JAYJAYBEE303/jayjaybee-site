@@ -43,16 +43,6 @@
       "source": "/projects/wiki/",
       "destination": "/projects/",
       "permanent": true
-    },
-    {
-      "source": "/projects/wiki/f1live",
-      "destination": "/projects/",
-      "permanent": false
-    },
-    {
-      "source": "/projects/wiki/f1live/:path*",
-      "destination": "/projects/",
-      "permanent": false
     }
   ],
   "rewrites": [

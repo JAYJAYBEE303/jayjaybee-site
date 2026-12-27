@@ -118,7 +118,7 @@
               "**Base difficulty** – the difficulty metric from FPL directly, to use as a base. A fetch from `api/fpl.js` reaches [fantasy.premierleague.com/api/fixtures](https://fantasy.premierleague.com/api/fixtures) through Vercel, and harvests the `team_h_difficulty` and `team_a_difficulty`. This is then converted to a 10 if 1, 30 if 2, 50 if 3, 70 if 4, and 90 if 5.",
               "**Counter-matchup** – this is the heaviest calculation. What this does, rather than defining a team's strength, it instead calculates where a team is strongest and weakest. For example, if a team who concedes mostly set pieces plays against a team that scores mostly from set pieces, the counter-matchup score will swing strongly one way, but if two teams' strengths and weaknesses don't counter each other, then this will remain balanced. The relevant data is fetched from understat.com's `getTeamData` endpoint. It will fetch shots, goals, situation, and total predicted goals from those shots, and calculate the average predicted goals for that situation, known as shared xG – otherwise where the biggest threat comes from for that team. It will then do this for all situations such as transition play (fast play) and box occupation (close up slow play) as well as set pieces, both for attacking and conceding, calculate a score out of 100 based on how good or bad the counter is, and then calculate the average of all the counters, resulting in Counter-matchup. This also has a maturity value of 10 fixtures, elevating to a max 0.25 weight towards the total CompositeScore in a linear ascent, to weaken the contribution of wild early-season data.",
               "**Team form** – recent trajectory, opponent-adjusted. It exists to correct base difficulty's preseason-seeded priors in-season. It's simply fetched from [fantasy.premierleague.com/api](https://fantasy.premierleague.com/api) through Vercel, pulls the `bootstrap-static/` endpoint, and harvests the `strength_overall_home` and `strength_overall_away` values. It then runs `oppAdj = oppStrength / leagueAvgStrength` in order to swing form one way or the other based on whether the form is against stronger teams or weaker teams. This also has a maturity, but of 5 fixtures, to reach a max weight of 0.2 – to account for teams that appear in perfect form after only 1 or 2 games.",
-              "**Head-to-head** – real cross-season meetings from the Understat history window. Kept deliberately small, as testing revealed that this weakens prediction accuracy if this holds more than a weight of 0.1. The last 10 meetings (or last 5 seasons) are fetched from [understat.com](https://understat.com) through their `getLeagueData/EPL/{season}` endpoint, looping until 5 seasons are fetched. The head-to-head score is then calculated by `100 × (TotalPointsWon / TotalPossiblePoints)`, to account for the validity of all wins, losses, and draws.",
+              "**Head-to-head** – real cross-season meetings from the Understat history window. Kept deliberately small, with a weight of no more than 0.1, because an old rivalry is weak evidence for the next match. The last 10 meetings (or last 5 seasons) are fetched from [understat.com](https://understat.com) through their `getLeagueData/EPL/{season}` endpoint, looping until 5 seasons are fetched. The head-to-head score is then calculated by `100 × (TotalPointsWon / TotalPossiblePoints)`, to account for the validity of all wins, losses, and draws.",
               "**Home and away** – home advantage strength compares how many points a team wins per game at home versus away, then measures how big that gap is compared to every other team in the league. A bigger gap means venue matters more for that team. Both teams' gaps get averaged and turned into a boost for the home side and an equal penalty for the away side, centred around a neutral 50."
             ] },
             { "h": "The stacking penalty" },
@@ -189,26 +189,59 @@
             { "h": "What it feeds" },
             "In addition to being able to spot patterns – such as Liverpool having their highest win rate against a pretty decently sided Newcastle – you can also see the average number of goals that occur during their matchups, contributing to how valuable players are in the [[ranker-idea-and-approach|Ranker]] tab by their predicted points, as well as giving the user open-interpretation data on how they can leverage this for their FPL decisions."
           ] },
-        { "slug": "ranker-idea-and-approach", "group": "Ranker", "title": "Idea and approach",
-          "lede": "The bridge between team-level fixture scores and player-level decisions.",
+        { "slug": "ranker-idea-and-approach", "group": "Ranker", "title": "Idea and approach", "revised": "2026-12-27",
+          "lede": "Every player in the game in one ranked list, so a good run of fixtures can be turned into a decision on who to buy.",
+          "glance": [["Value blends", ["Form", "Fixtures", "Minutes", "Counter-matchup"]], ["Window", ["Next five gameweeks"]]],
           "body": [
-            "The bridge between team-level fixture scores and player-level decisions: a player's own form multiplied by that player's fixture composite across the horizon, producing a ranked projected-value list.",
-            "Sortable by projected value, cost per point, price or minutes security; filterable by position, price threshold, team and minutes security. Permanent Value and Cost/Pt columns sit alongside average points per gameweek, the next fixture with its rank and score, and a per-gameweek fixture strip for each player. Players are listed under their full names rather than FPL's `web_name`, which is compact but ambiguous across a 700-player pool – and the column sorts on the string it displays rather than on a field nobody can see."
+            { "h": "From fixtures to players" },
+            "[[matchup-idea-and-approach|Matchups]] and [[fixtures-idea-and-approach|Fixtures]] can show the user which teams have a good run ahead, but a transfer is made on a player. The Ranker uses the same engine and applies it to every player in the game, around 700 of them, so they can all be compared in one place.",
+            { "h": "What Value means" },
+            "Each player gets a Value out of 100. It's a blend of four things:",
+            { "ul": ["**Form (36%)** – how well he has been performing recently.", "**Fixtures (28%)** – how good his team's next five gameweeks look.", "**Minutes (20%)** – how likely he is to play.", "**Counter-matchup (16%)** – how well his position suits the weaknesses of the teams he's about to face."] },
+            "Minutes matter more here than you might expect, because a player in great form is no use to an FPL team if he's on the bench. As with the rest of [[the-engine|the engine]], these weights are a best guess and live in the config file, where they can be changed."
           ] },
-        { "slug": "ranker-design", "group": "Ranker", "title": "Design", "draft": true,
-          "lede": "How the ranked list is laid out, and why every column sorts on the value it actually shows.",
-          "body": ["This entry will cover the Ranker table – its permanent columns, the sorting and filtering controls, and the per-gameweek fixture strip that sits against each player."] },
-        { "slug": "dashboard-idea-and-approach", "group": "Dashboard", "title": "Idea and approach",
-          "lede": "This week only – captaincy, bench order and risk flags, deliberately locked to a single-gameweek horizon.",
+        { "slug": "ranker-design", "group": "Ranker", "title": "Design", "revised": "2026-12-27",
+          "lede": "How around 700 players fit on one page, with the quick answers at the top and the full list underneath.",
+          "glance": [["Quick answers", ["Top pick", "Head to head", "Fixture run"]], ["The full list", ["Sorting", "Filters", "Next five fixtures"]], ["Still to add", ["Name search"]]],
           "body": [
-            "This week only. The Dashboard is deliberately locked to the single-gameweek horizon while every other view runs on the longer one, because captaincy and bench order are not multi-week questions.",
-            "It picks a captain by highest expected points among the players actually in the squad, orders the starting XI and bench, and raises risk flags – low minutes security, a brutal band, a low-confidence score. While a gameweek is in progress it reads the live endpoint and shows points as they land."
+            { "h": "The questions a user arrives with" },
+            "Someone opening the Ranker could be looking for a few different things:",
+            { "ul": ["Who is the best pick right now?", "If they have two players in mind, which one is better?", "Which team has the best run of fixtures, and who is worth buying from it?", "Is there anyone they've missed in a certain position or price range?"] },
+            { "h": "What I chose, and why" },
+            "A list of 700 players is a lot to take in, so the top of the page answers the first three questions, one view for each. The full list sits underneath for the last one. It can be sorted 13 ways and filtered by position, playing time, price, team and average points, and it shows 40 players at a time with their next five fixtures alongside.",
+            "The colours that mark out the best picks only compare a player with others in his position. When everyone was compared together, forwards ended up buried under cheaper defenders with similar scores.",
+            { "h": "What's missing" },
+            "There's no way to search for a player by name. That was an oversight on my part, and it's something I'll be adding."
           ] },
-        { "slug": "planner-idea-and-approach", "group": "Planner", "title": "Idea and approach",
-          "lede": "The most horizon-aware view: every candidate transfer evaluated for its change in projected score, with the four-point hit modelled rather than ignored.",
+        { "slug": "dashboard-idea-and-approach", "group": "Dashboard", "title": "Idea and approach", "revised": "2026-12-27",
+          "lede": "A home for the user's own squad: who starts, who to captain, and which players carry a risk this gameweek.",
+          "glance": [["Picks", ["Starting eleven", "Bench order", "Captain"]], ["Flags", ["Rotation risk", "Tough fixture", "Low confidence", "Availability doubt"]], ["Captain chosen by", ["Expected points"]]],
           "body": [
-            "The most horizon-aware view, and the one furthest down the dependency chain: it depends on the Ranker and, through it, on the whole engine.",
-            "It takes the current squad, the Ranker's projections across the horizon, and the budget and free-transfer constraints, then evaluates every candidate out-and-in swap for its change in projected horizon score. Moves are ranked by gain per cost, with the four-point hit for an extra transfer modelled rather than ignored – the question being whether a move pays for its own hit across the horizon, not just in the week it is made. Triple Captain candidates are picked on the same expected-points basis the Dashboard uses for captaincy."
+            { "h": "Managing one squad" },
+            "Most of the site looks at the whole league. The Dashboard is about the 15 players the user actually has, so it works more like a squad management page. Once a squad is imported with an FPL Team ID, or added player by player, it picks a starting eleven, orders the bench, suggests a captain, and flags anyone who might not play, has a tough fixture or is short on data. During a gameweek it also shows live points, refreshed every minute.",
+            { "h": "How it decides" },
+            "The captain is whoever has the most [[planner-engine|expected points]] for the gameweek. The 0–100 score isn't used for this, because it can place a solid defender above a forward who is likely to score more points.",
+            "The rest of the page scores players over the next five gameweeks, the same as the [[ranker-idea-and-approach|Ranker]], so that a player's number matches wherever the user sees it. The trade-off is that a player without a fixture this week can still be picked to start."
+          ] },
+        { "slug": "dashboard-design", "group": "Dashboard", "title": "Design", "revised": "2026-12-27",
+          "lede": "Two ways to look at the same squad, one as a list and one as a pitch, because people read a team differently.",
+          "glance": [["Views", ["Board", "Team sheet"]], ["Always beside it", ["Captain", "Breakdown", "Risks"]]],
+          "body": [
+            { "h": "Board or team sheet" },
+            "The main choice was how to show the squad. FPL's official app lets the user see their team as a pitch or as a list, and I wanted to offer the same kind of accessibility here. Some people prefer something more visually guided, and others prefer a list that focuses on the data.",
+            "So there are two views of the same squad: the Board, which is a table with the numbers for each player, and the Team sheet, which lays them out on a pitch in formation.",
+            { "h": "What sits beside it" },
+            "The captain, the breakdown behind a player's score and the list of risks stay next to the squad in both views, so switching between them doesn't lose anything. The page is also there to give the user a break from the [[planner-design|Planner]], which goes deeper into transfers and is a lot more driven by data."
+          ] },
+        { "slug": "planner-idea-and-approach", "group": "Planner", "title": "Idea and approach", "revised": "2026-12-27",
+          "lede": "Working out which transfer is worth making for a whole squad, and when it's better not to make one.",
+          "glance": [["Needs", ["Squad", "Bank", "Free transfers"]], ["Gives back", ["Six suggested moves", "Captain", "Sell or hold"]], ["FPL terms", ["Chips", "Rolling a transfer"]]],
+          "body": [
+            { "h": "The decision every week" },
+            "Every gameweek you have to decide whether to use a free transfer, save it for later, or pay four points for an extra one. It's difficult to judge because one transfer affects more than one player. It changes the budget, who starts, who comes off the bench, and what you can afford the week after.",
+            { "h": "How the Planner helps" },
+            "The Planner takes the user's squad, their money in the bank and their free transfers, and looks up to five gameweeks ahead. It then suggests one move for each of six strategies, from only caring about this week to preparing for later in the season. If nothing is better than saving the transfer, it says so.",
+            "It also suggests a captain and starting eleven, marks who to sell or hold, and hints at good weeks to use [[matchup-the-tools|chips]]. The user stays in charge of the plan: they can lock players they want to keep, and no chip is planned until they choose a week for it. How the moves are worked out is covered in [[planner-engine|Engine]]."
           ] },
         { "slug": "planner-design", "group": "Planner", "title": "Design", "revised": "2026-12-27",
           "lede": "Why the Planner gives one best move for each strategy instead of one long list of transfers, and the three layouts that came before it.",
@@ -218,64 +251,204 @@
             "I don't feel I have enough football knowledge to compete properly with people who have the time and passion to watch every game and track every player. The Planner is there to help close that gap on transfers.",
             { "h": "The layouts I tried" },
             "Three versions came before the current one:",
-            { "ol": ["A ranked list of transfers. It gave you the moves, but there was no strategy to them.", "Five boards, each ranking transfers for a different reason. This inspired the final version, but the engine behind it wasn't that decisive and didn't provide calculated reasoning.", "A plan the user builds themselves, one gameweek at a time. This was a test of what a newer AI model would do with the page."] },
+            { "ol": ["A ranked list of transfers. It gave you the moves, but there was no strategy to them.", "Five boards, each ranking transfers for a different reason. This inspired the final version, but the engine behind it wasn't that decisive and didn't provide calculated reasoning.", "A plan the user builds themselves, one gameweek at a time. This was a test of a newer calculation model."] },
             { "h": "What I chose, and why" },
             "I went with six cards, one for each strategy. They match how I think about transfers, although it took some tweaking to decide which were worth keeping. Each card shows who to sell, who to buy, the points it expects to gain over rolling the transfer, and the reasons why. A first answer appears quickly, then on four of the cards a deeper calculation can replace it.",
             "The squad is only a plain list here, because the [[dashboard-idea-and-approach|Dashboard]] already has a more visual view of it, for when the user wants a break from the data."
           ] },
-        { "slug": "planner-engine", "group": "Planner", "title": "Engine", "draft": true,
-          "lede": "What the Planner actually computes, and how a four-point hit is priced rather than ignored.",
-          "body": ["This entry will cover the Planner engine – how candidate swaps are generated under budget and free-transfer constraints, how each is scored across the horizon, and how the four-point hit is modelled."] }
+        { "slug": "planner-engine", "group": "Planner", "title": "Engine", "revised": "2026-12-27",
+          "lede": "How a transfer is scored on the whole squad, what a four-point hit has to earn back, and where the answer can still look odd.",
+          "glance": [["Judged on", ["Expected points", "The whole squad"]], ["Costs", ["Points hit", "Rolling a transfer"]], ["Deeper answer", ["Solver"]]],
+          "body": [
+            { "h": "How a move is scored" },
+            "The engine predicts each player's points for the next five gameweeks, based on how likely he is to play and how many he'd be expected to get if he does. A transfer is then judged on what it does to the whole squad's total, including who starts, who is captain and who comes off the bench.",
+            { "h": "The rules it follows" },
+            { "ul": ["**Squad** – two goalkeepers, five defenders, five midfielders and three forwards, with no more than three players from the same club.", "**Budget** – the bank can't go below zero, and a player who has gone up in price only sells for half of that rise, the same as in FPL.", "**Free transfers** – up to five can be saved, so using one has a cost. Saving a second one is worth 1.5 points to the engine, and each one after that is worth less.", "**Locked players** – anyone the user has locked stays in the squad."] },
+            { "h": "What a hit has to earn back" },
+            "With no free transfers left, an extra one costs four points. The first calculation also asks for a margin of two points on top. For example, a move expected to gain five points covers the four, but the engine would still leave it. It would need to gain more than six.",
+            { "h": "Two calculations" },
+            "The first calculation compares single swaps and gives an answer quickly. For two of the strategies, Now and Ceiling, that's the final answer. For the other four, a solver then looks at combinations of transfers across several weeks and can replace the first answer. This is a much deeper calculation, so it comes with a short delay.",
+            "I gave AI a deep research task on the FPL solvers that are public on GitHub, with what to look out for, to get the best idea of what works and what doesn't. The structure follows [open-fpl-solver](https://github.com/solioanalytics/open-fpl-solver) by Sertalp B. Cay, although none of its code is used.",
+            { "h": "Where it falls short" },
+            "It doesn't predict price changes, penalty misses or own goals, and it won't build a squad for a Wildcard or Free Hit. I do follow its advice, but it sometimes makes a call that looks rash to me, like keeping someone who has been getting two points every gameweek for months. I still need to understand why it doesn't suggest what feels like the more obvious transfer."
+          ] }
       ]
     },
     {
       "slug": "fc26-calculator", "title": "FC26 Feel Calculator", "mono": "FC", "app": "/projects/apps/fc26-calculator/", "revised": "2026-08-25", "draft": true,
       "lede": "The card says 87 pace. The player does not feel like 87 pace. This works out the difference.",
-      "summary": "About 2,500 lines of HTML and vanilla JS in a single file with no build step, rebuilt in Tailwind once the formulas stopped moving, with separate layouts for a focused mobile read and a comparison-heavy desktop one.",
-      "glance": [["Status", ["Live · iterating"]], ["Stack", ["HTML · JS · Tailwind"]], ["Build step", ["None"]], ["Size", ["~2,500 lines · one file"]], ["Layouts", ["Mobile read · desktop compare"]], ["First shipped", ["2026"]]],
+      "summary": "A calculator that takes the numbers on an EA FC 26 card, adds the player's body, chemistry and PlayStyles, and estimates how they will feel in the game. The formulas come from my own testing, and it runs in plain HTML, CSS and JavaScript.",
+      "glance": [["Status", ["Live · iterating"]], ["Stack", ["Plain HTML, CSS and JS"]], ["Model", ["PlayStyles", "Chemistry style", "AcceleRATE", "Effective stats"]], ["First shipped", ["2026"]]],
       "sections": [
-        { "slug": "the-problem", "group": "Overview", "title": "The problem",
-          "lede": "An EA FC card is a list of two-digit numbers. What a player feels like under your thumb is something else.",
+        { "slug": "the-problem", "group": "Overview", "title": "The problem", "revised": "2026-12-27",
+          "lede": "Two players with the same numbers on the card can play completely differently, and the card doesn't say why.",
+          "glance": [["Compared", ["Identical stats", "Different builds"]], ["Missing from the card", ["How a player feels"]]],
           "body": [
-            "An EA FC card is a list of two-digit numbers. What a player feels like under your thumb is something else: the numbers after chemistry has been applied, after PlayStyles have moved the curves, and after the game's own non-linear scaling has decided that the gap between 84 and 88 is not the same size as the gap between 88 and 92.",
-            "This calculator models that second thing. It exists because I wanted the version of it I could not find."
+            { "h": "Same card, different player" },
+            "An EA FC card gives you a set of numbers for things like acceleration, passing and finishing. While playing, I noticed that some players with identical stats and PlayStyles still played totally differently. There was nothing on the card to explain it.",
+            { "h": "What I wanted to know" },
+            "I wanted to work out how a player's build affects the way they feel, and put numbers on it so that players could be compared. EA doesn't publish how its game engine turns stats into movement, so the only way to find out was to play, compare and adjust. The calculator is the result of that. It gives an estimate of how a player will feel, and [[tuning-the-formulas|Tuning the formulas]] covers how I got to the numbers."
           ] },
-        { "slug": "what-it-models", "group": "Overview", "title": "What it models",
-          "lede": "Chemistry as actually applied, PlayStyles including the plus tiers, and the diminishing-returns curves the game runs underneath.",
+        { "slug": "what-it-models", "group": "Overview", "title": "What it models", "revised": "2026-12-27",
+          "lede": "What goes into the calculator, what comes out, and what it leaves out.",
+          "glance": [["In", ["PlayStyles", "Chemistry style", "AcceleRATE"]], ["Out", ["Effective stats"]]],
           "body": [
-            { "ul": [
-              "**Chemistry** – the actual applied boosts at each chemistry level, not the headline figure.",
-              "**PlayStyles** – including the plus tiers, which change behaviour rather than just adding points.",
-              "**The underlying curves** – the diminishing returns the game runs that make raw stat comparison misleading at the top of the range.((These were derived from in-game testing across several rounds of tuning, not from any published source. They are a model of the game's behaviour, not a reading of its code.))"
-            ] }
+            { "h": "What goes in" },
+            "The calculator starts with the numbers on the card and adjusts them for everything else that changes how a player feels:",
+            { "ul": ["**Body** – height, weight, build and strength. A taller, heavier or stronger player loses some acceleration and agility, and a leaner one gains some acceleration.", "**AcceleRATE** – the game's three running styles: explosive, controlled and lengthy.", "**PlayStyles** – all 29, each with its normal and plus version. The plus version usually gives about double the bonus.", "**Chemistry** – 19 chemistry styles, always counted at their full boost.((The PlayStyle and chemistry numbers come from in-game testing, as there is no public data showing exactly how they change the gameplay.))"] },
+            { "h": "What comes out" },
+            "The result is 21 effective stats in four groups: movement, passing, defending and shooting. They can go above 99, so two players who both look maxed out on the card can still come out differently.",
+            { "h": "What it leaves out" },
+            "It doesn't include weak foot, skill moves, work rates, player roles or tiredness. The overall number is an average of the four groups, so it doesn't know what position a player is in."
           ] },
-        { "slug": "one-file-no-build", "group": "Build", "title": "One file, no build",
-          "lede": "Around 2,500 lines in a single document, so the thing that ships is the thing I edited.",
-          "body": ["Around 2,500 lines of HTML and vanilla JavaScript in a single document. No bundler, no framework, no build step – which means the thing that ships is the thing I edited, and there is no toolchain to rot between one game cycle and the next."] },
-        { "slug": "two-layouts", "group": "Build", "title": "Two layouts",
-          "lede": "A focused single-player read on mobile, a comparison view on desktop, and the styling deliberately done last.",
-          "body": ["Mobile gets a single focused read: one player, the numbers that matter, nothing else. Desktop gets the comparison view, because comparison is what people actually open a calculator for and it needs horizontal room. The UI was rebuilt in Tailwind once the maths had stopped moving – deliberately in that order, so styling effort was not spent on layouts the formulas were about to invalidate."] },
+        { "slug": "one-file-no-build", "group": "Build", "title": "No build step", "revised": "2026-12-27",
+          "lede": "A small set of plain files with the maths kept apart from the page, so what I edit is what gets published.",
+          "glance": [["Stack", ["Plain HTML, CSS and JS"]], ["Rule", ["One copy of the maths"]]],
+          "body": [
+            { "h": "Keeping it plain" },
+            "The calculator is written in plain HTML, CSS and JavaScript, with no framework and nothing to compile. What I edit is what gets published, and there are no tools to keep up to date between one game and the next.",
+            { "h": "Keeping the maths in one place" },
+            "All the formulas live in one file, `calculator.js`, and the page only shows the results. That wasn't always the case. For a while there were two copies of the maths, and the squad and comparison views used an older version than the main one, so the same player could get different scores depending on where you looked. The October 2026 rebuild removed the second copy, and every view now reads from the same place.",
+            "The same idea is behind [[the-engine|Gaffer IQ's engine]]: one place for the numbers keeps every screen telling the same story."
+          ] },
+        { "slug": "two-layouts", "group": "Build", "title": "Design", "revised": "2026-12-27",
+          "lede": "From glass panels to something softer, and why the look will probably change again.",
+          "glance": [["Looks tried", ["Glassmorphism", "Soft, raised texture"]], ["Views", ["Build", "Styles", "Chem", "Feel", "Compare", "Squad"]]],
+          "body": [
+            { "h": "The looks I tried" },
+            "The platform has been a place to experiment with different designs. It started with glassmorphism, which is the frosted glass look. With age, that style has turned into about as clear a sign of an AI design as web interfaces get today, so I wanted to pull the calculator away from it.",
+            "The current version went for a more experimental texture and feel, with soft raised panels and controls that look like they can be pressed. This will still likely change, now that I've gotten the hang of UI design.",
+            { "h": "The same tools on every screen" },
+            "There are six views: Build, Styles, Chem, Feel, Compare and Squad. A phone gets all six, with the tabs moved to the bottom of the screen where they're easier to reach. The only thing left out is the summary panel at the side."
+          ] },
         { "slug": "what-it-taught-me", "group": "Notes", "title": "What it taught me",
           "lede": "More about state management in plain JavaScript than any framework tutorial has.",
           "body": [
             "More about state management in plain JavaScript than any framework tutorial has. With no framework holding the state, every stale-value bug is yours, visible, and instructive.",
             "It also set the pattern the rest of the work follows: model the thing properly first, argue with the model against reality, and only then make it look like something. [[gaffer-iq|Gaffer IQ]] was built the same way round."
           ] },
-        { "slug": "still-to-write", "group": "Notes", "title": "Still to write", "draft": true,
-          "lede": "The formula-tuning log – what the first version got wrong, and where the model is still knowingly approximate.",
-          "body": ["The formula-tuning log – what the first version got wrong, which in-game tests moved the numbers most, and where the model is still knowingly approximate."] }
+        { "slug": "tuning-the-formulas", "group": "Notes", "title": "Tuning the formulas", "revised": "2026-12-27",
+          "lede": "How the numbers were tested, what I changed along the way, and where the model is still a best guess.",
+          "glance": [["Tested by", ["Comparing players", "Feel"]], ["Changed", ["Body size", "Strength", "Vision"]], ["Terms", ["PlayStyles"]]],
+          "body": [
+            { "h": "How I tested" },
+            "There's no metric for the physics inside a game engine, so I compared players and adjusted the numbers until they felt accurate. For example, take a player with 60 acceleration and Quickstep+, and an identical player with 99 acceleration and no Quickstep. Who is quicker, by how much, and what would the numbers need to be for the two to match?",
+            { "h": "What changed" },
+            { "ul": ["**Height, weight and strength** – I halved their effect from an earlier version. That was mostly right, but strength turned out to matter just as much as build. A short, light player who is very strong can feel less snappy than a taller, heavier one with extremely low strength.", "**Vision and attacking positioning** – both were cut back, because what they affect turned out to be almost entirely down to PlayStyles."] },
+            { "h": "Where it's still a guess" },
+            "Every number here came from how a player felt to me, so it's an estimate and someone else might feel it differently. Each effect is also a simple addition, where the real game is likely to be more complicated.",
+            "The calculator needs a refresh too. The game engine was revamped in FC27, with the physics and PlayStyles rebalanced, so these formulas only describe FC26."
+          ] }
+      ]
+    },
+    {
+      "slug": "f1live", "title": "F1 Live", "mono": "F1", "app": "/projects/apps/f1live/", "revised": "2026-12-27",
+      "lede": "Any Formula 1 race weekend from 2023 on, replayed in the browser from public data.",
+      "summary": "A web version of the race view from f1-race-replay, an open-source desktop app. Pick a race, sprint, qualifying or practice session and the cars move around the track, with timing, tyres and charts that only show what has happened so far. It reads the public OpenF1 API straight from the browser, so there is no server behind it.",
+      "glance": [["Built from", ["f1-race-replay"]], ["Data", ["OpenF1"]]],
+      "sections": [
+        { "slug": "f1-what-is-this", "group": "Overview", "title": "What is F1 Live?", "revised": "2026-12-27",
+          "lede": "A way to replay race weekends from public data, why I made it, and the open-source project it came from.",
+          "glance": [["Replays", ["Races and sprints", "Qualifying", "Practice"]], ["Built from", ["f1-race-replay", "OpenF1"]]],
+          "body": [
+            { "h": "Why I made it" },
+            "It's no secret that Formula 1 teams have their own software for viewing races in extraordinary detail. At the time of making this I'm employed within a Formula 1 team, so it felt appropriate to try making something similar myself. It's a personal project that only uses public data, and a way for me to learn how to work with APIs and live data.",
+            { "h": "What it does" },
+            "The user picks a session from 2023 onwards and presses play. The cars move around a map of the track, with the running order, gaps, tyres and race control messages following along. Races, sprints, qualifying and practice can all be replayed.",
+            { "h": "Where it came from" },
+            "F1 Live is a web version of the race view from [f1-race-replay](https://github.com/IAmTomShaw/f1-race-replay), an open-source desktop app written in Python by Tom Shaw. The idea for the race view comes from there. My version runs in the browser and uses a different source of data.",
+            "Despite the name, it doesn't follow races live yet. The reason for that is in [[f1-approach|Approach]]."
+          ] },
+        { "slug": "f1-approach", "group": "Design philosophy", "title": "Approach", "revised": "2026-12-27",
+          "lede": "Where the data comes from, why it's called Live when it isn't yet, and how I used AI to make it.",
+          "glance": [["Weighed", ["FastF1", "OpenF1"]], ["Built with", ["React", "TypeScript"]], ["Planned", ["Live tracking"]]],
+          "body": [
+            { "h": "The options" },
+            "The first decision was where to get the race data from:",
+            { "ol": ["FastF1, which the original project uses. It's a Python library, so something would have to run it before a browser could show the data.", "OpenF1, a public API that the browser can read from directly."] },
+            { "h": "What I chose, and why" },
+            "I went with OpenF1. According to my research at the time, it had more data available. It also meant there was no server to build or look after. React was the original idea for building the interface, and it's what the app uses now.",
+            { "h": "The live part" },
+            "The idea was always for this to track races live. Personal interruptions made that tricky to finish at the time, so for now it only opens sessions that have ended. Live tracking is still planned as the end product. One thing to plan for is that OpenF1 charges for real-time data.",
+            { "h": "How I worked" },
+            "My key tool has been AI, and that's no secret. I'm proud of it because of the work that went in around it: the research, setting up the tools, learning the terminology, testing, and learning the web development workflow that professionals are expected to follow."
+          ] },
+        { "slug": "f1-data", "group": "Design philosophy", "title": "The data", "revised": "2026-12-27",
+          "lede": "One free source, loaded in pieces so the race can start before all of it has arrived.",
+          "glance": [["Sources", ["OpenF1", "MultiViewer"]], ["Loading", ["Five minutes at a time", "Saved in the browser"]], ["Measured on the car", ["Telemetry"]]],
+          "body": [
+            { "h": "What OpenF1 provides" },
+            "Nearly everything comes from [OpenF1](https://openf1.org), a free and unofficial API. It covers 2023 onwards, and past sessions don't need an account. The app uses it for:",
+            { "ul": ["**Timing** – laps, sectors, positions and the gaps between cars.", "**The cars** – where each one is on track, along with its speed, gear, throttle and brake.", "**The race** – tyres, pit stops, weather and messages from race control.", "**The championship** – how many points everyone had before the race."] },
+            "The only other source is MultiViewer, which is used to turn the map the same way round as it appears on TV.",
+            { "h": "Loading a whole race" },
+            "A race has a lot of car positions in it, so they're loaded five minutes at a time. The user can press play once the first five minutes are in, and the rest loads in the background from wherever they are in the race. OpenF1 also limits how many requests can be made at once, so the app leaves a gap between each one and waits longer if it's told to slow down.",
+            { "h": "Opening it again" },
+            "A finished race doesn't change, so its data is saved in the browser and doesn't need to be downloaded twice.((The list of sessions is still fetched each time, so it does need an internet connection. There's a button in the help menu to clear any saved races.))"
+          ] },
+        { "slug": "f1-engine", "group": "Design philosophy", "title": "The engine", "revised": "2026-12-27",
+          "lede": "How a few position readings a second become moving cars, without giving away what happens next.",
+          "glance": [["Runs from", ["One clock"]], ["Movement", ["Interpolation"]], ["Speeds", ["0.1× to 256×"]]],
+          "body": [
+            { "h": "One clock" },
+            "The whole replay runs from a single clock. Pressing play moves it forward at anything from a tenth of normal speed to 256 times faster, and the map, timing and charts all look at that clock to decide what to show. Skipping to a different part of the race only means changing the time.",
+            { "h": "Making the cars move" },
+            "OpenF1 gives around four position readings a second for each car. On their own, these would make the cars jump from one spot to the next. To fix this, the app works out where a car would be between two readings by moving it in a straight line from one to the other. It makes the movement smooth, although a car can cut a corner very slightly.",
+            "The running order and gaps come directly from OpenF1. The app doesn't try to calculate those itself.",
+            { "h": "Avoiding spoilers" },
+            "If the user is watching lap 20, they shouldn't see anything from lap 21. A lap time only appears once the lap is finished, and the charts stop at the current moment. The exceptions are the total number of laps, and the strip under the playback bar that marks safety cars and red flags for the whole race. The strip can be turned off."
+          ] },
+        { "slug": "f1-interface", "group": "Design philosophy", "title": "The interface", "revised": "2026-12-27",
+          "lede": "Something that feels like Formula 1 without copying it, arranged around one driver at a time.",
+          "glance": [["Feel", ["Racy", "No official logos"]], ["Centred on", ["One driver"]], ["Around it", ["Track map", "Gaps on the road", "Running order"]]],
+          "body": [
+            { "h": "The look" },
+            "I wanted something that felt like Formula 1 without breaching any copyright laws, so there are no official logos. It needed to feel racy. The page is dark, the lettering is tall and narrow, and each driver is marked with their team's colour.",
+            { "h": "One driver at a time" },
+            "There are around 20 cars in a race, and showing everything about all of them at once would be overwhelming. The page focuses on one driver instead. That's the leader to begin with, and the user can click on anyone else to follow them. Their card shows who is ahead and behind, the gap to the leader, their tyres and their last lap.",
+            "Everyone else is still there around it. The map shows where they are, a strip shows how spread out the cars are on the road, and each driver has a tile with their position, tyre and gaps. On a phone these all stack into one column, which does make for a long page."
+          ] },
+        { "slug": "f1-track-map", "group": "The race view", "title": "The track map", "revised": "2026-12-27",
+          "lede": "The cars draw the circuit themselves, and the safety car is an educated guess.",
+          "glance": [["Track status", ["Safety car", "Virtual safety car", "Red flag"]], ["Estimated", ["Safety car position", "DRS"]]],
+          "body": [
+            { "h": "Drawing the circuit" },
+            "The app doesn't have a map of each circuit. Instead, it takes one clean lap from one driver, ignoring the first lap and any laps through the pits, and the path they drove becomes the track.",
+            { "h": "What the colours mean" },
+            "The track changes colour with the state of the race, which is read from race control's messages:",
+            { "ul": ["**Safety car** – the track turns amber, and goes back to normal when the leader starts the lap after it comes in.", "**Virtual safety car** – a darker amber, while everyone has to slow down but no car is sent out.", "**Red flag** – the track turns red, as the session has been stopped."] },
+            { "h": "What's estimated" },
+            "OpenF1 doesn't have a position for the safety car, so the app places it a tenth of a lap ahead of the leader for as long as it's out. It's there to show that the race is under a safety car, and shouldn't be read as its real position.",
+            "DRS zones are worked out from where the rear wing was open on the fastest qualifying lap of that weekend. DRS was dropped for 2026, so races from that season don't have any zones to show."
+          ] },
+        { "slug": "f1-analysis", "group": "The race view", "title": "The analysis tabs", "revised": "2026-12-27",
+          "lede": "Six tabs, each answering a different question about the race so far.",
+          "glance": [["Terms", ["Telemetry", "Sector", "Stint"]], ["Also", ["Live standings"]]],
+          "body": [
+            "The map shows what is happening at that moment. The tabs underneath help the user understand how the race got there, and they can choose which drivers to compare.",
+            { "h": "The six tabs" },
+            { "ul": ["**Telemetry** – what is the driver doing right now? Shows speed, gear, throttle and brake, with an estimate of [[f1-tyre-wear|tyre wear]].", "**Lap times** – who has been quicker? Every finished lap on a chart, starting with the top three if nobody has been picked.", "**Positions** – how has the order changed? One line for each driver, for races and sprints only.", "**Sectors** – where on the lap is the time being made? Purple is the fastest of anyone, green is the driver's own best, and yellow is slower.", "**Tyres** – who is on what, and for how long? Each stint is shown as a bar.", "**Fastest lap** – how was it done? Compares speed, throttle, brake and gear at the same points around the lap."] },
+            { "h": "The championship" },
+            "There's also a standings view, which shows how the championship would look if the race ended at that moment. It adds the normal points for each position, so it doesn't count the extra point that used to be given for the fastest lap."
+          ] },
+        { "slug": "f1-tyre-wear", "group": "The race view", "title": "Tyre wear", "revised": "2026-12-27",
+          "lede": "Estimating how much time a tyre is losing, using nothing but lap times.",
+          "glance": [["Works from", ["Lap times", "Stint"]], ["Corrects for", ["Fuel", "Slow laps"]], ["Needs", ["Three clean laps"]]],
+          "body": [
+            "OpenF1 says which tyre a car is on and how old it is, but not how worn it is. Lap times can give a clue, because a worn tyre is slower. The difficulty is that a car also gets lighter and quicker as it burns fuel, which hides some of the wear.",
+            { "h": "How it's worked out" },
+            { "ol": ["Take every lap the driver has finished on their current tyres.", "Remove the ones that would confuse it: the first lap of the race, laps out of the pits, and any that are more than 7% slower than their typical lap.", "Add 0.06 seconds for each lap of the race so far, to cancel out the time gained from burning fuel.", "Compare every pair of laps that's left, and take the middle result as the time lost per lap. Using the middle one stops a single odd lap from throwing it off."] },
+            { "h": "How far to trust it" },
+            "It needs at least three clean laps before it shows anything. The fuel figure is the same for every circuit, when in reality it varies, and the result will also pick up traffic and how hard the driver is pushing. It's best used as a rough guide to whether a tyre is holding on or fading. [f1-race-replay](https://github.com/IAmTomShaw/f1-race-replay) uses a more advanced model for this, and mine is a simpler version."
+          ] }
       ]
     }
   ],
   "glossary": {
-    "live · iterating": { "k": "Status", "t": "Deployed and in use, with the model still being retuned between gameweeks. Not a finished product and not pretending to be one." },
+    "live · iterating": { "k": "Status", "t": "Deployed and in use. The formulas describe FC26, and need a refresh now that FC27 has changed the physics and PlayStyles." },
     "one vercel function": { "k": "Backend", "t": "The single serverless function exists only because the FPL API sends no CORS headers. It fetches from an allowlist and forwards. It holds no state, no keys, and no logic of its own.", "r": "the-data" },
     "fpl api": { "k": "Source", "t": "Supplies the spine – squads, prices, positions, fixtures, per-player histories and live gameweek scoring. It has no standings endpoint and no access to any season but the current one.", "r": "the-data" },
     "understat": { "k": "Source", "t": "Not an API, but it fills the gaps the FPL feed leaves: expected goals, six seasons of fixture lists, chronological match timelines, and rosters with position codes and substitution linkage.", "r": "the-data" },
-    "none": { "k": "Build step", "t": "No bundler, no framework, no compile. The thing that ships is the thing that was edited, and there is no toolchain to rot between one season and the next." },
-    "html · js · tailwind": { "k": "Stack", "t": "Rebuilt in Tailwind once the formulas had stopped moving – deliberately in that order, so styling effort was not spent on layouts the maths was about to invalidate.", "r": "two-layouts" },
-    "mobile read · desktop compare": { "k": "Layouts", "t": "Mobile gets one player and the numbers that matter. Desktop gets the comparison view, because comparison is what people open a calculator for and it needs horizontal room.", "r": "two-layouts" },
-    "~2,500 lines · one file": { "k": "Size", "t": "A single document holding markup and logic together. Large for one file, and the deliberate trade for having no build step at all.", "r": "one-file-no-build" },
     "static": { "k": "App shape", "t": "The app's files (HTML/CSS/JS) are served exactly as written, with nothing generated per-request.", "r": "approach" },
     "frontend-built": { "k": "App shape", "t": "Nearly all the logic runs in the browser, not on a server. This is the app's core design choice.", "r": "approach" },
     "single-page application (spa)": { "k": "App shape", "t": "One HTML page, JavaScript swaps content in and out instead of loading new pages.", "r": "the-interface" },
@@ -295,7 +468,7 @@
     "base difficulty": { "k": "Sub-metric", "t": "FPL's own 1–5 rating, rescaled to 10/30/50/70/90 and used only as a starting point. It is preseason-seeded, which is why team form exists to correct it in-season.", "r": "calculations" },
     "counter-matchup": { "k": "Sub-metric", "t": "The heaviest calculation. Rather than asking how strong a team is, it asks where each side is strongest and weakest, and whether those shapes counter each other. Matures over 10 fixtures to a maximum 0.25 weight.", "r": "calculations" },
     "team form": { "k": "Sub-metric", "t": "Recent trajectory, adjusted for the strength of the opponents it was earned against. Matures over 5 fixtures to a maximum 0.2 weight, so two good games in August cannot read as perfect form.", "r": "calculations" },
-    "head-to-head": { "k": "Sub-metric", "t": "The real cross-season record between two clubs. Deliberately capped at a 0.1 weight – testing showed anything larger made predictions worse, because a rivalry from three managers ago is weak evidence.", "r": "fixtures-head-to-head" },
+    "head-to-head": { "k": "Sub-metric", "t": "The real cross-season record between two clubs. Deliberately capped at a 0.1 weight, because a rivalry from three managers ago is weak evidence.", "r": "fixtures-head-to-head" },
     "home and away": { "k": "Sub-metric", "t": "How much venue matters to each side, measured as their home-versus-away points gap relative to the rest of the league, then applied as a boost to the home team and an equal penalty to the away team.", "r": "calculations" },
     "maturity curve": { "k": "Control", "t": "A per-sub-metric ramp that holds a signal's weight down until enough fixtures have been played to trust it, rising linearly to its cap. It is what stops wild early-season data driving the score.", "r": "calculations" },
     "stacking penalty": { "k": "Control", "t": "Applied across the sub-metrics so several weak secondary signals can tip a fixture without any single one doing it alone. It and the base-difficulty weight are a matched pair; neither is tuned alone.", "r": "calculations" },
@@ -306,6 +479,26 @@
     "subtabs": { "k": "Pattern", "t": "The Fixtures page is split into four sub-views rather than one long scroll, chosen because the volume of historical statistics would otherwise bury whatever the reader came looking for.", "r": "fixtures-design" },
     "starting xi": { "k": "Data", "t": "A real teamsheet with formation, derived from Understat's rosters via their position codes and substitution linkage. The FPL API exposes no teamsheet of any kind.", "r": "fixtures-gameweek" },
     "data density": { "k": "Design problem", "t": "There is more data here than a page can show at once. The interface answers it with clear containers, colour, spacing and separated views rather than by showing less.", "r": "the-interface" },
-    "modular": { "k": "Architecture", "t": "Data is parsed once and made available globally across the site rather than re-fetched per view, which is what allows a new view to be added without a new data path.", "r": "approach" }
+    "modular": { "k": "Architecture", "t": "Data is parsed once and made available globally across the site rather than re-fetched per view, which is what allows a new view to be added without a new data path.", "r": "approach" },
+    "chips": { "k": "FPL term", "t": "One-off boosts a manager can use during the season: Wildcard, Free Hit, Bench Boost and Triple Captain.", "r": "matchup-the-tools" },
+    "points hit": { "k": "FPL term", "t": "The four points taken off a manager's score for each transfer beyond the free ones they have.", "r": "planner-engine" },
+    "expected points": { "k": "Model", "t": "A prediction of how many FPL points a player will score, allowing for the chance that he doesn't play.", "r": "planner-engine" },
+    "solver": { "k": "Model", "t": "A program that searches through combinations of choices to find the best one that follows a set of rules. Here, the choices are transfers and the rules are FPL's.", "r": "planner-engine" },
+    "plain html, css and js": { "k": "Stack", "t": "The three languages every browser understands, written directly with no framework and no build step.", "r": "one-file-no-build" },
+    "playstyles": { "k": "FC26 term", "t": "Special abilities a player can have, such as Quickstep or Finesse Shot. The plus version is a stronger form of the same ability.", "r": "what-it-models" },
+    "chemistry style": { "k": "FC26 term", "t": "A boost that raises a chosen set of a player's stats, such as pace and finishing.", "r": "what-it-models" },
+    "accelerate": { "k": "FC26 term", "t": "The game's name for how a player builds up speed: explosive, controlled or lengthy.", "r": "what-it-models" },
+    "effective stats": { "k": "Model", "t": "The calculator's estimate of a stat after body, chemistry and PlayStyles have been added to the number on the card.", "r": "what-it-models" },
+    "f1-race-replay": { "k": "Source", "t": "The open-source desktop app by Tom Shaw that F1 Live's race view is based on.", "r": "f1-what-is-this" },
+    "openf1": { "k": "Source", "t": "A free, unofficial API with Formula 1 timing, car and race control data from 2023 onwards.", "r": "f1-data" },
+    "fastf1": { "k": "Source", "t": "A Python library for Formula 1 timing data, used by the original f1-race-replay.", "r": "f1-approach" },
+    "telemetry": { "k": "F1 term", "t": "Readings taken from the car as it drives, such as speed, gear, throttle and brake.", "r": "f1-analysis" },
+    "interpolation": { "k": "Technique", "t": "Working out a value between two known ones. Here, it's where a car would be between two position readings.", "r": "f1-engine" },
+    "safety car": { "k": "F1 term", "t": "A car sent out in front of the field to slow everyone down while the track is made safe.", "r": "f1-track-map" },
+    "virtual safety car": { "k": "F1 term", "t": "Every driver has to slow down by a set amount, without a car being sent out in front of them.", "r": "f1-track-map" },
+    "red flag": { "k": "F1 term", "t": "The session is stopped and the cars return to the pits.", "r": "f1-track-map" },
+    "drs": { "k": "F1 term", "t": "A flap in the rear wing that opened on set straights to help a car overtake. It was used up to the end of 2025.", "r": "f1-track-map" },
+    "sector": { "k": "F1 term", "t": "One of the three parts a lap is split into for timing.", "r": "f1-analysis" },
+    "stint": { "k": "F1 term", "t": "The laps a driver does on one set of tyres, between pit stops.", "r": "f1-tyre-wear" }
   }
 }

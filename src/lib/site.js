@@ -28,9 +28,9 @@ export const projectData = [
   { slug: 'fc26-calculator', mono: 'FC', name: 'FC26 Feel Calculator', kind: 'EA FC 26 player model',
     line: 'What a player actually feels like on the pitch, past the card numbers.',
     lede: 'The card says 87 pace. The player doesn’t feel like 87 pace. This works out the difference.',
-    body: 'It models chemistry, PlayStyles and the curves the game runs under the hood. The formulas went through several rounds of tuning against in-game testing, and the interface was rebuilt in Tailwind once the maths stopped moving.',
-    insideLabel: 'Two layouts', inside: ['Focused mobile read', 'Desktop comparison'],
-    facts: [['Role', 'Design, formulas, code'], ['Stack', 'HTML, JS, Tailwind'], ['Size', '~2,500 lines, one file'], ['Status', 'Live, iterating']],
+    body: 'It starts with the card and adds the player’s body, chemistry and PlayStyles to estimate how they’ll feel in the game. There’s no published source for this, so the formulas come from my own in-game testing.',
+    insideLabel: 'Six views', inside: ['Build', 'Styles', 'Chem', 'Feel', 'Compare', 'Squad'],
+    facts: [['Role', 'Design, formulas, code'], ['Stack', 'HTML, CSS, JavaScript'], ['Build step', 'None'], ['Status', 'Live, iterating']],
     noteHead: 'What it taught me:', note: 'More about state management in plain JavaScript than any framework tutorial has. It exists because I wanted the version of this calculator I couldn’t find.',
     app: '/projects/apps/fc26-calculator/', wiki: wikiHref('fc26-calculator') },
   { slug: 'f1live', mono: 'F1', name: 'F1 Live', kind: 'F1 race replay',
@@ -40,7 +40,7 @@ export const projectData = [
     insideLabel: 'In the replay', inside: ['Track map', 'Leaderboard', 'Telemetry', 'Lap charts', 'Tyre stints', 'Standings'],
     facts: [['Role', 'Design, code'], ['Stack', 'Vite, React, TypeScript'], ['Data', 'OpenF1, no backend'], ['Status', 'Live']],
     noteHead: 'Where it came from:', note: 'A web port of the race view from f1-race-replay, an open-source desktop Python app. This version reads OpenF1 straight from the browser and caches sessions so races reopen instantly.',
-    app: '/projects/apps/f1live/', wiki: null }
+    app: '/projects/apps/f1live/', wiki: wikiHref('f1live') }
 ];
 
 export const projects = projectData.map((p, i) => ({ ...p, n: pad(i + 1), to: 'projects:' + p.slug, wikiTo: p.wiki ? 'wiki:' + p.slug + '/' : '',
@@ -144,7 +144,7 @@ export function wikiFront(app) {
   const seen = new Set(), terms = [];
   [app.glance || []].concat(secs.map(x => x.glance || [])).forEach(gl => gl.forEach(([, ts]) => ts.forEach(t => {
     const k = t.toLowerCase().trim(); if (seen.has(k)) return; const o = termOf(t); if (o) { seen.add(k); terms.push(o); } })));
-  const other = wiki.apps.find(a => a !== app), latest = secs.map(x => x.revised || app.revised).sort().pop();
+  const other = wiki.apps[(wiki.apps.indexOf(app) + 1) % wiki.apps.length], latest = secs.map(x => x.revised || app.revised).sort().pop();
   return { ...wikiBase(app), lede: typo(app.lede), revised: date(latest), startHref: wikiHref(app.slug, live[0].slug),
     facts: proj.facts.map(([k, v]) => ({ k, v })), summary: typo(app.summary).split(' ').map(t => t + ' '), groups, terms,
     other: other ? { slug: other.slug, to: 'wiki:' + other.slug + '/', href: wikiHref(other.slug), title: other.title, lede: typo(other.lede) } : null };

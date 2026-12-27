@@ -36,9 +36,6 @@ new Vercel project + a redirect/rewrite pair in `vercel.json`.
 `../../../assets/...` from `/projects/apps/<slug>/`). They look unused by the
 site; they are not. Keep both paths.
 
-`vercel.json` redirects `/projects/wiki/f1live/*` to `/projects/` while the
-F1 Live write-up is unwritten. Remove that redirect when it lands.
-
 The Ignored Build Step diffs `HEAD^` (first parent) against `HEAD`. A
 merge commit whose first parent already holds the changes - e.g. `main`
 merged *into* a branch, then that branch pushed to `main` - diffs empty
