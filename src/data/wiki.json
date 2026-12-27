@@ -210,9 +210,19 @@
             "The most horizon-aware view, and the one furthest down the dependency chain: it depends on the Ranker and, through it, on the whole engine.",
             "It takes the current squad, the Ranker's projections across the horizon, and the budget and free-transfer constraints, then evaluates every candidate out-and-in swap for its change in projected horizon score. Moves are ranked by gain per cost, with the four-point hit for an extra transfer modelled rather than ignored – the question being whether a move pays for its own hit across the horizon, not just in the week it is made. Triple Captain candidates are picked on the same expected-points basis the Dashboard uses for captaincy."
           ] },
-        { "slug": "planner-design", "group": "Planner", "title": "Design", "draft": true,
-          "lede": "How a ranked list of transfers is presented so the trade-off in each one stays visible.",
-          "body": ["This entry will cover the Planner layout – the squad it starts from, the ranked list of candidate moves, and how the cost of each move is shown alongside its gain."] },
+        { "slug": "planner-design", "group": "Planner", "title": "Design", "revised": "2026-12-27",
+          "lede": "Why the Planner gives one best move for each strategy instead of one long list of transfers, and the three layouts that came before it.",
+          "glance": [["Layouts tried", ["Ranked list", "Boards by strategy", "Week-by-week plan"]], ["Chosen", ["Six strategy cards", "One best move each", "Reasons shown"]], ["Measured against", ["Rolling a transfer"]]],
+          "body": [
+            { "h": "Why I wanted it" },
+            "I don't feel I have enough football knowledge to compete properly with people who have the time and passion to watch every game and track every player. The Planner is there to help close that gap on transfers.",
+            { "h": "The layouts I tried" },
+            "Three versions came before the current one:",
+            { "ol": ["A ranked list of transfers. It gave you the moves, but there was no strategy to them.", "Five boards, each ranking transfers for a different reason. This inspired the final version, but the engine behind it wasn't that decisive and didn't provide calculated reasoning.", "A plan the user builds themselves, one gameweek at a time. This was a test of what a newer AI model would do with the page."] },
+            { "h": "What I chose, and why" },
+            "I went with six cards, one for each strategy. They match how I think about transfers, although it took some tweaking to decide which were worth keeping. Each card shows who to sell, who to buy, the points it expects to gain over rolling the transfer, and the reasons why. A first answer appears quickly, then on four of the cards a deeper calculation can replace it.",
+            "The squad is only a plain list here, because the [[dashboard-idea-and-approach|Dashboard]] already has a more visual view of it, for when the user wants a break from the data."
+          ] },
         { "slug": "planner-engine", "group": "Planner", "title": "Engine", "draft": true,
           "lede": "What the Planner actually computes, and how a four-point hit is priced rather than ignored.",
           "body": ["This entry will cover the Planner engine – how candidate swaps are generated under budget and free-transfer constraints, how each is scored across the horizon, and how the four-point hit is modelled."] }
@@ -292,6 +302,7 @@
     "matchup breakdown": { "k": "Region", "t": "The central element of the Matchups page – the deep dive on one fixture, showing decision weight, confidence, playstyle counters and the overall prediction score.", "r": "matchup-the-tools" },
     "full season strip": { "k": "Region", "t": "The bottom strip of the Matchups page, and the view with the longest horizon. It marks the gameweeks worth planning around rather than every fixture equally.", "r": "matchup-the-tools" },
     "double gameweeks": { "k": "FPL term", "t": "A gameweek in which a club plays twice, usually because an earlier fixture was postponed and rescheduled into it. Highlighted on the season strip because it changes captaincy and chip decisions.", "r": "matchup-the-tools" },
+    "rolling a transfer": { "k": "FPL term", "t": "Keeping a free transfer for a later gameweek instead of using it now. Up to five can be saved, and each transfer beyond the free ones costs four points." },
     "subtabs": { "k": "Pattern", "t": "The Fixtures page is split into four sub-views rather than one long scroll, chosen because the volume of historical statistics would otherwise bury whatever the reader came looking for.", "r": "fixtures-design" },
     "starting xi": { "k": "Data", "t": "A real teamsheet with formation, derived from Understat's rosters via their position codes and substitution linkage. The FPL API exposes no teamsheet of any kind.", "r": "fixtures-gameweek" },
     "data density": { "k": "Design problem", "t": "There is more data here than a page can show at once. The interface answers it with clear containers, colour, spacing and separated views rather than by showing less.", "r": "the-interface" },
