@@ -538,8 +538,8 @@ LOOKS = {                                                                   # mu
 STAGE = {                                                                   # where the lights stand, per layout. pools: (centre, radius) as shares of the frame, y up
     "desktop": dict(key=(.62, .15, -.25), key_d=2, rear=(1.35, 2.2, 0), pool=[(1.3, (.70, .55)), (3.1, (.68, .58)), (4.8, (.68, .58)), (5.7, (.58, .57)), (9, (.60, .57))], pool_r=(.22, .33),
                     floor=[(1.3, (.70, .36)), (4.8, (.72, .36)), (9, (.74, .36))], floor_r=(.30, .27), haze=((-.2, 4.5, .05), (4.4, 2.4, 2.6)), back=(-2.2, .45), side=1, side_grade=(.92, 1), gap_rim=5.2, open=(.12, 2.3), left_d=5, lid=0, near=5, share=(.8, .80), rear_k=1, white=(50, 44, 40, 40)),
-    "portrait": dict(key=(.58, 0, -.25), key_d=.9, rear=(.57, 1.5, .40), pool=[(1.3, (.5, .66)), (9, (.52, .70))], pool_r=(.36, .17),
-                     floor=[(1.3, (.5, .50)), (9, (.54, .46))], floor_r=(.36, .11), haze=((.45, 3.2, .1), (2.5, 2.0, 2.0)), back=(-.9, 1.3), side=1.6, side_grade=(.55, 1), gap_rim=2.3, open=(.55, 2.3), left_d=1.2, lid=1.25,             # the phone's camera looks down: the lids mirror a light of their own
+    "portrait": dict(key=(.58, 0, -.25), key_d=.9, rear=(.57, 1.5, .40), pool=[(1.3, (.5, .660)), (9, (.513, .700))], pool_r=(.239, .170),
+                     floor=[(1.3, (.5, .499)), (9, (.527, .459))], floor_r=(.239, .110), haze=((.45, 3.2, .1), (2.5, 2.0, 2.0)), back=(-.9, 1.3), side=1.6, side_grade=(.55, 1), gap_rim=2.3, open=(.55, 2.3), left_d=1.2, lid=1.25,             # the phone's camera looks down: the lids mirror a light of their own
                      near=.55, share=(.8, .62), rear_k=0, white=(50, 42, 40, 11)),                                        # and the cards stand so close that the away side hides the home side's side light, unless it moves into the gap
 }
 
@@ -664,7 +664,7 @@ def gpu():
 
 def setup(R, s, size, samples):
     sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; gpu(); sc.cycles.device = "GPU"; sc.frame_set(1)
-    vw, vh = size; w = min(.21 * vw, .38 * vh) if s == "desktop" else min(.58 * vw, .31 * vh)
+    vw, vh = size; w = tl.tile(s, vw, vh)
     r.resolution_x, r.resolution_y, r.resolution_percentage = vw, vh, 100
     set_lens(R["cam"].data, s, vw, vh, w)
     c = sc.cycles; c.samples = samples; c.adaptive_threshold = .008; c.adaptive_min_samples = min(samples, 32); c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_use_gpu = True

@@ -19,11 +19,19 @@ SETS = {
                  d=(-.1, .14, .3, -8, -41), e=(.3, .06, 1.3, -6, -24), rest=(-.38, .08, -2.2, -7, -34)),
         away=(1.16, 0, -.3), into=lambda k: (1.2, 0, -.72 - k * .76), into_hid=(1.16, 0, -.69)),
     "portrait": dict(
-        gap=.44, persp=7, eye=(0, 0), anchor=(.5, .34),
+        gap=.44, persp=7, eye=(0, 0), anchor=(.5, .3404),
         cam=dict(a=(0, 0, 1.4, 0, 0), b=(0, 0, 1.1, 0, 0), c=(-.12, .82, -.2, -37, -10),
                  d=(-.1, .82, -.1, -36, -7), e=(-.48, .16, -2.7, -14, -16), rest=(-.61, .4, -2.8, -24, -14)),
         away=(1.16, 0, 0), into=lambda k: (.57, 0, -.5 - k * .5), into_hid=(1.16, 0, -.39)),
 }
+
+
+PHONE = 1200, 1720, 2.6                                                             # the phone film: its size, and how many tile widths it is wide. A tall screen shows 1.72 of them. With the browser's bars up the page shrinks the set and shows up to 2.9, so the frame reaches well past the cards
+
+
+def tile(s, vw, vh):
+    """--w: the width of one tile in a frame of this size. The desktop frame is the page itself."""
+    return min(.21 * vw, .38 * vh) if s == "desktop" else vw / PHONE[2]
 
 
 def bezier(p, x):
@@ -145,11 +153,11 @@ def cam_matrix(s, t):
     return [[cb, 0, sb], [sa * sb, ca, -sa * cb], [-ca * sb, sa, ca * cb]], (x, y, z)
 
 
-def project(s, t, p, vw, vh, w):
-    """A point on the set -> page pixels, exactly as the browser projects it."""
-    st = SETS[s]
+def project(s, t, p, vw, vh, w, anchor=None):
+    """A point on the set -> pixels of the film, or of the page if given its anchor, exactly as the browser projects it."""
+    st = SETS[s]; ax, ay = anchor or st["anchor"]
     r, d = cam_matrix(s, t)
     q = [sum(r[i][j] * p[j] for j in range(3)) + d[i] for i in range(3)]
     f = st["persp"] / (st["persp"] - q[2])
-    return (vw * st["anchor"][0] + (st["eye"][0] + (q[0] - st["eye"][0]) * f) * w,
-            vh * st["anchor"][1] + (st["eye"][1] + (q[1] - st["eye"][1]) * f) * w)
+    return (vw * ax + (st["eye"][0] + (q[0] - st["eye"][0]) * f) * w,
+            vh * ay + (st["eye"][1] + (q[1] - st["eye"][1]) * f) * w)

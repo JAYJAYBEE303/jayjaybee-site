@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np, OpenImageIO as oiio
 
 PAGE = np.array([13, 17, 23], float)
-FADE = dict(desktop=(.16, .036, .26, .24), portrait=(.05, .03, .16, .38))          # left, right, top, bottom: share of the frame
+FADE = dict(desktop=(.16, .036, .26, .24), portrait=(.168, .168, .16, .38))          # left, right, top, bottom: share of the frame
 
 
 SEAT = np.array([5, 6, 7]) / 255                                                    # the hairline each digit is let into
@@ -30,8 +30,13 @@ def right_fade(t):
     u = min(max((t - 4.8) / 2, 0), 1); return .014 + .022 * u * u * (3 - 2 * u)
 
 
+def top_fade(t):
+    """The same on the phone, where the last metric card stands highest."""
+    u = min(max((t - 4.8) / 2, 0), 1); return .07 + .09 * u * u * (3 - 2 * u)
+
+
 def grade(rgb, noise=.8, seed=0, t=10):
-    y = srgb(np.clip(rgb, 0, 1)) * 255; h, w = y.shape[:2]; l, r, top, b = FADE["desktop" if w > h else "portrait"]; r = min(r, right_fade(t))
+    y = srgb(np.clip(rgb, 0, 1)) * 255; h, w = y.shape[:2]; l, r, top, b = FADE["desktop" if w > h else "portrait"]; r, top = (min(r, right_fade(t)), top) if w > h else (r, top_fade(t))
     m = (ramp(h, top, b)[:, None] * ramp(w, l, r)[None])[..., None]; y = PAGE + (y - PAGE) * m
     g = np.random.default_rng(seed); return np.clip(np.round(y + (g.random((h, w, 1)) - g.random((h, w, 1))) * noise), 0, 255).astype(np.uint8)
 

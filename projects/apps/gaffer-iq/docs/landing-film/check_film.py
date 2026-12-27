@@ -8,7 +8,7 @@
   glint   : the last leaf, turning through the light, lifts the final colour by no more than a tenth
   still   : once a counter has settled its number's light only drifts with the camera, too slowly to see from one frame to the next
   read    : the metal round a number keeps its contrast for as long as the number is read
-  flicker : WCAG 2.3.1. No more than three flashes in a second, where a quarter of any 341 x 256 px of a 1920 px page changes at once
+  flicker : WCAG 2.3.1. No more than three flashes in a second, where a quarter of any 341 x 256 px of the page changes at once
   flashes : nothing lights up for one frame only. Not judged while a counter rolls: there it is the numbers that come and go, and flicker judges those
   hold    : from 9 s on nothing moves, and the last frame is the approved still (judged at the still's own size only)"""
 import functools, glob, json, os, sys
@@ -19,24 +19,27 @@ import check_still as cs, cues, timeline as tl
 SWEEP = (.62, .90)                                                              # the light is on the 2, and the 2 is lit
 HERE = os.path.dirname(os.path.abspath(__file__)); PAGE = np.array((13, 17, 23)); D, FPS = sys.argv[1] if len(sys.argv) > 1 else ".", int(sys.argv[2]) if len(sys.argv) > 2 else 30
 INK = dict(green=(63, 185, 80), orange=(240, 136, 62), gold=(255, 200, 61), blue=(88, 166, 255), silver=(244, 248, 253))
-LAYOUT = json.load(open(os.path.join(HERE, "layout.json")))["desktop"]
+S = "desktop" if (lambda b: b.width > b.height)(cs.oiio.ImageBuf(sorted(glob.glob(D + "/[0-9]*.png"))[0]).spec()) else "portrait"
+LAYOUT = json.load(open(os.path.join(HERE, "layout.json")))[S]
+METRIC = dict(desktop=(.5, .99, .02, .32), portrait=(.7, .98, .02, .27))[S]     # where a metric card's number is printed
+WINDOW = dict(desktop=lambda vw, w: vw / 1920, portrait=lambda vw, w: w / (.58 * 390))[S]      # film pixels to a pixel of the page, on a 1920 px screen and on a 390 px phone
 
 
 def inner(f, o, page):
     """Points well inside a number, on its card: found in the last frame, followed back through the film. Upper half only, the flap never moves it."""
-    a = cs.load(f); vh, vw = a.shape[:2]; w = min(.21 * vw, .38 * vh); m = cs.paint(a, np.ones((vh, vw), bool), page, 2)[1]; out = []
+    a = cs.load(f); vh, vw = a.shape[:2]; w = tl.tile(S, vw, vh); m = cs.paint(a, np.ones((vh, vw), bool), page, 2)[1]; out = []
     for x in np.arange(.03, .97, .015):
         for v in np.arange(.2, tl.H / 2 - .05, .015):
-            q = tl.project("desktop", 10, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w)
+            q = tl.project(S, 10, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w)
             if m[int(q[1]), int(q[0])]: out.append((x, v))
     return out
 
 
 def look(inside, trio):
-    before, f, after = trio; a = cs.load(f); i = int(os.path.basename(f)[:-4]); t = i / FPS; vh, vw = a.shape[:2]; w = min(.21 * vw, .38 * vh); y = a @ cs.PX; L = cs.lum(a); yy, xx = np.mgrid[:vh, :vw]; pts = np.stack([xx + .5, yy + .5], -1)
+    before, f, after = trio; a = cs.load(f); i = int(os.path.basename(f)[:-4]); t = i / FPS; vh, vw = a.shape[:2]; w = tl.tile(S, vw, vh); y = a @ cs.PX; L = cs.lum(a); yy, xx = np.mgrid[:vh, :vw]; pts = np.stack([xx + .5, yy + .5], -1)
     r = dict(t=t, mean=y.mean(), edge=max(np.percentile(np.abs(p.reshape(-1, 3) - PAGE).max(-1), 99) for p in (a[:4], a[-4:], a[:, :4], a[:, -4:])), inner=np.abs(np.median(a[60 * vh // 1080:-60 * vh // 1080, -44 * vw // 1920:-28 * vw // 1920].reshape(-1, 3), 0) - PAGE).max())
     def zone(o, x0, x1, y0, y1):
-        q = np.array([tl.project("desktop", t, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w) for x, v in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+        q = np.array([tl.project(S, t, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w) for x, v in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
         d = np.roll(q, -1, 0) - q; return np.all([(d[k, 0] * (pts[..., 1] - q[k, 1]) - d[k, 1] * (pts[..., 0] - q[k, 0])) > 0 for k in range(4)], 0)
     def number(name, o, b, page, split):
         """Darkest and brightest of its paint as shares of the page colour, and contrast against the metal right round it."""
@@ -46,7 +49,7 @@ def look(inside, trio):
         ring = cs.grow(m, 6) & ~cs.grow(m, 2) & z
         if split: ring &= ~zone(o, -.05, 1.05, tl.H / 2 - .04, tl.H / 2 + .04)
         r[name] = (np.percentile((a[core] / page).min(-1), .5), (np.percentile(a[core], 99, axis=0) - page).max(), cs.beside(L, core, ring, max(8, int(w / 8))), y[ring].mean() if ring.sum() > 8 else np.nan)
-    big = (.02, .98, .2, .97); home, away = (0, 0, 0), tl.away("desktop", t)
+    big = (.02, .98, .2, .97); home, away = (0, 0, 0), tl.away(S, t)
     on = lambda k: cues.READ[k][0] <= t <= cues.READ[k][1]
     if on("2"): number("2", home, big, INK["silver"], True)
     if SWEEP[0] <= t <= SWEEP[1]: number("sweep", home, big, INK["silver"], True)
@@ -64,9 +67,9 @@ def look(inside, trio):
     if on("home"): number("home", home, big, cs.PAGE["home"], True)
     if on("away"): number("away", away[:3], big, cs.PAGE["away"], True)
     if on("metrics"):
-        for p in [p for p in LAYOUT["plates"] if not p["in"]]: number(f"metric {p['k']}", tl.plate("desktop", p["k"], t), (.5, .99, .02, .32), cs.rgb(tl.band(int("".join(g["ch"] for g in p["num"]["glyphs"])))), False)
+        for p in [p for p in LAYOUT["plates"] if not p["in"]]: number(f"metric {p['k']}", tl.plate(S, p["k"], t), METRIC, cs.rgb(tl.band(int("".join(g["ch"] for g in p["num"]["glyphs"])))), False)
     for name, o, start in (("fill home", home, cues.STILL["home"]), ("fill away", away[:3], cues.STILL["away"])):
-        if t >= start: r[name] = np.median([a[int(p[1]), int(p[0])] for p in (tl.project("desktop", t, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w) for x, v in inside[name])], 0)
+        if t >= start: r[name] = np.median([a[int(p[1]), int(p[0])] for p in (tl.project(S, t, (o[0] + x - .5, v - tl.H / 2, o[2]), vw, vh, w) for x, v in inside[name])], 0)
     if before and after:                                                    # mean light in every 16 px square, against the brightest square within 48 px in the frame before and the frame after: light, not movement
         def squares(v):
             c = np.pad(v, ((1, 0), (1, 0))).cumsum(0).cumsum(1); v = (c[16:, 16:] - c[:-16, 16:] - c[16:, :-16] + c[:-16, :-16]) / 256; h, w = v.shape; return v[:h // 8 * 8, :w // 8 * 8].reshape(h // 8, 8, w // 8, 8).max((1, 3))
@@ -75,10 +78,10 @@ def look(inside, trio):
     return r
 
 
-def flicker(files, page=1920):
+def flicker(files):
     """(most flashes in any second, when that second starts, most of a window that changes at once). A pixel changes when its relative luminance has
     moved by a tenth or more, the darker side under .8; a window changes when a quarter of it moves the same way in one frame; a flash is two opposite changes."""
-    k = 2; V = [cs.lum(cs.load(f)) for f in files]; h, w = (n // k for n in V[0].shape); V = [v[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3)) for v in V]; bw, bh = round(341 * w / page), round(256 * w / page)
+    k = 2; V = [cs.lum(cs.load(f)) for f in files]; h, w = (n // k for n in V[0].shape); V = [v[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3)) for v in V]; px = WINDOW(w * k, tl.tile(S, w * k, h * k)) / k; bw, bh = round(341 * px), round(256 * px)
     def share(m): q = np.pad(m.astype(float), ((1, 0), (1, 0))).cumsum(0).cumsum(1); return ((q[bh:, bw:] - q[:-bh, bw:] - q[bh:, :-bw] + q[:-bh, :-bw]) / (bw * bh))[::6, ::6]
     way, ext, last, T, most = np.zeros((h, w), int), V[0], 0, [], 0
     for v in V[1:]:
@@ -90,12 +93,12 @@ def flicker(files, page=1920):
 
 def main():
     files = sorted(glob.glob(D + "/[0-9]*.png")); ok = True
-    pages = {k: np.array(v) for k, v in cs.PAGE.items()}; inside = {"fill home": inner(files[-1], (0, 0, 0), pages["home"]), "fill away": inner(files[-1], tl.SETS["desktop"]["away"], pages["away"])}
+    pages = {k: np.array(v) for k, v in cs.PAGE.items()}; inside = {"fill home": inner(files[-1], (0, 0, 0), pages["home"]), "fill away": inner(files[-1], tl.SETS[S]["away"], pages["away"])}
     with ProcessPoolExecutor(10) as pool: R = list(pool.map(functools.partial(look, inside), zip([None] + files[:-1], files, files[1:] + [None]), chunksize=6))
     def line(good, s):
         nonlocal ok; ok &= bool(good); print(f"  {'ok ' if good else 'LOW'} {s}")
     n = int(os.path.basename(files[-1])[:-4]) + 1; line(len(files) == n, f"frames {len(files)} of {n}, {n / FPS:.2f} s at {FPS} a second")
-    v = [(r["t"], r["mean"] * (1 - cues.at("desktop", r["t"])["black"]), tl.SETS["desktop"]["persp"] / (tl.SETS["desktop"]["persp"] - tl.camera("desktop", r["t"])[2])) for r in R if r["t"] <= 1.3]; full = v[-1][2]; at1 = next(x[2] for x in v if x[0] >= 1) / full
+    v = [(r["t"], r["mean"] * (1 - cues.at(S, r["t"])["black"]), tl.SETS[S]["persp"] / (tl.SETS[S]["persp"] - tl.camera(S, r["t"])[2])) for r in R if r["t"] <= 1.3]; full = v[-1][2]; at1 = next(x[2] for x in v if x[0] >= 1) / full
     dip = max(max(a[1] - b[1], 0) for a, b in zip(v, v[1:])); back = max(max(a[2] - b[2], 0) for a, b in zip(v, v[1:])); line(v[0][1] < .5 and dip <= .5 and back < 1e-6 and at1 >= .985, f"reveal: mean light {v[0][1]:.1f} on the first frame to {v[-1][1]:.1f}, biggest dip {dip:.2f}; counter grows from {v[0][2] / full:.0%} to {at1:.0%} of its size at 1 s and never backs away")
     e = max(R, key=lambda r: r["edge"]); line(e["edge"] <= 3, f"edges: worst gap from #0d1117 {e['edge']:.0f} (at {e['t']:.2f} s)")
     e = max(R, key=lambda r: r["inner"]); line(e["inner"] <= 14, f"right side, just inside the fade: at most {e['inner']:.0f} from the page (at {e['t']:.2f} s)")

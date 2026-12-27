@@ -12,6 +12,8 @@ READ = {"2": (1.05, 5.33), "metrics": (3.1, 4.7), "home": (STILL["home"], 10), "
 RIPPLE = lambda k: 1.95 + k * .19                                                  # when the rim light reaches metric card k
 BACK = lambda k: 7.45 + (k - 1) * .31                                               # when the backlight reaches feature card k, left to right
 
+PLATE3 = .35                                                                       # how much of that light the card keeps
+
 
 def ease(t, a, b, lo=0.0, hi=1.0):
     """lo until a, hi from b, smooth between and never past either."""
@@ -38,6 +40,7 @@ def at(s, t):
     q["first"] = 1 - ease(t, 1.4, 2.3)
     # 2. the metric cards: dim rims, lifted one after another, front to back
     for k in range(1, 7): q[f"plate{k}-edge"] = ease(t, RIPPLE(k) - .25, RIPPLE(k), .30) + 1.5 * bump(t, RIPPLE(k), .22, .42)
+    if s == "portrait": q["plate3-face"] = PLATE3                                    # the phone's camera catches the key light right behind this card's red number
     q["key-plates"] = ease(t, 1.3, 2.3) * (1 - ease(t, 4.6, 5.3))
     # 3. the scores: the numbers are printed, so they need no cue of their own: see leaf_light
     q["away-edge"] = q["away-face"] = ease(t, 5.5, 6.2, .15)

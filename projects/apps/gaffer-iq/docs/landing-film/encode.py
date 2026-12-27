@@ -26,6 +26,7 @@ s.frame_final_duration = len(names); sc.frame_start, sc.frame_end = 1, len(names
 r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps, r.use_sequencer = w, h, 100, fps, True
 sc.view_settings.view_transform = "Standard"; sc.sequencer_colorspace_settings.name = "sRGB"
 if hasattr(r.image_settings, "media_type"): r.image_settings.media_type = "VIDEO"
-rate = int(rest[1]) if len(rest) > 1 and rest[1].isdigit() else 0; r.image_settings.file_format = "FFMPEG"; f = r.ffmpeg; f.format, f.codec, f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = "MPEG4", "H264", "NONE" if rate else rest[1] if len(rest) > 1 else "PERC_LOSSLESS", "BEST", 5 * fps
+# the phone film gets the preset with fewer reference frames: it keeps to H.264 level 4.2, which cheaper phones can play
+rate = int(rest[1]) if len(rest) > 1 and rest[1].isdigit() else 0; r.image_settings.file_format = "FFMPEG"; f = r.ffmpeg; f.format, f.codec, f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = "MPEG4", "H264", "NONE" if rate else rest[1] if len(rest) > 1 else "PERC_LOSSLESS", "GOOD" if h > w else "BEST", 5 * fps
 if rate: f.video_bitrate, f.minrate, f.maxrate, f.buffersize = rate, 0, 4 * rate, 8 * rate
 r.filepath = out; r.use_file_extension = False; bpy.ops.render.render(animation=True); faststart(out); print("ENCODED", out, len(names), "frames", os.path.getsize(out))

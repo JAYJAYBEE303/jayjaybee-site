@@ -13,11 +13,11 @@
        no animation (.is-done, or the media query at the end).
    A keyframe list with no 100% stop ends on the element's own resting style.
 
-   THE FILM. Wide landscape screens get the same ten seconds as a video
-   (.has-film; made in docs/landing-film/), and .scene is not drawn. The copy
-   still runs on the timeline below, which landingIntro.js keeps on the video's
-   clock. Portrait, small screens, data saver and a film that will not play all
-   get .scene.
+   THE FILM. Upright screens and wide landscape ones get the same ten seconds
+   as a video, one for each shape (.has-film; made in docs/landing-film/), and
+   .scene is not drawn. The copy still runs on the timeline below, which
+   landingIntro.js keeps on the video's clock. A phone on its side, data saver
+   and a film that will not play all get .scene.
 
    Every rule is nested under `.landing`, so nothing here can reach a module
    view. Colour, radius and band tokens are base.css's own. Tough reads orange,
@@ -271,7 +271,7 @@ body:has(.landing.is-active) {
     .film::after { animation: landing-black 10s both; }
   }
   /* The video has not started, or has run dry: the copy waits for it. */
-  &.has-film.is-waiting:not(.is-done) :is(*, *::before, *::after) { animation-play-state: paused; }
+  &.has-film.is-waiting:not(.is-done) { *, *::before, *::after { animation-play-state: paused; } }
 
   /* "How the score works" dialog */
   /* margin: auto restores the UA centring the `* { margin: 0 }` reset strips
@@ -309,6 +309,9 @@ body:has(.landing.is-active) {
     .plate--in .plate__label i { font-size: calc(var(--w) * .095); }
     .plate--in { --in: translate3d(calc(var(--w) * .57), 0, calc(var(--w) * -.5 - var(--k) * var(--w) * .5)); --in-hid: translate3d(calc(var(--w) * 1.16), 0, calc(var(--w) * -.39)) scale(.95); }
 
+    /* its own film: 2.6 tile widths across, so it reaches past the screen's sides or fades out short of them */
+    .film__video, .film__end { left: calc(50vw - var(--w) * 1.3); top: calc(34dvh - var(--w) * 1.26856); width: calc(var(--w) * 2.6); aspect-ratio: 1200 / 1720; }
+
     .copy { width: auto; right: var(--pad); bottom: calc(clamp(6px, 1.6dvh, 16px) + 62px); gap: clamp(16px, 2.6dvh, 32px); }
     .line { font-size: clamp(2.2rem, min(11.4vw, 6.4dvh), 5rem); }
     .btn--primary { padding: 0 22px; }
@@ -326,6 +329,7 @@ body:has(.landing.is-active) {
   @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
     --w: min(58vw, 24dvh);
     .scene { top: 31dvh; }
+    .film__video, .film__end { top: calc(31dvh - var(--w) * 1.26856); }
   }
 
   /* Short landscape (a phone on its side): the copy needs the height. */

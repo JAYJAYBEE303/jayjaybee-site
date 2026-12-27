@@ -182,8 +182,8 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
 │
 ├── assets/
 │   ├── fonts/, fonts.css       # The self-hosted display fonts.
-│   ├── landing/                # The landing intro as a film, and its last frame. Rendered in Blender by the
-│   │                           #   scripts in docs/landing-film/.
+│   ├── landing/                # The landing intro as a film, and its last frame, each in a wide and an upright
+│   │                           #   version. Rendered in Blender by the scripts in docs/landing-film/.
 │   ├── showcase/               # Pictures of the app for the showcase; written by tools/showcase/screens.js.
 │   └── vendor/highs/1.15.4/    # HiGHS as WebAssembly, for the Planner's solver (§4); hashes pinned.
 │
@@ -295,8 +295,8 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
         │                       #   Presentational, fixed sample figures. The dialog,
         │                       #   and the exit into / return from a module.
         ├── landingIntro.js    # Skip/replay for the landing intro. The timeline is CSS
-        │                       #   (landing.css); on wide landscape screens a film stands in for the
-        │                       #   CSS scene and is the clock. Loads before main.js, imports nothing.
+        │                       #   (landing.css); on wide landscape and on upright screens a film stands
+        │                       #   in for the CSS scene and is the clock. Loads before main.js, imports nothing.
         ├── matchup.js          # Matchup Analyser: command bar + fixture/team drawers,
         │                       #   score tape, breakdown, counter donuts, 10-GW outlook.
         ├── counterNotice.js    # Pure: the red "data unavailable" bar above the Matchup page's

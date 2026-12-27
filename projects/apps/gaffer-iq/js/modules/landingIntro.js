@@ -8,9 +8,10 @@
  *   playing - the timeline's animations are applied
  *   done    - .is-done removes them, which leaves the final frame
  *
- * On wide landscape screens a film stands in for the CSS scene (.has-film). The
- * video is then the clock and the copy's animations follow it. If it cannot
- * start in time, or at all, .has-film goes and the CSS scene plays instead.
+ * On upright screens and wide landscape ones a film stands in for the CSS scene
+ * (.has-film), one for each shape. The video is then the clock and the copy's
+ * animations follow it. If it cannot start in time, or at all, .has-film goes
+ * and the CSS scene plays instead.
  */
 
 const DONE = 'is-done';
@@ -19,7 +20,8 @@ const FILM = 'has-film';
 const WAITING = 'is-waiting';   // the film is not running: the copy holds still
 const STILL = 'is-still';       // the film's last frame, as a picture
 const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
-const FITS = window.matchMedia('(min-aspect-ratio: 1/1) and (min-width: 900px)');   // also in index.html
+const UPRIGHT = window.matchMedia('(max-aspect-ratio: 1/1)');   // these two also in index.html
+const WIDE = window.matchMedia('(min-width: 900px)');
 const START_MS = 3000;          // how long a visitor waits for the film to start
 const STALL_MS = 3000;          // and to carry on, if it runs dry
 const REST_S = 9;               // nothing in the film moves after this
@@ -33,7 +35,13 @@ let timer = 0;
 
 const isDone = () => root.classList.contains(DONE);
 const inFilm = () => root.classList.contains(FILM);
-const canFilm = () => FITS.matches && !video.error && !navigator.connection?.saveData;
+
+/** Which film fits the screen, if any. */
+const shape = () => (UPRIGHT.matches ? 'phone' : WIDE.matches ? 'desktop' : '');
+const source = el => el.dataset.src.replace('*', shape());
+const loaded = el => el.getAttribute('src') === source(el);
+const load = (el) => { if (!loaded(el)) el.src = source(el); };
+const canFilm = () => shape() && !(video.error && loaded(video)) && !navigator.connection?.saveData;
 
 /* ─── The film ─────────────────────────────────────────────────────────────── */
 
@@ -62,30 +70,33 @@ function sync() {
   });
 }
 
-/** Run the film from where it stands, once it can get to the end without stopping. */
+/** Run the film from where it stands, once it can get to the end without stopping.
+ *  iPhones load no more than the start of a video until it is asked to play. */
 function runFilm() {
   if (document.hidden) return;                       // hold() comes back here
   patience(START_MS, dropFilm);
-  if (video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA) return;   // canplaythrough comes back here
+  if (video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA
+    && video.networkState !== HTMLMediaElement.NETWORK_IDLE) return;   // canplaythrough and suspend come back here
   video.play().catch((e) => { if (e.name !== 'AbortError') dropFilm(); });
 }
 
 function startFilm() {
   root.classList.remove(STILL);
   root.classList.add(FILM, WAITING);
-  if (!video.hasAttribute('src')) video.src = video.dataset.src;
+  load(video);
   if (video.currentTime) video.currentTime = 0;
   runFilm();
 }
 
-/** The film's last frame, over wherever the video stopped. */
+/** The film's last frame, over wherever the video stopped, or in place of the CSS scene's. */
 function showStill(fade) {
-  if (!still.hasAttribute('src')) still.src = still.dataset.src;
+  load(still);
+  const asked = source(still);
   still.decode().then(() => {
-    if (!inFilm() || !isDone()) return;
-    root.classList.add(STILL);
+    if (!isDone() || source(still) !== asked) return;
+    root.classList.add(FILM, STILL);
     if (fade) still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
-  }, () => { if (isDone()) dropFilm(); });
+  }, () => { if (isDone() && source(still) === asked) dropFilm(); });
 }
 
 /* ─── The intro ────────────────────────────────────────────────────────────── */
@@ -116,9 +127,7 @@ function playIntro() {
 /** The landing has just become the view: from a module, or after a deep link to one. */
 export function landingShown() {
   if (!root || inFilm() || !canFilm()) return;
-  if (!isDone()) { startFilm(); return; }
-  root.classList.add(FILM);
-  showStill(false);
+  if (isDone()) showStill(false); else startFilm();
 }
 
 if (root) {
@@ -134,33 +143,39 @@ if (root) {
     if (e.animationName === 'landing-late') finishIntro();
   });
 
-  video.addEventListener('canplaythrough', () => {
-    if (inFilm() && !isDone() && video.paused) runFilm();
-  });
+  const ready = () => { if (inFilm() && !isDone() && video.paused) runFilm(); };
+  video.addEventListener('canplaythrough', ready);
+  video.addEventListener('suspend', ready);
   video.addEventListener('playing', () => {
     clearTimeout(timer);
     root.classList.remove(WAITING);
     sync();
-    if (!still.hasAttribute('src')) still.src = still.dataset.src;   // ready for Skip
+    load(still);   // ready for Skip
   });
   video.addEventListener('timeupdate', sync);
   video.addEventListener('waiting', () => {
     if (!inFilm() || isDone() || video.paused) return;
     root.classList.add(WAITING);
-    patience(STALL_MS, () => finishIntro(true));
+    patience(STALL_MS, () => (video.currentTime > 0 ? finishIntro(true) : dropFilm()));
   });
   video.addEventListener('ended', () => { if (inFilm()) finishIntro(); });
   video.addEventListener('error', dropFilm);
 
-  // Turned or resized past the shape the film fits: the other version's final frame.
-  FITS.addEventListener('change', () => {
-    if (inFilm() && !FITS.matches) {
+  // Turned or resized past the shape this film fits: the other version's final frame.
+  let was = shape();
+  const reshape = () => {
+    if (shape() === was) return;
+    was = shape();
+    if (inFilm()) {
       root.classList.remove(FILM, WAITING, STILL);
       clearTimeout(timer);
       video.pause();
       finishIntro();
-    } else if (isDone() && root.classList.contains('is-active')) landingShown();
-  });
+    }
+    if (isDone() && root.classList.contains('is-active')) landingShown();
+  };
+  UPRIGHT.addEventListener('change', reshape);
+  WIDE.addEventListener('change', reshape);
 
   // Opened in a background tab: hold the first frame until someone is looking.
   const hold = () => {

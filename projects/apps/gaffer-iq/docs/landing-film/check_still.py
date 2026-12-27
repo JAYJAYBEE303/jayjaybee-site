@@ -12,6 +12,7 @@ import numpy as np, OpenImageIO as oiio
 import timeline as tl
 
 T, FLOOR = 10, .75
+SMALL = dict(desktop=390, portrait=round(390 * .58 * tl.PHONE[2]))                # the film's width when the screen is 390 px wide
 HOME, AWAY = (tl.ROLL[n]["team"] for n in ("home", "away")); rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 PAGE = {n: rgb(tl.tone(n, v)) for n, v in tl.SCORE.items()}                        # what each final score should be
 def use(s):
@@ -59,7 +60,7 @@ def inside(poly, q, pad=0):
 
 
 def shapes(vw, vh):
-    w = min(.21 * vw, .38 * vh) if S == "desktop" else min(.58 * vw, .31 * vh); P = lambda p: tl.project(S, T, p, vw, vh, w); out = []
+    w = tl.tile(S, vw, vh); P = lambda p: tl.project(S, T, p, vw, vh, w); out = []
     for name, o, depth in CARDS:
         c = [(o[0] + x, o[1] + y, o[2] - z) for x in (-.5, .5) for y in (-tl.H / 2, tl.H / 2) for z in (0, depth)]
         out.append((name, hull([P(p) for p in c]), [P(p) for p in c if p[1] > 0]))
@@ -127,8 +128,8 @@ def beside(L, core, ring, cell):
 
 
 def small(a, line):
-    """Every number and label with the picture 390 px wide, on the glyph pixels that shrinking leaves brightest."""
-    b = shrink(a, 390); vh, vw = b.shape[:2]; _, P = shapes(vw, vh); L, yy, xx = lum(b), *np.mgrid[:vh, :vw]; pts = np.stack([xx + .5, yy + .5], -1); got = {}
+    """Every number and label at the size of a 390 px screen, on the glyph pixels that shrinking leaves brightest."""
+    b = shrink(a, SMALL[S]); vh, vw = b.shape[:2]; _, P = shapes(vw, vh); L, yy, xx = lum(b), *np.mgrid[:vh, :vw]; pts = np.stack([xx + .5, yy + .5], -1); got = {}
     for (name, o, _), (x0, x1, y0, y1), n in [(c, (.02, .98, .22, .95), str(tl.SCORE["home" if c[0] == HOME else "away"])) for c in CARDS[:2]] + [(c, (.03, .45, .035, .16), c[0]) for c in CARDS[:2]] + [(c, (.62, .965, .05, .27), c[0]) for c in CARDS[2:]]:
         q = np.array([P((o[0] + x - .5, y - tl.H / 2, o[2])) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]); d = np.roll(q, -1, 0) - q
         z = np.all([(d[i, 0] * (pts[..., 1] - q[i, 1]) - d[i, 1] * (pts[..., 0] - q[i, 0])) > 0 for i in range(4)], 0); got[n] = (np.percentile(L[z], 92) + .05) / (np.percentile(L[z], 15) + .05)
@@ -139,7 +140,7 @@ def judge(f):
     a = load(f); ok = True; use("desktop" if a.shape[1] > a.shape[0] else "portrait"); print("\n" + f.split("/")[-1])
     def line(good, s):
         nonlocal ok; ok &= bool(good); print(f"  {'ok ' if good else 'LOW'} {s}")
-    for tag, img, spec, need in () if a.shape[0] >= 3240 else (("full", a, (6, 3, 8), 16), ("390px", shrink(a, 390), (1.5, 1.5, 2.5), 10)):
+    for tag, img, spec, need in () if a.shape[0] >= 3240 else (("full", a, (6, 3, 8), 16), ("390px", shrink(a, SMALL[S]), (1.5, 1.5, 2.5), 10)):
         r = outline(img, *spec); line(min(v[0] for v in r.values()) >= need, f"outline {tag:5} (weakest 5% / typical, needs {need}): " + ", ".join(f"{k} {v[0]:.0f}/{v[1]:.0f}" + (f" at {v[2][0]},{v[2][1]}" if v[0] < need else "") for k, v in r.items()))
     c = {k: v for k, v in contact(a).items() if v[0] == v[0]}; line(all(n <= .6 * f_ and f_ - n >= 5 for n, f_ in c.values()), "contact (at the card / further out): " + ", ".join(f"{k} {n:.0f}/{f_:.0f}" for k, (n, f_) in c.items()))
     L = lum(a); vh, vw = a.shape[:2]; _, P = shapes(vw, vh); yy, xx = np.mgrid[:vh, :vw]; pts = np.stack([xx + .5, yy + .5], -1)
@@ -154,7 +155,7 @@ def judge(f):
                                      (HOME, at[HOME], text, (.03, .45, .035, .16), 4.5), (AWAY, at[AWAY], text, (.03, .45, .035, .16), 4.5),
                                      ("Player rankings", at["Player rankings"], quiet, (.62, .965, .05, .27), 4.5), ("Captain picks", at["Captain picks"], quiet, (.62, .965, .05, .27), 4.5), ("Transfer plans", at["Transfer plans"], quiet, (.62, .965, .05, .27), 4.5)):
         # the mask keeps clear of a glyph's soft edge, which grows with the picture
-        z = zone(o, *box); tile = min(.21 * vw, .38 * vh) if S == "desktop" else min(.58 * vw, .31 * vh); m, core = paint(a, z, page, max(3, int(tile / 200)) if need == 3 else max(1, int(tile / 240)), .62 if need == 3 or tile > 1000 else .72); dark, bright, worst = share(a, core, page)
+        z = zone(o, *box); tile = tl.tile(S, vw, vh); m, core = paint(a, z, page, max(3, int(tile / 200)) if need == 3 else max(1, int(tile / 240)), .62 if need == 3 or tile > 1000 else .72); dark, bright, worst = share(a, core, page)
         line(dark >= FLOOR and (a[core] - page).max() <= (3 if need == 3 else 6) and (need != 3 or np.abs(bright - page).max() <= 2), f"paint {name:15} page #%02x%02x%02x, lit #%02x%02x%02x, darkest #%02x%02x%02x = {dark:.0%}% of it, over {core.sum()} pixels" % (*page, *bright.round().astype(int), *worst.astype(int)))
         ring = grow(m, 8) & ~grow(m, 3) & z & ~split(o)
         for front, poly, _ in shapes(vw, vh)[0]:                          # only the card's own metal: not a nearer card's lid that happens to pass under the text

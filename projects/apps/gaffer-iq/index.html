@@ -81,22 +81,23 @@
         <div class="page">
           <header class="top"><a class="wordmark" href="./">Gaffer IQ</a></header>
 
-          <!-- The same intro as a film, for wide landscape screens. The script runs before
-               the first paint, so the CSS scene never shows for a moment first. landingIntro.js
-               plays it, and goes back to the scene if the film cannot be played. -->
+          <!-- The same intro as a film, one for upright screens and one for wide landscape
+               ones; the * is which. The script runs before the first paint, so the CSS scene
+               never shows for a moment first. landingIntro.js plays it, and goes back to the
+               scene if the film cannot be played. -->
           <div class="film" aria-hidden="true">
-            <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-desktop.mp4"></video>
-            <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-desktop-end.jpg">
+            <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-*.mp4"></video>
+            <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-*-end.jpg">
           </div>
           <script>
             (() => {
               const root = document.querySelector('.landing'), film = root.querySelector('.film');
-              if (!/^(#landing)?$/.test(location.hash) || navigator.connection?.saveData
-                || !matchMedia('(min-aspect-ratio: 1/1) and (min-width: 900px)').matches) return;
+              const shape = matchMedia('(max-aspect-ratio: 1/1)').matches ? 'phone' : matchMedia('(min-width: 900px)').matches ? 'desktop' : '';
+              if (!shape || !/^(#landing)?$/.test(location.hash) || navigator.connection?.saveData) return;
               const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
               const media = film.querySelector(still ? 'img' : 'video');
               root.classList.add('has-film', still ? 'is-still' : 'is-waiting');
-              media.src = media.dataset.src;
+              media.src = media.dataset.src.replace('*', shape);
             })();
           </script>
 
