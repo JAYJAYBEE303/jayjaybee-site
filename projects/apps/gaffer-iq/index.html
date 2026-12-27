@@ -81,30 +81,49 @@
         <div class="page">
           <header class="top"><a class="wordmark" href="./">Gaffer IQ</a></header>
 
+          <!-- The same intro as a film, for wide landscape screens. The script runs before
+               the first paint, so the CSS scene never shows for a moment first. landingIntro.js
+               plays it, and goes back to the scene if the film cannot be played. -->
+          <div class="film" aria-hidden="true">
+            <video class="film__video" muted playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback data-src="assets/landing/intro-desktop.mp4"></video>
+            <img class="film__end" alt="" decoding="async" data-src="assets/landing/intro-desktop-end.jpg">
+          </div>
+          <script>
+            (() => {
+              const root = document.querySelector('.landing'), film = root.querySelector('.film');
+              if (!/^(#landing)?$/.test(location.hash) || navigator.connection?.saveData
+                || !matchMedia('(min-aspect-ratio: 1/1) and (min-width: 900px)').matches) return;
+              const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+              const media = film.querySelector(still ? 'img' : 'video');
+              root.classList.add('has-film', still ? 'is-still' : 'is-waiting');
+              media.src = media.dataset.src;
+            })();
+          </script>
+
           <div class="scene" aria-hidden="true">
             <div class="floor"></div>
             <div class="cam">
-              <div class="plate" style="--k:1"><span class="plate__face"><span class="plate__label" data-band="great"><b>70</b><i>Base difficulty</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
-              <div class="plate" style="--k:2"><span class="plate__face"><span class="plate__label" data-band="excellent"><b>81</b><i>Counter-matchup</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
-              <div class="plate" style="--k:3"><span class="plate__face"><span class="plate__label" data-band="great"><b>66</b><i>Team form</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:1"><span class="plate__face"><span class="plate__label" data-band="great"><b>75</b><i>Base difficulty</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:2"><span class="plate__face"><span class="plate__label" data-band="excellent"><b>88</b><i>Counter-matchup</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
+              <div class="plate" style="--k:3"><span class="plate__face"><span class="plate__label" data-band="brutal"><b>29</b><i>Team form</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate" style="--k:4"><span class="plate__face"><span class="plate__label" data-band="great"><b>79</b><i>Home/away</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate" style="--k:5"><span class="plate__face"><span class="plate__label" data-band="great"><b>72</b><i>Style clash</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate" style="--k:6"><span class="plate__face"><span class="plate__label" data-band="good"><b>64</b><i><span>Head-to-</span>head</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate plate--in" style="--k:1"><span class="plate__face"><span class="plate__label"><i>Player rankings</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate plate--in" style="--k:2"><span class="plate__face"><span class="plate__label"><i>Captain picks</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
               <div class="plate plate--in" style="--k:3"><span class="plate__face"><span class="plate__label"><i>Transfer plans</i></span></span><span class="plate__side"></span><span class="plate__lid"></span></div>
-              <div class="tile tile--away" data-band="tough">
+              <div class="tile tile--away" data-band="brutal">
                 <span class="tile__side"></span><span class="tile__lid"></span>
-                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Brentford</span><b>41</b></span></span>
+                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Tottenham</span><b>32</b></span></span>
                 <span class="half half--b"><span class="card card--old"><span class="tile__cap"></span><b></b></span></span>
-                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap"></span><b></b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Brentford</span><b>41</b></span></span></span>
+                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap"></span><b></b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Tottenham</span><b>32</b></span></span></span>
                 <span class="tile__pin"></span><span class="tile__sheen"><i></i></span>
               </div>
               <div class="tile tile--home" data-band="great">
                 <span class="tile__side"></span><span class="tile__lid"></span>
-                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Newcastle</span><b>72</b></span></span>
+                <span class="half half--t"><span class="card card--new"><span class="tile__cap">Arsenal</span><b>68</b></span></span>
                 <span class="half half--b"><span class="card card--old"><span class="tile__cap">FPL rating</span><b>2</b></span></span>
-                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap">FPL rating</span><b>2</b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Newcastle</span><b>72</b></span></span></span>
+                <span class="leaf"><span class="half half--t"><span class="card card--old"><span class="tile__cap">FPL rating</span><b>2</b></span></span><span class="half half--b half--back"><span class="card card--new"><span class="tile__cap">Arsenal</span><b>68</b></span></span></span>
                 <span class="tile__pin"></span><span class="tile__sheen"><i></i></span>
               </div>
             </div>
@@ -112,12 +131,12 @@
 
           <div class="copy">
             <div class="lines">
-              <p class="line line--1" aria-hidden="true">FPL rates Newcastle v Brentford a 2.</p>
+              <p class="line line--1" aria-hidden="true">FPL rates Arsenal v Tottenham a 2.</p>
               <p class="line line--2" aria-hidden="true">Gaffer IQ looks behind it.</p>
               <p class="line line--3" aria-hidden="true">One score out of 100 for each side.</p>
               <h1 class="line line--4">See what’s behind every rating.</h1>
             </div>
-            <p class="sr-only">FPL rates a fixture from 1 to 5. Gaffer IQ looks at base difficulty, counter-matchup, form, home/away, style clash and head-to-head, then gives each side one score from 0 to 100. In this sample fixture, FPL rates it 2; Newcastle score 72 and Brentford 41. Also inside: player rankings, captain picks and transfer plans.</p>
+            <p class="sr-only">FPL rates a fixture from 1 to 5. Gaffer IQ looks at base difficulty, counter-matchup, form, home/away, style clash and head-to-head, then gives each side one score from 0 to 100. In this sample fixture, FPL rates it 2; Arsenal score 68 and Tottenham 32. Also inside: player rankings, captain picks and transfer plans.</p>
             <div class="actions">
               <a class="btn btn--primary" href="#matchup">Get started</a>
               <button class="link" type="button" id="how-open" aria-haspopup="dialog">How the score works</button>

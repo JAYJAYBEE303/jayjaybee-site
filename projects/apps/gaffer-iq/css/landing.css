@@ -13,13 +13,19 @@
        no animation (.is-done, or the media query at the end).
    A keyframe list with no 100% stop ends on the element's own resting style.
 
+   THE FILM. Wide landscape screens get the same ten seconds as a video
+   (.has-film; made in docs/landing-film/), and .scene is not drawn. The copy
+   still runs on the timeline below, which landingIntro.js keeps on the video's
+   clock. Portrait, small screens, data saver and a film that will not play all
+   get .scene.
+
    Every rule is nested under `.landing`, so nothing here can reach a module
    view. Colour, radius and band tokens are base.css's own. Tough reads orange,
    as on every module (CONVENTIONS.md §5.2). */
 
 /* ─── Timeline ─────────────────────────────────────────────────────────────
    0.0 the 2, square on   1.4 camera swings, plates slide out
-   4.9 plates shut        5.4 the 2 flips to 72, then 41 comes out from behind
+   4.9 plates shut        5.4 the 2 flips to 68, then 32 comes out from behind
    7.0 three more plates behind                   9.2 still */
 
 @keyframes landing-cam {
@@ -49,13 +55,13 @@
   67.2% { transform: translateZ(1px) rotateX(-168deg); animation-timing-function: cubic-bezier(.5, 0, .75, .5); }
   68.4% { transform: translateZ(1px) rotateX(-180deg); }
 }
-/* Brentford waits inside the block, then slides out from behind it. */
+/* The away side waits inside the block, then slides out from behind it. */
 @keyframes landing-away {
   0%, 54.9% { transform: var(--away-hid); visibility: hidden; }
   55%  { transform: var(--away-hid); visibility: visible; animation-timing-function: cubic-bezier(.5, 0, .1, 1); }
   65%  { transform: var(--away); }
 }
-/* The last three do the same from inside Brentford's block. No fade: opacity
+/* The last three do the same from inside the away side's block. No fade: opacity
    flattens a 3D element, and its edges would pop in when the fade ended. */
 @keyframes landing-in {
   0%, 69.9% { transform: var(--in-hid); visibility: hidden; }
@@ -99,6 +105,12 @@
   97% { opacity: 1; }
 }
 
+/* The film opens out of black. The easing is a smoothstep. */
+@keyframes landing-black {
+  0%, .3% { opacity: 1; animation-timing-function: cubic-bezier(.3333, 0, .6667, 1); }
+  4%, 100% { opacity: 0; }
+}
+
 /* The landing is a full-viewport, non-scrolling composition. */
 body:has(.landing.is-active) {
   overflow: hidden;
@@ -138,6 +150,7 @@ body:has(.landing.is-active) {
   [data-band=great]     { --b: var(--band-great); }
   [data-band=good]      { --b: var(--band-good); }
   [data-band=tough]     { --b: var(--band-tough); }
+  [data-band=brutal]    { --b: var(--band-brutal); }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -208,6 +221,17 @@ body:has(.landing.is-active) {
   .tile__sheen { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; transform: translateZ(3px); }
   .tile__sheen i { position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(var(--light), .13), transparent); transform: translateX(330%) skewX(-16deg); }
 
+  /* ─── The film ────────────────────────────────────────────────────────────
+     16:9, laid exactly where the scene stands: 4.76 tile widths across, with the
+     scene's origin at 50% 46%. Its edges are --color-bg, so it has none. */
+  .film { display: none; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--color-bg); }
+  .film__video, .film__end { position: absolute; left: calc(50vw - var(--w) * 2.38095); top: calc(46dvh - var(--w) * 1.23214); width: calc(var(--w) * 4.7619); aspect-ratio: 16 / 9; }
+  .film__end { opacity: 0; }
+  .film::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; }
+  &.has-film .film { display: block; }
+  &.has-film .scene { display: none; }
+  &.is-still .film__end { opacity: 1; }
+
   /* ─── Copy and controls ───────────────────────────────────────────────── */
   .copy { position: absolute; z-index: 2; left: var(--pad); bottom: clamp(74px, 12dvh, 132px); width: min(34vw, 640px); display: grid; gap: clamp(20px, 4dvh, 44px); }
   .lines { display: grid; align-items: end; }
@@ -244,7 +268,10 @@ body:has(.landing.is-active) {
     .actions .link { animation: landing-late 9.2s both; }
     .tile--home > .half--b .card { animation: landing-under 10s both; }
     .tile--away > .half--b .card { animation: landing-under-away 10s both; }
+    .film::after { animation: landing-black 10s both; }
   }
+  /* The video has not started, or has run dry: the copy waits for it. */
+  &.has-film.is-waiting:not(.is-done) :is(*, *::before, *::after) { animation-play-state: paused; }
 
   /* "How the score works" dialog */
   /* margin: auto restores the UA centring the `* { margin: 0 }` reset strips

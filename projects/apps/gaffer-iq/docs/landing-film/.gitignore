@@ -1,0 +1,5 @@
+# Rendered frames, stills, clips and the generated .blend stay on disk, out of Git.
+renders/
+*.blend
+*.blend1
+__pycache__/

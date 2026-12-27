@@ -16,7 +16,7 @@
  */
 
 import { store } from '../store.js';
-import { finishIntro } from './landingIntro.js';
+import { finishIntro, landingShown } from './landingIntro.js';
 
 const MODULE_KEY = 'landing';
 const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,6 +57,7 @@ function onRouteChanged(moduleKey) {
     if (exitAnim) { exitAnim.cancel(); exitAnim = null; finishIntro(); }
     return;
   }
+  landingShown();
   if (!root.classList.contains('is-done') || RM.matches) return;
   root.querySelector('.page').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
 }
