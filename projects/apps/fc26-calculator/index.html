@@ -1,198 +1,191 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en-GB">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#E9E5DD" id="themeColorMeta">
-<title>FC26 Feel Calculator</title>
-<script>
-  // Apply the saved theme before first paint.
-  (function () {
-    try {
-      if (localStorage.getItem('fc26_theme') === 'dark') {
-        document.documentElement.dataset.theme = 'dark';
-        document.getElementById('themeColorMeta').setAttribute('content', '#24272B');
-      }
-    } catch (e) {}
-  })();
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FC27 True Physics</title>
+<meta name="description" content="See how a player really moves and plays. FC27 True Physics works out 21 feel stats from body type, playstyles and chemistry.">
+<meta name="application-name" content="FC27 True Physics">
+<meta name="apple-mobile-web-app-title" content="True Physics">
+<meta property="og:title" content="FC27 True Physics">
+<meta property="og:description" content="See how a player really moves and plays, from body type, playstyles and chemistry.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#050c16">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=5">
 <!-- Shared "back to jayjaybee.com" link (jayjaybee.com/projects/ pages only) -->
 <link rel="stylesheet" href="../../../assets/css/back-to-jayjaybee.css">
 </head>
 <body>
-<div class="app" id="app">
+<div class="room" aria-hidden="true"><i class="room-wall"></i></div>
 
-  <nav class="rail" aria-label="Console">
-    <!-- First child is the slot the shared back-link script fills. -->
-    <span class="rail-site"></span>
-    <div class="rail-top">
-      <div class="brand" aria-hidden="true" data-deb="md"><i class="brand-dot"></i></div>
-      <button class="puck" id="puck" data-m="sm" type="button">
-        <i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i>
-        <i class="puck-ring" aria-hidden="true"></i><span class="puck-ovr" data-puck-ovr>—</span>
-      </button>
+<header class="top">
+  <!-- Slot for the shared back link: its script reads the class off this
+       hidden nav's first item and puts the link at the start of the header. -->
+  <nav hidden><span class="site-link"></span></nav>
+  <h1 class="mark"><span class="mark-a">FC27</span> <span class="mark-b">True Physics</span></h1>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Views"><i class="tabs-led" id="tabsLed" aria-hidden="true"></i></div>
+  <button class="btn btn--go top-save" type="button" data-save>Save player</button>
+</header>
+
+<main class="wall" id="wall">
+
+  <section class="view view-build" id="p-build" role="tabpanel" aria-labelledby="t-build">
+    <header class="vhead build-head">
+      <h2 class="vtitle">Build</h2>
+      <p class="vhint">Type a number, or drag it sideways.</p>
+    </header>
+    <div class="body-ctl" id="bodyCtl" role="group" aria-label="Body"></div>
+    <div class="stage" id="stage">
+      <div class="fig-clip" id="figClip"><svg class="figure" id="figure" viewBox="-62 -214 117 215" preserveAspectRatio="xMidYMax meet" role="img"></svg></div>
     </div>
-    <div class="tabs" role="tablist" aria-label="Views" aria-orientation="vertical" id="tabs"></div>
-    <button class="sw sw--theme" id="themeSw" type="button" role="switch" aria-checked="false" aria-label="Dark theme" data-deb="md">
-      <i class="sw-glow" aria-hidden="true"></i>
-      <i class="sw-thumb" aria-hidden="true" data-ext="sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path id="themeIcon"></path></svg></i>
-    </button>
-  </nav>
+    <div class="attrs" id="attrs"></div>
+  </section>
 
-  <div class="stage" id="stage">
-    <div class="camera" id="camera">
-      <div class="plane" id="plane">
+  <section class="view view-styles" id="p-styles" role="tabpanel" aria-labelledby="t-styles" hidden>
+    <header class="vhead">
+      <h2 class="vtitle">Playstyles</h2>
+      <p class="vfig"><span class="vfig-n" id="psActive">0</span> active</p>
+      <p class="vhint">Press once for standard, again for Plus, again to clear.</p>
+      <button class="text-btn" id="psClear" type="button">Clear all</button>
+    </header>
+    <div class="ps-board" id="psBoard"></div>
+  </section>
 
-        <section class="panel" data-panel="0" role="tabpanel" id="p-build" aria-labelledby="t-build">
-          <i class="seam seam--r" aria-hidden="true" data-deb="sm"></i><i class="seam seam--b" aria-hidden="true" data-deb="sm"></i>
-          <header class="ph ph--build">
-            <p class="eyebrow mute">01 · Build</p>
-            <h2 class="title" id="h-build">Body and attributes</h2>
-            <p class="helper mute">Type a value, use arrow keys, or drag sideways on a well to scrub.</p>
-          </header>
-          <div class="plates" id="plates"></div>
-        </section>
+  <section class="view view-chem" id="p-chem" role="tabpanel" aria-labelledby="t-chem" hidden>
+    <header class="vhead">
+      <h2 class="vtitle">Chemistry</h2>
+      <p class="vhint"><span class="for-mouse">Hover to preview. </span>Select a style to apply it.</p>
+    </header>
+    <div class="chem-pick" id="chemPick" role="radiogroup" aria-label="Chemistry style"></div>
+    <section class="panel chem-panel" aria-labelledby="chemTitle">
+      <h3 class="chem-name" id="chemTitle"></h3>
+      <p class="chem-sub" id="chemSub"></p>
+      <dl class="chem-cells" id="chemCells"></dl>
+    </section>
+  </section>
 
-        <section class="panel" data-panel="1" role="tabpanel" id="p-styles" aria-labelledby="t-styles">
-          <i class="seam seam--r" aria-hidden="true" data-deb="sm"></i><i class="seam seam--b" aria-hidden="true" data-deb="sm"></i>
-          <header class="ph">
-            <p class="eyebrow mute">02 · Playstyles · <span id="psActive">0</span> active</p>
-            <h2 class="title" id="h-styles">Playstyles</h2>
-          </header>
-          <div class="ps-bar" data-deb="md">
-            <p class="ps-hint" aria-live="polite"><span id="psHint">Point at a key to read its effect.</span></p>
-            <button class="pill" id="psClear" type="button" data-m="sm"><i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span>Clear all</span></button>
-          </div>
-          <div id="psShelves"></div>
-        </section>
+  <section class="view view-feel" id="p-feel" role="tabpanel" aria-labelledby="t-feel" hidden>
+    <header class="vhead">
+      <h2 class="vtitle">Feel</h2>
+      <ul class="scale" id="scale" aria-label="Result tiers"></ul>
+    </header>
+    <div class="feel-tabs" id="feelTabs" role="tablist" aria-label="Layers"></div>
+    <div class="feel-main" id="feelMain" role="tabpanel"></div>
+  </section>
 
-        <section class="panel" data-panel="2" role="tabpanel" id="p-chem" aria-labelledby="t-chem">
-          <i class="seam seam--b" aria-hidden="true" data-deb="sm"></i>
-          <header class="ph">
-            <p class="eyebrow mute">03 · Chemistry</p>
-            <h2 class="title" id="h-chem">Chemistry style</h2>
-            <p class="helper mute">Hover or focus a pad to preview its boosts. Click to apply it.</p>
-          </header>
-          <div role="radiogroup" aria-label="Chemistry style" id="chemShelves"></div>
-          <div class="chem-map" id="chem-map" data-deb="md">
-            <div class="chem-map-head">
-              <h3 class="chem-map-title" id="chemTitle"></h3>
-              <p class="chem-map-sub mute" id="chemSub"></p>
-            </div>
-            <div class="cells" id="chemCells"></div>
-          </div>
-        </section>
+  <section class="view view-compare" id="p-compare" role="tabpanel" aria-labelledby="t-compare" hidden>
+    <header class="vhead">
+      <h2 class="vtitle">Compare</h2>
+      <p class="vfig"><span class="vfig-n" id="cmpCount">0</span> of 6</p>
+      <div class="picks vhead-end" id="cmpView" role="radiogroup" aria-label="Chart type"></div>
+    </header>
+    <div class="cmp-side">
+      <ul class="cmp-list" id="cmpList" aria-label="Players in the comparison"></ul>
+      <p class="cmp-hint" id="cmpHint"></p>
+      <button class="btn btn--alt" id="cmpAdd" type="button"></button>
+    </div>
+    <div class="cmp-chart" id="chart"></div>
+  </section>
 
-        <section class="panel" data-panel="3" role="tabpanel" id="p-feel" aria-labelledby="t-feel">
-          <header class="ph--row">
-            <div>
-              <p class="eyebrow mute">04 · Effective feel</p>
-              <h2 class="title" id="h-feel">Effective stats</h2>
-            </div>
-            <ul class="heat-scale" aria-label="Heat scale" id="heatScale"></ul>
-          </header>
-          <div class="feel-grid" id="feelGrid"></div>
-        </section>
-
-        <section class="panel" data-panel="4" role="tabpanel" id="p-compare" aria-labelledby="t-compare">
-          <i class="seam seam--r" aria-hidden="true" data-deb="sm"></i>
-          <header class="ph--row">
-            <div>
-              <p class="eyebrow mute">05 · Compare · <span id="cmpCount">0</span> of 6</p>
-              <h2 class="title" id="h-compare">Compare players</h2>
-            </div>
-            <div class="ph-controls">
-              <span class="select">
-                <span class="select-well" data-deb="sm"><select class="select-field" id="cmpAdd" aria-label="Add a player or ideal profile to compare"></select></span>
-                <svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
-              </span>
-              <div class="seg seg--chart" role="radiogroup" aria-label="Chart type" data-deb="md" id="cmpView"></div>
-            </div>
-          </header>
-          <div class="split">
-            <ul class="legend" aria-label="Compared"><li class="legend-hint mute" id="cmpHint"></li></ul>
-            <div class="chart" id="chart"></div>
-          </div>
-        </section>
-
-        <section class="panel" data-panel="5" role="tabpanel" id="p-squad" aria-labelledby="t-squad">
-          <i class="seam seam--r" aria-hidden="true" data-deb="sm"></i>
-          <header class="ph--row">
-            <div>
-              <p class="eyebrow mute">06 · Squad · <span id="squadCount">0</span> players</p>
-              <h2 class="title" id="h-squad">Saved players</h2>
-            </div>
-            <div class="seg seg--roles" role="radiogroup" aria-label="Filter by position" data-deb="md" id="roleFilter"></div>
-          </header>
-          <div class="split">
-            <div class="sq-left">
-              <div class="sq-filters" id="sqFilters">
-                <span class="select">
-                  <span class="select-well" data-deb="sm"><select class="select-field" id="archFilter" aria-label="Filter by archetype"></select></span>
-                  <svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
-                </span>
-              </div>
-              <ul class="cards" aria-label="Saved players" id="cards"></ul>
-              <p class="sq-count mute" id="sqCount"></p>
-            </div>
-            <form class="save-form" id="saveForm" aria-labelledby="h-save">
-              <h3 class="save-title" id="h-save">Save current player</h3>
-              <label class="field"><span class="caps">Name</span><span class="field-well" data-deb="md"><input class="text-field" id="nameInput" placeholder="Player name" autocomplete="off"></span></label>
-              <label class="field"><span class="caps">Folder</span>
-                <span class="select"><span class="select-well" data-deb="md"><select class="select-field" id="folderSel"></select></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></span>
-              </label>
-              <label class="field" id="newFolderField" hidden><span class="caps">New folder</span><span class="field-well" data-deb="md"><input class="text-field" id="newFolderInput" placeholder="e.g. Weekend League" autocomplete="off"></span></label>
-              <fieldset><legend class="caps legend-caps">Positions</legend><div class="toggles" id="formRoles"></div></fieldset>
-              <fieldset class="arch-groups"><legend class="caps legend-caps">Archetype · first pick is primary</legend><div id="formArch" class="arch-groups"></div></fieldset>
-              <div class="save-row">
-                <button class="lit-btn" type="submit" data-m="md" data-lit="true"><i data-l="lit"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span>Save player</span></button>
-                <span class="status" role="status" id="flash"></span>
-              </div>
-              <div class="io-row">
-                <button class="pill pill--sm" type="button" id="exportBtn" data-m="sm"><i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span>Export saves</span></button>
-                <button class="pill pill--sm" type="button" id="importBtn" data-m="sm"><i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span>Import saves</span></button>
-                <input class="vh" type="file" id="fileInput" accept=".js,.json,text/javascript,application/json" aria-label="Import saves file" tabindex="-1">
-              </div>
-            </form>
-          </div>
-        </section>
-
+  <section class="view view-squad" id="p-squad" role="tabpanel" aria-labelledby="t-squad" hidden>
+    <header class="vhead">
+      <h2 class="vtitle">Squad</h2>
+      <p class="vfig"><span class="vfig-n" id="squadCount">0</span> <span id="squadWord">players</span></p>
+      <div class="vhead-end vhead-io">
+        <button class="text-btn" id="exportBtn" type="button">Export</button>
+        <button class="text-btn" id="importBtn" type="button">Import</button>
+        <input class="vh" type="file" id="fileInput" accept=".js,.json,text/javascript,application/json" aria-label="Import a saves file" tabindex="-1">
       </div>
+    </header>
+    <div class="io-error" id="ioError" role="alert" hidden></div>
+    <div class="sq-filters">
+      <div class="picks" id="roleFilter" role="radiogroup" aria-label="Position"></div>
+      <label class="pick-select"><span class="vh">Archetype</span><select id="archFilter"></select></label>
+      <button class="switch" type="button" role="switch" aria-checked="false" data-filt="primaryOnly"><i aria-hidden="true"></i>Primary only</button>
+      <button class="switch" type="button" role="switch" aria-checked="false" data-filt="exclSecondary"><i aria-hidden="true"></i>Exclude secondary</button>
+      <p class="sq-hint" id="sqHint" role="status"></p>
     </div>
-    <div class="stage-inset" aria-hidden="true"></div>
+    <div class="sq-head" id="sqHead" aria-hidden="true"></div>
+    <ul class="sq-list" id="cards" aria-label="Saved players"></ul>
+    <div class="empty" id="sqEmpty" hidden></div>
+  </section>
+
+</main>
+
+<section class="floor" id="floor" aria-label="Feel readout">
+  <i class="seam" id="seam" aria-hidden="true"></i>
+  <div class="who">
+    <p class="ovr"><span class="vh">Overall </span><span class="ovr-n" id="ovr">0</span></p>
+    <div class="who-text">
+      <p class="who-name" id="whoName">Loading</p>
+      <p class="who-tier" id="whoTier"></p>
+      <p class="who-note" id="whoNote"></p>
+      <button class="text-btn who-undo" id="undo" type="button" aria-label="Undo changes" hidden>Undo<span class="wide-only"> changes</span></button>
+      <button class="btn btn--go who-save" type="button" data-save aria-label="Save player">Save</button>
+    </div>
   </div>
+  <div class="layers" id="layers"></div>
+</section>
+<p class="vh" id="say" aria-live="polite"></p>
 
-  <aside class="readout" aria-label="Player readout" id="readout">
-    <div class="ro-head">
-      <div class="ring" aria-hidden="true">
-        <i class="ring-cast"></i><i class="ring-sheen"></i><i class="ring-glow"></i><i class="ring-arc"></i>
-        <div class="ring-disc" data-deb="lg"><span class="ring-label mute">OVERALL</span><span class="ring-ovr" data-puck-ovr>—</span></div>
-      </div>
-      <div class="ro-name" data-puck-name id="roName">Loading…</div>
-      <div class="ro-heat mute" id="roHeat"></div>
-    </div>
-    <div class="ro-sec">
-      <h2 class="caps">Layers</h2>
-      <div class="ro-sec" id="gauges"></div>
-    </div>
-    <div class="ro-links">
-      <button class="ro-link" type="button" data-m="sm" data-go="2"><i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span class="mute">Chemistry</span><span id="roChem">None</span></button>
-      <button class="ro-link" type="button" data-m="sm" data-go="1"><i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span class="mute">Playstyles</span><span><span id="roPs">0</span> active</span></button>
-    </div>
-    <button class="lit-btn ro-save" type="button" id="roSave" data-m="md" data-lit="true"><i data-l="lit"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i><span>Save this player</span></button>
-    <p class="ro-foot mute">Keys 1–6 switch views · Theoretical model</p>
-  </aside>
+<footer class="foot">
+  <p>Unofficial fan project, not affiliated with EA. The model is calibrated on FC 26 data.</p>
+  <p class="foot-keys">Keys 1 to 6 switch views</p>
+  <button class="foot-btn" id="lights" type="button"></button>
+</footer>
 
-</div>
+<dialog class="scene" id="saveScene" aria-labelledby="h-save">
+  <form class="scene-in" id="saveForm" novalidate>
+    <h2 class="scene-title" id="h-save">Save player</h2>
+    <div class="field">
+      <label for="nameInput">Name</label>
+      <input class="big-text" id="nameInput" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="nameErr">
+      <p class="field-err" id="nameErr" role="alert" hidden></p>
+    </div>
+    <div class="field">
+      <label for="folderSel">Folder</label>
+      <span class="pick-select pick-select--wide"><select id="folderSel"></select></span>
+    </div>
+    <div class="field" id="newFolderField" hidden>
+      <label for="newFolderInput">New folder name</label>
+      <input class="line-text" id="newFolderInput" autocomplete="off" placeholder="Weekend League" maxlength="60">
+    </div>
+    <fieldset class="field"><legend>Positions</legend><div class="toggles" id="formRoles"></div></fieldset>
+    <fieldset class="field"><legend>Archetypes <span class="legend-note">First pick is primary, second is secondary</span></legend><div id="formArch"></div></fieldset>
+    <p class="save-note" id="saveNote"></p>
+    <div class="scene-end">
+      <button class="btn btn--go" type="submit">Save player</button>
+      <button class="btn btn--alt" type="button" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="scene" id="pickScene" aria-labelledby="h-pick">
+  <div class="scene-in scene-in--pick">
+    <h2 class="scene-title" id="h-pick">Add to compare</h2>
+    <div class="pick-bar">
+      <div class="picks" id="pickKind" role="radiogroup" aria-label="Show"></div>
+      <input class="line-text pick-find" id="pickFind" type="search" aria-label="Find a player" placeholder="Find a player" autocomplete="off">
+    </div>
+    <ul class="pick-list" id="pickList" tabindex="-1"></ul>
+    <p class="pick-count" id="pickCount" role="status"></p>
+    <div class="scene-end">
+      <button class="btn btn--go" type="button" data-close>See comparison</button>
+    </div>
+  </div>
+</dialog>
 
 <script src="Squad_saves.js?v=1"></script>
 <script src="calculator.js?v=17"></script>
-<script src="data.js?v=1"></script>
-<script src="app.js?v=5"></script>
+<script src="data.js?v=2"></script>
+<script src="icons.js?v=1"></script>
+<script src="light.js?v=1"></script>
+<script src="figure.js?v=1"></script>
+<script src="app.js?v=6"></script>
 <!-- Shared "back to jayjaybee.com" link (jayjaybee.com/projects/ pages only) -->
 <script src="../../../assets/js/back-to-jayjaybee.js" defer></script>
 </body>
