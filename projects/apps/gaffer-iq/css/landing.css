@@ -16,8 +16,10 @@
    THE FILM. Upright screens and wide landscape ones get the same ten seconds
    as a video, one for each shape (.has-film; made in docs/landing-film/), and
    .scene is not drawn. The copy still runs on the timeline below, which
-   landingIntro.js keeps on the video's clock. A phone on its side, data saver
-   and a film that will not play all get .scene.
+   landingIntro.js keeps on the video's clock. Both films are in the page and
+   .is-on is the one showing: when the shape changes, landingIntro.js moves it
+   across on the same frame. A phone on its side, data saver and a film that
+   will not play all get .scene.
 
    Every rule is nested under `.landing`, so nothing here can reach a module
    view. Colour, radius and band tokens are base.css's own. Tough reads orange,
@@ -222,10 +224,17 @@ body:has(.landing.is-active) {
   .tile__sheen i { position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(var(--light), .13), transparent); transform: translateX(330%) skewX(-16deg); }
 
   /* ─── The film ────────────────────────────────────────────────────────────
-     16:9, laid exactly where the scene stands: 4.76 tile widths across, with the
-     scene's origin at 50% 46%. Its edges are --color-bg, so it has none. */
+     Laid exactly where the scene stands. The wide one is 16:9, 4.76 tile widths
+     across, with the scene's origin at 50% 46%; the upright one is 2.6 tile widths
+     across, so it reaches past the screen's sides or fades out short of them. Their
+     edges are --color-bg, so they have none. Each keeps its own shape on either
+     screen, for the moment one still plays while the other is being cued. */
   .film { display: none; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--color-bg); }
-  .film__video, .film__end { position: absolute; left: calc(50vw - var(--w) * 2.38095); top: calc(46dvh - var(--w) * 1.23214); width: calc(var(--w) * 4.7619); aspect-ratio: 16 / 9; }
+  .film__cut { opacity: 0; }
+  .film__cut.is-on { opacity: 1; }
+  .film__video, .film__end { position: absolute; }
+  .film__cut--desktop > * { left: calc(50vw - var(--w) * 2.38095); top: calc(46dvh - var(--w) * 1.23214); width: calc(var(--w) * 4.7619); aspect-ratio: 16 / 9; }
+  .film__cut--phone > * { left: calc(50vw - var(--w) * 1.3); top: calc(34dvh - var(--w) * 1.26856); width: calc(var(--w) * 2.6); aspect-ratio: 1200 / 1720; }
   .film__end { opacity: 0; }
   .film::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; }
   &.has-film .film { display: block; }
@@ -309,9 +318,6 @@ body:has(.landing.is-active) {
     .plate--in .plate__label i { font-size: calc(var(--w) * .095); }
     .plate--in { --in: translate3d(calc(var(--w) * .57), 0, calc(var(--w) * -.5 - var(--k) * var(--w) * .5)); --in-hid: translate3d(calc(var(--w) * 1.16), 0, calc(var(--w) * -.39)) scale(.95); }
 
-    /* its own film: 2.6 tile widths across, so it reaches past the screen's sides or fades out short of them */
-    .film__video, .film__end { left: calc(50vw - var(--w) * 1.3); top: calc(34dvh - var(--w) * 1.26856); width: calc(var(--w) * 2.6); aspect-ratio: 1200 / 1720; }
-
     .copy { width: auto; right: var(--pad); bottom: calc(clamp(6px, 1.6dvh, 16px) + 62px); gap: clamp(16px, 2.6dvh, 32px); }
     .line { font-size: clamp(2.2rem, min(11.4vw, 6.4dvh), 5rem); }
     .btn--primary { padding: 0 22px; }
@@ -329,7 +335,7 @@ body:has(.landing.is-active) {
   @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
     --w: min(58vw, 24dvh);
     .scene { top: 31dvh; }
-    .film__video, .film__end { top: calc(31dvh - var(--w) * 1.26856); }
+    .film__cut--phone > * { top: calc(31dvh - var(--w) * 1.26856); }
   }
 
   /* Short landscape (a phone on its side): the copy needs the height. */

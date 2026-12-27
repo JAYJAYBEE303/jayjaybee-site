@@ -1873,9 +1873,4 @@ export function initPlanner({ snapshotDb = null, gwTablesArchived = null } = {})
   store.subscribe('squadPicks:updated', onSquadPicksChanged);
 
   wireDom();
-
-  // If the store is already hydrated (sessionStorage), wire up immediately.
-  if (store.isFresh()) {
-    onDataReady();
-  }
 }

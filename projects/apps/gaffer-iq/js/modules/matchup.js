@@ -35,7 +35,7 @@ import {
 } from '../engine/counter.js';
 import { groupPerGwSlots, pendingFixturesForTeam } from '../engine/fixtures.js';
 import { invert, clamp } from '../util.js';
-import { counterNoticeHTML, counterSourceHTML } from './counterNotice.js';
+import { /* counterNoticeHTML, */ counterSourceHTML } from './counterNotice.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -1195,11 +1195,12 @@ function countersHTML(m) {
     : donutKey() + '<div class="ctr">' + (awayLeads(m)
       ? counterBlock(away, home, 0, settled) + counterBlock(home, away, 3, settled)
       : counterBlock(home, away, 0, settled) + counterBlock(away, home, 3, settled)) + '</div>';
-  // The bar sits ABOVE the section and appears only while the counter data is
-  // unavailable; the source line sits under it once the data has loaded.
+  // The source line sits under the section once the data has loaded.
   const index = store.getCounterIndex();
-  return counterNoticeHTML(index)
-    + sec('detail', 'Detail', 'Counter-matchups',
+  // SWITCHED OFF: the red "Counter-matchup data is unavailable" bar above the
+  // section. The shot data is our own static files, so it should never be
+  // needed. To bring it back, uncomment this line and the import at the top.
+  return /* counterNoticeHTML(index) + */ sec('detail', 'Detail', 'Counter-matchups',
       `Each attack/defence pair splits 100 ${infoButton('donut', copy('donut'), 'how to read the donuts')}`, body)
     + counterSourceHTML(index);
 }
@@ -1668,6 +1669,11 @@ function onDataReady() {
     return;
   }
   _pendingRender = false;
+  // The entrance plays once, on the finished figures. Until the shot tables are
+  // in, the page keeps its loading state: an entrance on blanks would be cut
+  // short by the scores, which would then come last. The last table to settle
+  // brings another data:ready (main.js).
+  if (!_hasRendered && !store.isTeamXgSettled()) return;
   renderMatchup('load');
 }
 
@@ -1753,9 +1759,8 @@ function onKeydown(e) {
 // ─── Public init ─────────────────────────────────────────────────────────────
 
 /**
- * Initialise the matchup module. Called once from main.js on bootstrap.
- * Caches DOM references, registers store subscriptions, and triggers an
- * immediate render if the season is already in memory (hydrated from cache).
+ * Initialise the matchup module. Called once from main.js on bootstrap, before
+ * any data has loaded. Caches DOM references and registers store subscriptions.
  */
 export function initMatchup() {
   _root = document.querySelector('[data-module="matchup"]');
@@ -1777,8 +1782,4 @@ export function initMatchup() {
   _root.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t) showTip(t); else hideTip(); });
   addEventListener('scroll', () => { placePop(); hideTip(); }, { passive: true });
   addEventListener('resize', () => closePop(true));
-
-  // Defensive: if data is already fresh (sessionStorage hydration) trigger now,
-  // since data:ready was emitted before this subscription was registered.
-  if (store.isFresh()) onDataReady();
 }

@@ -296,12 +296,13 @@ gaffer-iq/                          (= projects/gaffer-iq/ in the repo)
         │                       #   and the exit into / return from a module.
         ├── landingIntro.js    # Skip/replay for the landing intro. The timeline is CSS
         │                       #   (landing.css); on wide landscape and on upright screens a film stands
-        │                       #   in for the CSS scene and is the clock. Loads before main.js, imports nothing.
+        │                       #   in for the CSS scene and is the clock. Changes from one film to the other on
+        │                       #   the same frame when the shape does. Loads before main.js, imports nothing.
         ├── matchup.js          # Matchup Analyser: command bar + fixture/team drawers,
         │                       #   score tape, breakdown, counter donuts, 10-GW outlook.
         ├── counterNotice.js    # Pure: the red "data unavailable" bar above the Matchup page's
-        │                       #   Counter-matchups (only while the counter manifest failed to
-        │                       #   load) and the "Shot data: FotMob" source line under them.
+        │                       #   Counter-matchups (switched off: commented out in matchup.js)
+        │                       #   and the "Shot data: FotMob" source line under them.
         ├── fullSeason.js       # Full Season strip on the Matchup page: GW1–38 ribbon, chip
         │                       #   rail, expand/collapse choreography (FEATURE_ENGINE §15).
         ├── fixtures.js         # Fixtures: matchday clock + match report drawer, league
@@ -460,7 +461,7 @@ modules/*  ──▶  read scores, render DOM for the active horizon
 
 ### Caching (the `store`)
 - `store.js` keeps an in-memory object for the session and mirrors the big static payloads (`bootstrap`, `fixtures`) into `sessionStorage` keyed by a fetch timestamp.
-- TTL policy: bootstrap/fixtures restored from `sessionStorage` are treated as fresh for `SEASON_MAX_AGE_MS` (`config.js`, 60 minutes); an older copy is refetched on load (`store.isSeasonExpired`, read only by `main.js`; `store.isFresh` still just means "a season is loaded"), so a tab left open for days cannot keep serving stale prices and injury flags. Player summaries cached for the session. Live data is never cached in the store (always re-fetched); the archive's copies live in IndexedDB, not the store.
+- TTL policy: bootstrap/fixtures kept in `sessionStorage` are treated as fresh for `SEASON_MAX_AGE_MS` (`config.js`, 60 minutes); an older copy is refetched on load (`store.hasKeptSeason`, read only by `main.js`; `store.isFresh` just means "a season is loaded"), so a tab left open for days cannot keep serving stale prices and injury flags. `main.js` puts the kept season in the store (`store.restoreSeason`) only when the other payloads are in, just before `data:ready`: a module that found it earlier rendered blanks, and reported as missing what had not arrived yet. So a refresh loads in the same order as a first visit. Player summaries cached for the session. Live data is never cached in the store (always re-fetched); the archive's copies live in IndexedDB, not the store.
 - Point-in-time archive: `snapshots.js` writes one record per freshly fetched bootstrap (at most one per `SNAPSHOT_MIN_INTERVAL_MS`) into IndexedDB, fire-and-forget. It is the browser's own storage, not a server store - the proxy still stores nothing - and it degrades to keeping nothing when IndexedDB is unavailable.
 - `store` exposes a tiny pub/sub (`subscribe(event, cb)` / `emit(event)`) so modules can react to `data:ready`, `horizon:changed`, etc., without tight coupling.
 - The store also holds `activeModule` - which tab is on screen - written only by `main.js`'s router and published as `route:changed`. Modules read it to skip work while hidden; see `CONVENTIONS.md` §8 for the contract they must follow.
@@ -486,8 +487,8 @@ The store answers this directly. `markTeamXgRequested` / `settleTeamXg` track wh
 
 | Predicate | Question | Used by |
 |---|---|---|
-| `store.isTeamScoreSettled(teamId)` | can this one team's contribution still move? | Matchup Analyser - a fixture card waits on exactly its two teams |
-| `store.isTeamXgSettled()` | has the whole prefetch finished? | Ranker, Dashboard, Planner - their scores rank a pool that spans all 20 teams, so there is no smaller set to wait on |
+| `store.isTeamScoreSettled(teamId)` | can this one team's contribution still move? | Matchup Analyser - a fixture card waits on exactly its two teams, once the page has been drawn |
+| `store.isTeamXgSettled()` | has the whole prefetch finished? | Ranker, Dashboard, Planner - their scores rank a pool that spans all 20 teams, so there is no smaller set to wait on. Also the first drawing of the Matchup page and its Full season strip, so the entrance plays once, on finished figures |
 
 Anything a predicate reports unsettled renders as a **skeleton** (`CONVENTIONS.md` §5.4) rather than as a number. Two rules follow from this and both are load-bearing:
 

@@ -3,6 +3,10 @@
  * Layer: module helper (pure). No DOM, no store access - the caller passes the
  * manifest in, so it is unit-testable (CONVENTIONS §3.3).
  *
+ * The bar is SWITCHED OFF: matchup.js has its call commented out, because this
+ * data is our own static files and should always load. It is kept for the day it
+ * does not.
+ *
  * Two lines around the Matchup page's Counter-matchups:
  *   - a bright-red bar ABOVE them while their data cannot be loaded, so the
  *     blanks say why instead of leaving a silent gap;

@@ -132,28 +132,28 @@ function resetTeamXgPrefetch() {
  * model, and pushes into the store. Emits data:ready on success or
  * data:error on failure.
  *
- * If the store already holds a season (hydrated from sessionStorage) younger
- * than SEASON_MAX_AGE_MS and `force` is false, we just signal ready without
- * re-hitting the API - see ARCHITECTURE.md §6.
+ * If the store kept a season in sessionStorage younger than SEASON_MAX_AGE_MS
+ * and `force` is false, that stands in for the two FPL fetches - see
+ * ARCHITECTURE.md §6. It is restored only when the other payloads are in, so
+ * modules see a reload in the same order as a first load.
  */
 async function loadInitialData({ force = false } = {}) {
-  // Two INDEPENDENT freshness gates. store.isFresh() reflects sessionStorage-
-  // backed `season` (ARCHITECTURE.md §6 - bootstrap/fixtures are the only
-  // payloads mirrored to sessionStorage), but leagueXg/leagueXgPrev/Prev2/Prev3
-  // are memory-only and reset to null on every module load (i.e. every page
-  // reload), independently of whether `season` just rehydrated from cache.
+  // Two INDEPENDENT freshness gates. The season is the only payload kept in
+  // sessionStorage (ARCHITECTURE.md §6 - bootstrap/fixtures), but leagueXg/
+  // leagueXgPrev/Prev2/Prev3 are memory-only and reset to null on every module
+  // load (i.e. every page reload), whether or not a season was kept.
   // Gating the Understat fetches on seasonFresh too (as this used to) meant a
-  // reload within the same tab session - season rehydrates, so isFresh() is
-  // true - skipped the Understat fetches forever, silently and permanently
-  // stranding H2H History / Style Clash / venue split on their neutral
-  // fallback for the rest of that session even though the proxy was healthy.
-  // See git history for the bug report this fixes.
-  // A season restored from sessionStorage is refetched once it is older than
-  // SEASON_MAX_AGE_MS, so a reload never serves stale prices and flags.
-  const seasonFresh = !force && store.isFresh() && !store.isSeasonExpired();
+  // reload within the same tab session skipped the Understat fetches forever,
+  // silently and permanently stranding H2H History / Style Clash / venue split
+  // on their neutral fallback for the rest of that session even though the
+  // proxy was healthy. See git history for the bug report this fixes.
+  // A kept season is refetched once it is older than SEASON_MAX_AGE_MS, so a
+  // reload never serves stale prices and flags.
+  const seasonFresh = !force && store.hasKeptSeason();
   const xgFresh      = !force && store.getLeagueXg() !== null;
 
   if (seasonFresh && xgFresh) {
+    store.restoreSeason();
     // ORDER MATTERS. The prefetch must be DISPATCHED before ready is announced,
     // not after. Modules skeleton any score whose counter shot tables are still
     // outstanding, and "outstanding" is only distinguishable from "never asked
@@ -204,7 +204,9 @@ async function loadInitialData({ force = false } = {}) {
     const historyResults = settled.slice(4, -1);
     const counterIndexRes = settled.at(-1);
 
-    if (!seasonFresh) {
+    if (seasonFresh) {
+      store.restoreSeason();
+    } else {
       if (bootstrapRes.status !== 'fulfilled') throw bootstrapRes.reason;
       if (fixturesRes.status  !== 'fulfilled') throw fixturesRes.reason;
 

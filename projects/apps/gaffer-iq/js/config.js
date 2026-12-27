@@ -1118,7 +1118,7 @@ export const TEAM_XG_COALESCE_MS = 400;
 export const TEAM_XG_SETTLE_TIMEOUT_MS = 20000;
 
 // How old a season restored from sessionStorage may be before a reload fetches
-// bootstrap and fixtures again (store.isSeasonExpired). Without a limit, one tab kept
+// bootstrap and fixtures again (store.hasKeptSeason). Without a limit, one tab kept
 // open for days kept serving the prices, injury flags and transfer counts it
 // first loaded - stale inputs to every recommendation the Planner makes.
 export const SEASON_MAX_AGE_MS = 60 * 60 * 1000;

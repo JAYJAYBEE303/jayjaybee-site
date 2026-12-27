@@ -1835,8 +1835,7 @@ function populateTeamFilter() {
 /**
  * Initialise the Player Ranker module. Called once from main.js on bootstrap.
  * Caches DOM refs, wires all control event listeners, registers store
- * subscriptions, and triggers an immediate render if the store is already
- * hydrated from sessionStorage.
+ * subscriptions, and draws the loading state.
  */
 export function initRanker() {
   const section = document.querySelector('[data-module="ranker"]');
@@ -1874,11 +1873,4 @@ export function initRanker() {
   store.subscribe('route:changed',   onRouteChanged);
 
   render();
-
-  // If the store already has data (hydrated from sessionStorage, or data:ready
-  // fired before this module registered its subscription), render right now
-  // rather than waiting for an event that won't fire again. Routed through
-  // onDataReady so the off-screen guard applies here too - on a cold load of
-  // any other tab this now marks the rebuild pending instead of running it.
-  if (store.isFresh()) onDataReady();
 }
