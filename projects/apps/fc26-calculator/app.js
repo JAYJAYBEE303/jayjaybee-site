@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   FC27 TRUE PHYSICS — the six views and the readout.
+   EA FC27 TRUE PLAYER PHYSICS — the six views and the readout.
    ───────────────────────────────────────────────────────────────
    One state object `S`; set() schedules one render per frame. A render
    patches the readout and the open view only. Every number comes from
@@ -738,7 +738,7 @@
     mergeFolders(folders, clone(userFolders));
     const stamp = fs => fs.forEach(f => { f.players.forEach(p => Object.assign(p, E.computeFeel(p.state || {}).flat)); stamp(f.subfolders); });
     stamp(folders);
-    const body = '// FC27 True Physics: squad saves. Bring them back with Import on the Squad view.\nwindow.SQUAD_SAVES = ' + JSON.stringify({ folders }, null, 2) + ';\n';
+    const body = '// EA FC27 True Player Physics: squad saves. Bring them back with Import on the Squad view.\nwindow.SQUAD_SAVES = ' + JSON.stringify({ folders }, null, 2) + ';\n';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }));
     a.download = 'Squad_saves.js'; document.body.appendChild(a); a.click(); a.remove();

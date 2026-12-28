@@ -1,4 +1,4 @@
-// FC27 True Physics: squad saves. Bring them back with Import on the Squad view.
+// EA FC27 True Player Physics: squad saves. Bring them back with Import on the Squad view.
 window.SQUAD_SAVES = {
   "folders": [
     {

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   FC27 TRUE PHYSICS — a performance instrument in a dark, lit studio.
+   EA FC27 TRUE PLAYER PHYSICS — a performance instrument in a dark, lit studio.
    ───────────────────────────────────────────────────────────────
    The room is the background: a lit wall (one image, painted once) and a
    floor. The wall holds whichever view is open; the floor always holds
@@ -101,8 +101,9 @@ input::placeholder { color: var(--mute); opacity: 1; }
 .top { display: flex; align-items: center; gap: 0 1rem; padding: max(.5rem, env(safe-area-inset-top)) var(--edge) .5rem; }
 .site-link { font-size: .8125rem; color: var(--mute); min-height: 2.75rem; padding-right: .25rem; }
 @media (hover: hover) { .site-link:hover { color: var(--ink); } }
-.mark { font: 800 .9375rem/1 var(--wide); font-stretch: 125%; text-transform: uppercase; white-space: nowrap; }
-.mark-a { font-weight: 200; color: var(--mint); margin-right: .1em; }
+.mark { font: 800 .9375rem/1 var(--wide); font-stretch: 125%; text-transform: uppercase; white-space: nowrap; flex: none; }
+.mark span { display: block; }
+.mark-a { font-size: max(.8125em, .6875rem); font-weight: 300; letter-spacing: .04em; color: var(--mint); margin-bottom: .3125em; }
 .top-save { margin-left: auto; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.25rem; border-radius: .5rem; font-weight: 700; font-size: .9375rem; line-height: 1.1; white-space: nowrap; }
@@ -477,6 +478,8 @@ input::placeholder { color: var(--mute); opacity: 1; }
   .who-save { position: relative; min-height: 1.75rem; padding: 0 .75rem; font-size: .8125rem; border-radius: .375rem; }
 
   .top { min-height: 3rem; position: relative; z-index: 6; }
+  .mark { font-size: min(.9375rem, 4.6vw - .1875rem); } /* the full name still fits beside the back link at 320px */
+  @media (max-width: 350px) { .layer-t { font-size: .6875rem; } }
   .vhead { margin-bottom: .75rem; gap: 0 .75rem; }
   .vtitle { font-size: 1.375rem; }
   .vfig-n { font-size: 1.625rem; }
@@ -614,6 +617,7 @@ input::placeholder { color: var(--mute); opacity: 1; }
   body { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); height: 100dvh; overflow: hidden; }
   .top { position: relative; gap: 0 1.75rem; padding-block: 0; min-height: 4.25rem; border-bottom: 1px solid var(--line); }
   .mark { font-size: 1rem; }
+  @media (max-width: 1099.98px) { .top { gap: 0 1.25rem; } .mark { font-size: .875rem; } }
   .tabs { align-self: stretch; position: relative; display: flex; gap: clamp(1rem, 1.9vw, 1.875rem); margin-left: clamp(0rem, 1.5vw, 1.5rem); }
   .tab { font-size: 1rem; gap: .4375rem; }
   .tab .ic, .tab-short { display: none; }

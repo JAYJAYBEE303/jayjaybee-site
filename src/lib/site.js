@@ -25,7 +25,7 @@ export const projectData = [
     facts: [['Role', 'Design, engine, code'], ['Stack', 'Vanilla JS, ES modules'], ['Backend', 'One Vercel function'], ['Status', 'Live, iterating']],
     noteHead: 'How it’s built:', note: 'Every score comes from pure functions running in the browser. The only server code is a Vercel function that proxies the FPL API to get round its CORS restrictions.',
     app: '/projects/apps/gaffer-iq/', wiki: wikiHref('gaffer-iq') },
-  { slug: 'fc26-calculator', mono: 'FC', name: 'FC27 True Physics', kind: 'EA FC 27 player model',
+  { slug: 'fc26-calculator', mono: 'FC', name: 'EA FC27 True Player Physics', kind: 'EA FC27 player model',
     line: 'What a player actually feels like on the pitch, past the card numbers.',
     lede: 'The card says 87 pace. The player doesn’t feel like 87 pace. This works out the difference.',
     body: 'It models chemistry, PlayStyles and the curves the game runs under the hood. The formulas went through several rounds of tuning against in-game testing, and the interface was rebuilt in Tailwind once the maths stopped moving.',
