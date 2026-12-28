@@ -2,6 +2,8 @@
 // Times are seconds since lights-out. Nothing here touches the DOM; the only side effect is the reference's own
 // prevPos/changedAt bookkeeping on the state object passed to mockSnapshot. Never import this outside import.meta.env.DEV.
 import { SPEEDS } from '../race.ts';
+import { speedIn } from '../replay.ts';
+import { circleScene, comparePair } from '../circle.ts';
 import type { Series } from '../race.ts';
 import type { MapScene } from '../paint.ts';
 import type {
@@ -15,11 +17,12 @@ export const SCENARIOS = ['live', 'safety-car', 'vsc', 'red-flag', 'feed-dropped
 /** Reference `Replay` typedef minus `vw`. */
 export type MockState = {
   t: number; playing: boolean; speedIdx: number; labels: boolean; drs: boolean; events: boolean; selected: Set<number>;
+  mph: boolean; circle: boolean;
   tab: TabId; standKind: StandKind; scenario: string; forcedRed: boolean; feedLost: boolean; loading: boolean;
   noSession: boolean; quali: boolean; prevPos: Map<number, number>; changedAt: Map<number, number>;
 };
 export const newMockState = (selected: number[]): MockState => ({
-  t: 0, playing: true, speedIdx: 3, labels: true, drs: true, events: true, selected: new Set(selected), tab: 'telemetry',
+  t: 0, playing: true, speedIdx: 3, labels: true, drs: true, events: true, selected: new Set(selected), tab: 'telemetry', mph: false, circle: false,
   standKind: 'drivers', scenario: 'live', forcedRed: false, feedLost: false, loading: false, noSession: false, quali: false,
   prevPos: new Map(), changedAt: new Map(),
 });
@@ -346,7 +349,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     const loss = wear ? Math.max(0, wear.rate) * tyreAge(stint, x.lap) : 0;
     return {
       d: n, code: d.name_acronym, name: `${d.first_name} ${d.last_name}`, colour: `#${d.team_colour}`,
-      speed: c ? String(c.speed) : '–', gear: c ? String(c.n_gear) : '–', throttle: c?.throttle ?? 0, brake: c?.brake ?? 0, drs: drsOn,
+      speed: c ? String(speedIn(c.speed, rp.mph)) : '–', gear: c ? String(c.n_gear) : '–', throttle: c?.throttle ?? 0, brake: c?.brake ?? 0, drs: drsOn,
       wearText: wear ? `+${wear.rate.toFixed(2)} s/lap · ~${loss.toFixed(1)} s lost` : 'Wear: after 3 laps',
       wearPct: Math.min(100, (loss / 2) * 100), compound: stint.compound, tyre: TYRE_LETTER[stint.compound], age: String(tyreAge(stint, x.lap)),
     };
@@ -415,7 +418,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     tabs, panelHidden, picker,
     scrubMax: Math.round(T1), scrubVal: Math.round(Math.max(0, t)), progress: Math.max(0, t) / T1 * 100,
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })), speedValue: String(rp.speedIdx), speedLabel: `${SPEEDS[rp.speedIdx]}×`,
-    labels: rp.labels, drs: rp.drs, eventsOn: rp.events,
+    labels: rp.labels, drs: rp.drs, eventsOn: rp.events, mph: rp.mph, circle: rp.circle,
     years: ['2026', '2025', '2024', '2023'].map(opt), yearValue: '2025',
     sessions: ['Italian GP · Race', 'Italian GP · Qualifying', 'Italian GP · Practice 3', 'Dutch GP · Race', 'Dutch GP · Qualifying', 'Hungarian GP · Race'].map(opt),
     sessionValue: rp.quali ? 'Italian GP · Qualifying' : 'Italian GP · Race',
@@ -432,6 +435,7 @@ export function mockScene(rp: MockState): (w: number, h: number, pad: number) =>
     const t = rp.t, status: TrackStatus = rp.forcedRed ? 'red' : statusAt(t);
     const side = Math.min(w - pad * 2, h - pad * 2), ox = (w - side) / 2, oy = (h - side) / 2;
     const P = (p: XY): [number, number] => [ox + p.x * side, oy + p.y * side];
+    if (rp.circle) return mockRing(rp, status, w, h, pad);
     const scene: MapScene = {
       outline: [...OUTLINE, OUTLINE[0]].map(P), status, cars: [], sc: null,
       drs: DRS_ZONES.map(([a, b]) => { const span = (b - a + 1) % 1; return Array.from({ length: 31 }, (_, k) => P(pointAt(a + (span * k) / 30))); }),
@@ -455,6 +459,26 @@ export function mockScene(rp: MockState): (w: number, h: number, pad: number) =>
     }
     return scene;
   };
+}
+
+function mockRing(rp: MockState, status: TrackStatus, w: number, h: number, pad: number): MapScene {
+  const t = rp.t;
+  const running = rp.loading || rp.noSession ? [] : snapshotOrder(t);
+  const cars = [...running].reverse().flatMap((n) => {
+    const i = idxOf(n), L = lapsBy[i], cur = L[lapIndex(L, t)];
+    if (!cur) return [];
+    const frac = Math.max(0, Math.min(1, (t - cur.t) / (cur.end - cur.t))) % 1;
+    const d = drivers[i];
+    return [{ code: d.name_acronym, colour: `#${d.team_colour}`, frac, selected: rp.selected.has(n), inPit: pits.some((p) => p.driver_number === n && t >= p.t && t <= p.t + p.pit_duration) }];
+  });
+  const pair = comparePair([...rp.selected], running);
+  const lead = status === 'sc' ? cars.at(-1) : undefined;
+  return circleScene(w, h, pad, {
+    status, cars,
+    drs: DRS_ZONES.map(([a, b]) => Array.from({ length: 31 }, (_, k) => (a + (((b - a + 1) % 1) * k) / 30) % 1)),
+    sc: lead ? { frac: (lead.frac + 0.1) % 1, alpha: Math.min(1, (t - SC_START) / 3, (SC_END - t) / 3) } : null,
+    pair: pair && [drivers[idxOf(pair[0])].name_acronym, drivers[idxOf(pair[1])].name_acronym],
+  });
 }
 
 // ---- Chart series (series-building half of the reference drawCharts; painting is Task 8) --------
@@ -490,7 +514,7 @@ export function mockCharts(rp: MockState): Charts {
     });
     const keys = [['speed', 'speed'], ['throttle', 'throttle'], ['brake', 'brake'], ['gear', 'n_gear']] as const;
     for (const [name, key] of keys) {
-      charts.fastest[name] = traces.map((tr): Series => ({ label: tr.label, colour: tr.colour, dashed: tr.dashed, dim: false, points: tr.pts.map((p) => ({ x: p.x, y: p[key] })) }));
+      charts.fastest[name] = traces.map((tr): Series => ({ label: tr.label, colour: tr.colour, dashed: tr.dashed, dim: false, points: tr.pts.map((p) => ({ x: p.x, y: name === 'speed' ? speedIn(p[key], rp.mph) : p[key] })) }));
     }
   }
   return charts;

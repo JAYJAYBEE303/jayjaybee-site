@@ -1,7 +1,7 @@
 // Pure adapter: the real race model (+ the UI state it doesn't hold) -> the view contract in snapshot.ts.
 // Reads R, never writes it; every derivation reuses race.ts / replay.ts / loaders.ts.
 import {
-  formatClock, formatLap, indexAt, lapsDone, lastAt, sectorBests, stintBars, tyreAge, tyreWear,
+  formatClock, formatLap, indexAt, lapsDone, lastAt, sectorBests, speedIn, stintBars, tyreAge, tyreWear,
 } from './replay.ts';
 import type { Lap } from './replay.ts';
 import {
@@ -109,7 +109,7 @@ function standingRows(R: Race, ui: SourceUi): StandingRow[] {
   return ranked.map((r, k) => ({ ...r, colour: colourOf.get(r.label) ?? 'transparent', pos: k + 1, gainLabel: r.gain ? `+${r.gain}` : '' }));
 }
 
-function telemetryCards(R: Race): TelemetryCard[] {
+function telemetryCards(R: Race, mph: boolean): TelemetryCard[] {
   return [...R.selected].flatMap((d) => {
     const car = R.drivers.get(d);
     if (!car) return [];
@@ -118,7 +118,7 @@ function telemetryCards(R: Race): TelemetryCard[] {
     const loss = stint && wear ? Math.max(0, wear.rate) * tyreAge(stint, lap) : 0;
     return [{
       d, code: car.code, name: fullName(car), colour: car.colour,
-      speed: c?.speed != null ? String(c.speed) : '–', gear: c?.n_gear != null ? String(c.n_gear) : '–',
+      speed: c?.speed != null ? String(speedIn(c.speed, mph)) : '–', gear: c?.n_gear != null ? String(c.n_gear) : '–',
       throttle: pct(c?.throttle), brake: pct(c?.brake), drs: (c?.drs ?? 0) >= 10,
       wearText: wear ? `${wear.rate >= 0 ? '+' : ''}${wear.rate.toFixed(2)} s/lap · ~${loss.toFixed(1)} s lost` : 'Wear: after 3 laps',
       wearPct: Math.min(100, (loss / WEAR_FULL_S) * 100),
@@ -131,7 +131,7 @@ const emptyCharts = (): Charts => ({
   laps: [], lapsY: null, positions: [], posMax: 0, fastest: { speed: [], throttle: [], brake: [], gear: [] },
 });
 
-function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[]): Charts {
+function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[], mph: boolean): Charts {
   const charts = emptyCharts();
   if (tab === 'laps') {
     charts.laps = seriesFor(R, legendIds, (d) => lapsDone(R.laps.get(d), R.t).map((l) => ({ x: l.lap_number, y: l.lap_duration })));
@@ -147,7 +147,7 @@ function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[
     const traces = fastestIds.map((d) => fastestTrace(R, d).points);
     for (const k of KEYS) {
       charts.fastest[k] = base.map((s, i) => ({
-        ...s, points: traces[i].flatMap((p) => (p[k] == null ? [] : [{ x: p.x, y: p[k] }])),
+        ...s, points: traces[i].flatMap((p) => (p[k] == null ? [] : [{ x: p.x, y: k === 'speed' ? speedIn(p[k], mph) : p[k] }])),
       }));
     }
   }
@@ -160,7 +160,7 @@ function fromUi(ui: SourceUi) {
     sourceLabel: 'OpenF1' as const, mapNote: ui.mapNote, reduced: ui.reduced, noSession: false,
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })),
     speedValue: String(SPEEDS.indexOf(ui.prefs.speed)), speedLabel: `${ui.prefs.speed}×`,
-    labels: ui.prefs.names, drs: ui.prefs.drs, eventsOn: ui.prefs.events,
+    labels: ui.prefs.names, drs: ui.prefs.drs, eventsOn: ui.prefs.events, mph: ui.prefs.mph, circle: ui.prefs.circle,
     years: ui.years.map((y) => ({ value: String(y), label: String(y) })), yearValue: String(ui.year),
     sessions: ui.sessions, sessionValue: ui.sessionValue, standKind: ui.standKind,
     nextSession: { title: '', name: '', when: '', countdown: '' },
@@ -257,7 +257,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
     weather: { air: temp(w?.air_temperature), track: temp(w?.track_temperature) },
     rows, stable,
     rc: rcAll.map((r, i) => ({ n: rcTop - i, time: r.time, message: r.message, flag: r.flag || 'none' })),
-    events: eventBands(R), legend, fastestText, telemetry: telemetryCards(R), sectors, tyres,
+    events: eventBands(R), legend, fastestText, telemetry: telemetryCards(R, ui.prefs.mph), sectors, tyres,
     standings,
     standNote: standings.length ? 'Live: points before the race plus points for the running order now.'
       : R.isRace && !R.standings ? (ui.standingsMsg ?? '') : standingsNote(R, ui.standKind),
@@ -268,6 +268,6 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
     }),
     scrubMax: Math.round(span / 1000), scrubVal: Math.round((R.t - R.t0) / 1000),
     progress: span > 0 ? Math.min(100, Math.max(0, ((R.t - R.t0) / span) * 100)) : 0,
-    charts: chartsFor(R, ui.tab, legendIds, fastestIds),
+    charts: chartsFor(R, ui.tab, legendIds, fastestIds, ui.prefs.mph),
   };
 }

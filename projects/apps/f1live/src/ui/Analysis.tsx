@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import type { Actions } from '../snapshot.ts';
 import type { LegendVm, ViewModel } from '../viewModel.ts';
 import type { Series } from '../race.ts';
 import { formatLap } from '../replay.ts';
 import { LineChart } from './LineChart.tsx';
+import { ChartDialog } from './ChartDialog.tsx';
+import type { Expanded } from './ChartDialog.tsx';
+import { fastestCharts } from './fastestCharts.ts';
 import './Analysis.css';
 
 const Legend = ({ items }: { items: LegendVm[] }) => (
@@ -16,22 +20,12 @@ const Legend = ({ items }: { items: LegendVm[] }) => (
   </div>
 );
 
-/** Fastest-lap y domains: speed widens [60, 360] to fit the data; the rest are fixed. */
-const speedDomain = (ss: Series[]): [number, number] => {
-  const ys = ss.flatMap((x) => x.points.map((p) => p.y));
-  return [Math.min(60, ...ys), Math.max(360, ...ys)];
-};
-const MINIS = [
-  ['Speed · km/h', "Speed over each driver's fastest lap", 'speed', speedDomain],
-  ['Throttle · %', "Throttle over each driver's fastest lap", 'throttle', () => [0, 100]],
-  ['Brake', "Brake over each driver's fastest lap", 'brake', () => [0, 100]],
-  ['Gear', "Gear over each driver's fastest lap", 'gear', () => [1, 8]],
-] as const satisfies readonly (readonly [string, string, 'speed' | 'throttle' | 'brake' | 'gear', (ss: Series[]) => [number, number]])[];
-
 const panel = (id: string) => ({ role: 'tabpanel', id: `panel-${id}`, 'aria-labelledby': `tab-${id}` }) as const;
 
 // tipRef is the shared chart tooltip owned by Page.
 export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Actions; tipRef: RefObject<HTMLDivElement | null> }) {
+  const [expanded, setExpanded] = useState<Expanded | null>(null);
+  const charts = fastestCharts(vm.mph);
   return (
     <section aria-labelledby="hl-ins" className="an">
       <div className="an-head">
@@ -63,7 +57,7 @@ export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Acti
             <li key={tm.d} className="card an-tele">
               <div className="an-tele-head"><span className="an-tele-swatch" style={{ background: tm.colour }} /><span className="an-tele-name" title={tm.name}>{tm.name}</span></div>
               <div className="an-tele-top">
-                <div className="an-tele-speed"><span className="mono-label">Speed</span><div className="an-tele-row"><span className="an-tele-big">{tm.speed}</span><span className="an-tele-unit">km/h</span></div></div>
+                <div className="an-tele-speed"><span className="mono-label">Speed</span><div className="an-tele-row"><span className="an-tele-big">{tm.speed}</span><span className="an-tele-unit">{vm.speedUnit}</span></div></div>
                 <div className="an-tele-gear"><span className="mono-label">Gear</span><div className="an-tele-big">{tm.gear}</div></div>
               </div>
               <div className="an-bars">
@@ -128,15 +122,25 @@ export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Acti
       </div>
 
       <div {...panel('fastest')} aria-label="Fastest lap" hidden={vm.panelHidden.fastest} className="an-fastest">
-        <Legend items={vm.legend2} />
-        {MINIS.map(([title, label, key, domain]) => (
-          <div key={title} className="card an-mini">
-            <h4 className="mono-label an-mini-title">{title}</h4>
-            <LineChart series={vm.charts.fastest[key]} tipRef={tipRef} discrete={false} yDomain={domain(vm.charts.fastest[key])}
-              xFmt={(x) => `${Math.round(x)}%`} empty="No fastest lap yet" label={label} className="an-canvas an-canvas-mini" />
+        <div className="an-fastest-head">
+          <Legend items={vm.legend2} />
+          <button type="button" onClick={() => setExpanded('all')} className="btn-ghost an-expand">Expand all four</button>
+        </div>
+        {charts.map((c) => (
+          <div key={c.key} className="card an-mini">
+            <div className="an-mini-head">
+              <h4 className="mono-label an-mini-title">{c.title}</h4>
+              <button type="button" onClick={() => setExpanded(c.key)} aria-label={`Expand ${c.name} graph`} className="btn-ghost an-expand">Expand</button>
+            </div>
+            <LineChart series={vm.charts.fastest[c.key]} tipRef={tipRef} discrete={false} yDomain={c.domain(vm.charts.fastest[c.key])}
+              xFmt={(x) => `${Math.round(x)}%`} empty="No fastest lap yet" label={c.label} className="an-canvas an-canvas-mini" />
           </div>
         ))}
       </div>
+      {expanded && (
+        <ChartDialog expanded={expanded} onShow={setExpanded} onClose={() => setExpanded(null)} data={vm.charts.fastest} mph={vm.mph}
+          legend={<Legend items={vm.legend2} />} />
+      )}
     </section>
   );
 }

@@ -16,6 +16,7 @@ function guard(a: Actions, alive: () => boolean): Actions {
     togglePlay: g(a.togglePlay), seekBy: g(a.seekBy), restart: g(a.restart), scrub: g(a.scrub),
     setSpeed: g(a.setSpeed), stepSpeed: g(a.stepSpeed),
     toggleLabels: g(a.toggleLabels), toggleDrs: g(a.toggleDrs), toggleEvents: g(a.toggleEvents),
+    setMph: g(a.setMph), setCircle: g(a.setCircle),
     select: g(a.select), toggleDriver: g(a.toggleDriver), setTab: g(a.setTab), showStandings: g(a.showStandings),
     setYear: g(a.setYear), setSession: g(a.setSession), retry: g(a.retry), replayLast: g(a.replayLast),
     clearCache: () => (alive() ? a.clearCache() : Promise.resolve()),

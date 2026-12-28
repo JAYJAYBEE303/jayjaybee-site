@@ -154,6 +154,21 @@ export function pointAhead<P extends Pt>(points: readonly P[], cum: readonly num
   return points[j < 0 ? 0 : j];
 }
 
+// How far round a closed lap (0..1) the point nearest p is. Projects onto segments, not just
+// vertices, so a car moves smoothly between outline samples.
+export function lapFraction(points: readonly Pt[], cum: readonly number[], p: Pt) {
+  const n = points.length, closing = Math.hypot(points[0].x - points[n - 1].x, points[0].y - points[n - 1].y);
+  const total = cum[n - 1] + closing || 1;
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < n; i++) {
+    const a = points[i], b = points[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y;
+    const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = (a.x + dx * k - p.x) ** 2 + (a.y + dy * k - p.y) ** 2;
+    if (d < bestD) { bestD = d; best = cum[i] + Math.hypot(dx, dy) * k; }
+  }
+  return (best / total) % 1;
+}
+
 // Runs (>= 2 points) of lap points where the car's DRS was open (car_data drs >= 10).
 export function drsRuns<P extends Sample>(points: readonly P[], carData: readonly CarRow[]): P[][] {
   const runs: P[][] = [];
@@ -273,6 +288,9 @@ export function rotator(deg: number) {
   const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return (p: Pt): Pt => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c });
 }
+
+/** OpenF1 speeds are km/h; the display unit is the viewer's choice. */
+export const speedIn = (kmh: number, mph: boolean) => (mph ? Math.round(kmh / 1.609344) : kmh);
 
 // Lap time in seconds -> "m:ss.s" (dp decimal places).
 export function formatLap(sec: number, dp = 1) {

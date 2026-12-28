@@ -6,13 +6,15 @@ import { toSnapshot } from './src/toSnapshot.ts';
 import { toViewModel } from './src/viewModel.ts';
 import { createMockController } from './src/mock/controller.ts';
 import { mockCharts, mockScene, SCENARIOS, T1 } from './src/mock/data.ts';
-import { realScene } from './src/drawMap.ts';
+import { realRing, realScene } from './src/drawMap.ts';
+import { comparePair, trackGap } from './src/circle.ts';
+import { cumulative, lapFraction } from './src/replay.ts';
 import type { SourceUi, Snapshot } from './src/snapshot.ts';
 import { shortcutFor } from './src/useShortcuts.ts';
 import { raceSession, lap, raceData, at, ms } from './test/race-fixture.ts';
 
 const ui = (extra: Partial<SourceUi> = {}): SourceUi => ({
-  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true }, reduced: false,
+  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false }, reduced: false,
   pickOrder: [1, 11, 44], years: [2024], year: 2024, sessions: [{ value: '9', label: 'X · Race' }], sessionValue: '9',
   mapNote: '', error: null, standingsMsg: null, meetingShort: 'Test GP', ...extra,
 });
@@ -373,8 +375,15 @@ console.log('viewModel ok');
   assert.deepEqual(sc.cars.map((c) => [c.inPit, c.selected]), [[false, true], [true, false], [false, false]]);
   assert.equal(sc.outline.length, 4);
   assert.deepEqual([sc.status, sc.sc, sc.drs], ['green', null, []]);
+  race.cum = cumulative(track);
+  race.selected = new Set([44, 1]);
+  const ring = realRing(race, w, h, pad)!;
+  assert.deepEqual(ring.cars.map((c) => c.code), ['HAM', 'PER', 'VER']);
+  assert.ok(ring.ring!.compare && ring.ring!.compare.title.includes('HAM') && ring.ring!.compare.title.endsWith('VER'));
   race.outline = null;
   assert.equal(realScene(race, w, h, pad), null);
+  assert.equal(realRing(race, w, h, pad), null);
+  race.selected = new Set([44]);
 
   const mock = mockRun('live');
   const live = mockScene(mock.c.state)(800, 400, 30);
@@ -385,4 +394,47 @@ console.log('viewModel ok');
   assert.ok(safety.sc && safety.sc.alpha > 0 && safety.status === 'sc');
   assert.equal(mockScene(mockRun('loading').c.state)(800, 400, 30).cars.length, 0);
   console.log('scenes ok');
+}
+
+// units: every speed readout converts, nothing else does
+{
+  R.selected = new Set([1]);
+  R.t = ms(250);
+  R.car.set(`1:${chunkIndex(R, R.t)}`, [{ t: R.t - 1, speed: 300, throttle: 80, brake: 0, n_gear: 8, drs: 0 }]);
+  const prefs = { speed: 1, names: true, drs: true, events: true, mph: true, circle: false };
+  const imp = toSnapshot(R, ui({ prefs }));
+  assert.deepEqual([imp.mph, imp.telemetry[0].speed, imp.telemetry[0].throttle], [true, '186', 80]);
+  assert.equal(toSnapshot(R, ui()).telemetry[0].speed, '300');
+  R.car.clear();
+  const { c, snap } = mockRun('live');
+  c.actions.setTab('fastest');
+  const kmh = snap().charts.fastest.speed[0].points[0].y, gear = snap().charts.fastest.gear[0].points[0].y;
+  c.actions.setMph(true);
+  assert.equal(snap().charts.fastest.speed[0].points[0].y, Math.round(kmh / 1.609344));
+  assert.equal(snap().charts.fastest.gear[0].points[0].y, gear);
+  console.log('units ok');
+}
+
+// circle view
+{
+  const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+  const cum = cumulative(square);
+  assert.equal(lapFraction(square, cum, { x: 0, y: 0 }), 0);
+  assert.equal(lapFraction(square, cum, { x: 50, y: -5 }), 0.125); // between samples
+  assert.equal(lapFraction(square, cum, { x: 100, y: 100 }), 0.5);
+  assert.equal(lapFraction(square, cum, { x: -5, y: 50 }), 0.875); // the closing edge
+  assert.deepEqual(trackGap(0.5, 0.25), { ahead: true, share: 0.25 });
+  assert.deepEqual(trackGap(0.125, 0.875), { ahead: true, share: 0.25 }); // across the line
+  assert.deepEqual(trackGap(0.875, 0.125), { ahead: false, share: 0.25 });
+  assert.deepEqual(comparePair([4, 81], [1, 4, 81]), [4, 81]);
+  assert.deepEqual(comparePair([4], [1, 4]), [4, 1]);
+  assert.deepEqual(comparePair([1], [1, 4]), [1, 4]);
+  assert.equal(comparePair([], [1, 4]), null);
+  const { c } = mockRun('live', [4, 81]);
+  c.actions.setCircle(true);
+  const ring = mockScene(c.state)(800, 500, 30);
+  assert.ok(ring.ring && ring.ring.compare && /^(NOR|PIA) (ahead of|behind) (NOR|PIA)$/.test(ring.ring.compare.title));
+  assert.equal(ring.cars.length, 20);
+  for (const car of ring.cars) assert.ok(Math.abs(Math.hypot(car.x - 400, car.y - 250) - ring.ring!.r) < 1e-6, car.code);
+  console.log('circle ok');
 }

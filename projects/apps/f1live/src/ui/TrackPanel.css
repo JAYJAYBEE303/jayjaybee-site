@@ -1,6 +1,6 @@
 /* Track map card + playback bar (template lines 163-188). */
 .tp-map { background: var(--card-bg); clip-path: polygon(0 0, calc(100% - var(--card-cut)) 0, 100% var(--card-cut), 100% 100%, 0 100%); position: relative; }
-.tp-map-head { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
+.tp-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 4px 16px; border-bottom: 1px solid var(--border-hairline); }
 .tp-legend { display: flex; gap: 14px; }
 .tp-legend-drs { color: var(--map-drs); }
 .tp-legend-sc { color: var(--map-sc); }
@@ -22,3 +22,12 @@
 .tp-standings:hover { background: var(--bg-surface-2); }
 .tp-help { width: 44px; height: 44px; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-hairline); cursor: pointer; font-family: var(--font-mono); font-size: 14px; }
 .tp-help:hover { border-color: var(--border-strong); color: var(--text-primary); }
+
+/* two-way switches: map shape and speed units */
+.tp-seg { display: flex; border: 1px solid var(--border-hairline); }
+.tp-seg .seg-btn { color: var(--text-tertiary); }
+.tp-seg .seg-btn[aria-pressed="true"] { color: var(--text-primary); }
+.tp-seg .seg-btn[aria-pressed="true"] .seg-bar { background: var(--accent); }
+.tp-shape { min-height: 36px; padding: 0 12px; font-size: 11px; }
+.tp-unit { text-transform: none; }
+.tp-map-body-circle { height: clamp(360px, 40vw, 520px); }

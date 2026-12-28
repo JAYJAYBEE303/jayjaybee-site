@@ -33,7 +33,7 @@ export function Focus({ vm }: { vm: ViewModel }) {
       </div>
       {vm.hasFocusTele && (
         <div className="focus-tele">
-          <div className="focus-tele-box focus-tele-speed"><span className="mono-label">Speed · km/h</span><div className="focus-big focus-big-speed">{ft.speed}</div></div>
+          <div className="focus-tele-box focus-tele-speed"><span className="mono-label">Speed · {vm.speedUnit}</span><div className="focus-big focus-big-speed">{ft.speed}</div></div>
           <div className="focus-tele-box"><span className="mono-label">Gear</span><div className="focus-big">{ft.gear}</div></div>
           <div className="focus-meter"><span className="mono-label">Thr</span><span aria-label={`Throttle ${ft.throttle}%`} className="focus-meter-track"><span className="focus-meter-fill focus-meter-thr" style={{ height: `${ft.throttle}%` }} /></span></div>
           <div className="focus-meter"><span className="mono-label">Brk</span><span aria-label={`Brake ${ft.brake}%`} className="focus-meter-track"><span className="focus-meter-fill focus-meter-brk" style={{ height: `${ft.brake}%` }} /></span></div>

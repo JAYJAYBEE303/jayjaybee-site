@@ -72,6 +72,7 @@ export interface Snapshot {
   scrubMax: number; scrubVal: number; progress: number;
   speeds: Option[]; speedValue: string; speedLabel: string;
   labels: boolean; drs: boolean; eventsOn: boolean;
+  mph: boolean; circle: boolean;
   years: Option[]; yearValue: string; sessions: Option[]; sessionValue: string;
   nextSession: { title: string; name: string; when: string; countdown: string };
   skeleton: { k: number; w: number }[];
@@ -83,6 +84,7 @@ export interface Actions {
   togglePlay(): void; seekBy(sec: number): void; restart(): void; scrub(sec: number): void;
   setSpeed(idx: number): void; stepSpeed(by: 1 | -1): void;
   toggleLabels(): void; toggleDrs(): void; toggleEvents(): void;
+  setMph(on: boolean): void; setCircle(on: boolean): void;
   select(d: number, add: boolean): void; toggleDriver(d: number): void;
   setTab(t: TabId): void; showStandings(k: StandKind): void;
   setYear(v: string): void; setSession(v: string): void;

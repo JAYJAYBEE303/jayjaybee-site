@@ -42,6 +42,7 @@ export interface ViewModel {
   hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; focusStints: StintVm[];
   session: Snapshot['session']; sessionLine: string; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
   eventsOn: boolean; events: EventVm[]; speeds: Option[]; speedValue: string;
+  mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
   spreadNote: string; ribbonTicks: RibbonTickVm[]; ribbon: RibbonVm[]; ribbonMotion: string;
   towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[];
@@ -162,6 +163,7 @@ export function toViewModel(s: Snapshot): ViewModel {
       bg: e.kind === 'sc' ? 'var(--status-sc)' : e.kind === 'red' ? 'var(--status-red)' : 'repeating-linear-gradient(90deg,var(--status-sc) 0 3px,transparent 3px 6px)',
     })),
     speeds: s.speeds, speedValue: s.speedValue, labels: s.labels, drs: s.drs,
+    mph: s.mph, circle: s.circle, speedUnit: s.mph ? 'mph' : 'km/h',
     labelsFg: lf, labelsBar: lbar, drsFg: df, drsBar: dbar, eventsFg: ef, eventsBar: ebar,
     spreadNote: `Front to back on the lead lap: ${spread.toFixed(1)} s · scale 0–${maxGap} s · lapped cars parked at the right edge`,
     ribbonTicks: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ left: f * 90, label: f ? `+${(maxGap * f).toFixed(maxGap < 5 ? 1 : 0)} s` : (s.quali ? 'Pole' : 'Leader') })),

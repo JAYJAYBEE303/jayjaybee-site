@@ -1,5 +1,7 @@
 // Track map: circuit outline (coloured by track status), DRS zones, simulated safety car, cars.
-import { lastAt, pointAhead, rotator, sampleAt } from './replay.ts';
+import { lapFraction, lastAt, pointAhead, rotator, sampleAt } from './replay.ts';
+import { circleScene, comparePair } from './circle.ts';
+import type { RingCar } from './circle.ts';
 import type { Pt } from './replay.ts';
 import { chunkIndex, inPit, order } from './race.ts';
 import type { Race } from './race.ts';
@@ -37,6 +39,30 @@ function carAt(R: Race, d: number) {
   return chunk instanceof Map ? sampleAt(chunk.get(d), R.t) : null;
 }
 
+/** The same moment as realScene, with every position expressed as a share of the lap. */
+export function realRing(R: Race, w: number, h: number, pad: number): MapScene | null {
+  const outline = R.outline;
+  if (!outline) return null;
+  const frac = (p: Pt) => lapFraction(outline, R.cum!, p);
+  const ranked = order(R);
+  const sc = R.periods.sc.find((p) => R.t >= p.start && R.t <= p.end);
+  const leader = sc && carAt(R, ranked[0]);
+  const pair = comparePair([...R.selected], ranked);
+  const cars: RingCar[] = [];
+  for (const d of [...ranked].reverse()) {
+    const p = carAt(R, d);
+    if (!p) continue;
+    const { code, colour } = R.drivers.get(d)!;
+    cars.push({ code, colour, frac: frac(p), selected: R.selected.has(d), inPit: inPit(R, d) });
+  }
+  return circleScene(w, h, pad, {
+    status: lastAt(R.status, R.t)?.status ?? 'green', cars,
+    drs: (R.drs ?? []).map((run) => run.map(frac)),
+    sc: leader ? { frac: (frac(leader) + SC_LEAD) % 1, alpha: Math.max(0, Math.min(1, (R.t - sc.start) / FADE, (sc.end - R.t) / FADE)) } : null,
+    pair: pair && [R.drivers.get(pair[0])?.code ?? '', R.drivers.get(pair[1])?.code ?? ''],
+  });
+}
+
 /** The race at the playhead as canvas-space geometry; null until the outline is known. */
 export function realScene(R: Race, w: number, h: number, pad: number): MapScene | null {
   if (!R.outline) return null;
@@ -65,5 +91,5 @@ export function realScene(R: Race, w: number, h: number, pad: number): MapScene 
   };
 }
 
-export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean }) =>
-  paintMap(canvas, (w, h, pad) => R && realScene(R, w, h, pad), { labels: prefs.names, drs: prefs.drs });
+export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean; circle: boolean }) =>
+  paintMap(canvas, (w, h, pad) => R && (prefs.circle ? realRing : realScene)(R, w, h, pad), { labels: prefs.names, drs: prefs.drs });

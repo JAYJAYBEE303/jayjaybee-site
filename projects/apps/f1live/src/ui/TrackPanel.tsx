@@ -16,14 +16,21 @@ export function TrackPanel({ vm, actions, mapRef, onStandings, onHelp }: {
       <section aria-label="Track map" className="tp-map">
         <div className="tp-map-head mono-label">
           <span>{vm.session.circuit}</span>
+          <div role="group" aria-label="Map shape" className="tp-seg">
+            {([['Circuit', false], ['Circle', true]] as const).map(([label, on]) => (
+              <button key={label} type="button" onClick={() => actions.setCircle(on)} aria-pressed={vm.circle === on} className="seg-btn tp-shape">
+                {label}<span aria-hidden="true" className="seg-bar" />
+              </button>
+            ))}
+          </div>
           <span className="tp-legend">
             <span className="tp-legend-drs">━ DRS</span>
             <span className="tp-legend-sc">■ SC</span>
             <span className="tp-legend-ring">○ Selected</span>
           </span>
         </div>
-        <div className="tp-map-body">
-          <canvas ref={mapRef} role="img" aria-label="Track map showing each car's position" className="tp-canvas" />
+        <div className={vm.circle ? 'tp-map-body tp-map-body-circle' : 'tp-map-body'}>
+          <canvas ref={mapRef} role="img" aria-label={vm.circle ? "Lap drawn as a circle, showing how far round each car is" : "Track map showing each car's position"} className="tp-canvas" />
           {vm.mapNote !== '' && <p role="status" className="tp-loading mono-label">{vm.mapNote}</p>}
         </div>
       </section>
@@ -48,6 +55,13 @@ export function TrackPanel({ vm, actions, mapRef, onStandings, onHelp }: {
           {layers.map((l) => (
             <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
               {l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
+            </button>
+          ))}
+        </div>
+        <div role="group" aria-label="Speed units" className="tp-seg">
+          {([['km/h', false], ['mph', true]] as const).map(([label, on]) => (
+            <button key={label} type="button" onClick={() => actions.setMph(on)} aria-pressed={vm.mph === on} className="seg-btn tp-unit">
+              {label}<span aria-hidden="true" className="seg-bar" />
             </button>
           ))}
         </div>

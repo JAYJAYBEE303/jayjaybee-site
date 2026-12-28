@@ -54,6 +54,8 @@ export function createMockController(opts: { selected?: number[]; onTick: (s: Sn
     toggleLabels: update(() => { rp.labels = !rp.labels; }),
     toggleDrs: update(() => { rp.drs = !rp.drs; }),
     toggleEvents: update(() => { rp.events = !rp.events; }),
+    setMph: (on) => update(() => { rp.mph = on; })(),
+    setCircle: (on) => update(() => { rp.circle = on; })(),
     select,
     toggleDriver: (d) => select(d, true),
     setTab: (t) => update(() => { rp.tab = t; })(),
