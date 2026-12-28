@@ -386,7 +386,7 @@
   let psRows, psCounts, plateS, psLit = null;
   function buildStyles() {
     const cat = c => { const items = U.PS.filter(x => x.cat === c); return `<div role="group" aria-labelledby="ps-c-${c}"><div class="ps-cat-h"><h3 class="g-title" id="ps-c-${c}">${c}</h3><span data-cat="${c}"></span></div>${items.map(ps =>
-      `<button type="button" class="ps" data-ps="${ps.key}"><span class="ps-mark">${I.use('ps-' + ps.key)}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
+      `<button type="button" class="ps" data-ps="${ps.key}"><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
     $('psBoard').innerHTML = [['Pace', 'Dribbling'], ['Physical'], ['Passing'], ['Defending'], ['Shooting']].map(cs => `<div class="ps-col">${cs.map(cat).join('')}</div>`).join('');
     psCounts = [...$('psBoard').querySelectorAll('[data-cat]')];
     plateS = L.plate($('psBoard'));

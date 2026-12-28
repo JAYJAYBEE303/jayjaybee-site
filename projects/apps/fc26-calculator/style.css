@@ -248,18 +248,19 @@ input::placeholder { color: var(--mute); opacity: 1; }
 .ps-board { position: relative; display: grid; }
 .ps-cat-h { display: flex; justify-content: space-between; align-items: center; height: 2rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
 .ps-cat-h span { font-size: .8125rem; color: var(--mute); }
-.ps { position: relative; z-index: 1; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: 0 .75rem; width: 100%; min-height: 3.5rem; padding: .375rem 0; border-bottom: 1px solid var(--line); }
+.ps { position: relative; z-index: 1; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 0 .6875rem; width: 100%; min-height: 3.5rem; padding: .375rem 0; border-bottom: 1px solid var(--line); }
 .ps:focus-visible { outline-offset: -1px; }
-.ps-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; color: #8fa7b4; }
-.ps-mark .ic { width: 1.625rem; height: 1.625rem; }
+/* Standard and Plus sit on top of each other, so a press never waits for an image. */
+.ps-mark { display: grid; width: 2.5rem; height: 2.5rem; }
+.ps-mark img { grid-area: 1 / 1; width: 100%; height: 100%; }
+.ps[data-st=off] .ps-mark img { opacity: .45; }
+.ps[data-st=plus] .ps-mark :first-child, .ps:not([data-st=plus]) .ps-mark :last-child { visibility: hidden; }
 .ps-n { display: block; font-weight: 600; font-size: .9375rem; line-height: 1.2; color: var(--ink-2); }
 .ps-fx { display: block; font-size: .8125rem; line-height: 1.3; color: var(--mute); text-wrap: pretty; }
 .ps-st { --a: #46606f; --b: #46606f; width: 1.1875rem; height: 4px; background: linear-gradient(var(--a) 0 0) 0, linear-gradient(var(--b) 0 0) 100%; background-size: .5rem 100%; background-repeat: no-repeat; }
-.ps[data-st=on] .ps-mark { color: var(--led); }
 .ps[data-st=on] .ps-n, .ps[data-st=plus] .ps-n { color: var(--ink); font-weight: 700; }
 .ps[data-st=on] .ps-st { --a: var(--led); }
 .ps[data-st=plus] .ps-st { --a: var(--led); --b: var(--led); }
-.ps[data-st=plus] .ps-mark { color: #04211c; background: linear-gradient(135deg, #d9fff3, var(--led) 70%); clip-path: polygon(0 0, calc(100% - .5625rem) 0, 100% .5625rem, 100% 100%, .5625rem 100%, 0 calc(100% - .5625rem)); }
 .ps.is-lit .ps-fx { color: var(--ink-2); }
 
 /* ── Chemistry ────────────────────────────────────────────────── */
