@@ -219,7 +219,7 @@
       ]
     },
     {
-      "slug": "fc26-calculator", "title": "FC26 Feel Calculator", "mono": "FC", "app": "/projects/apps/fc26-calculator/", "revised": "2026-08-25", "draft": true,
+      "slug": "fc26-calculator", "title": "FC27 True Physics", "mono": "FC", "app": "/projects/apps/fc26-calculator/", "revised": "2026-08-25", "draft": true,
       "lede": "The card says 87 pace. The player does not feel like 87 pace. This works out the difference.",
       "summary": "About 2,500 lines of HTML and vanilla JS in a single file with no build step, rebuilt in Tailwind once the formulas stopped moving, with separate layouts for a focused mobile read and a comparison-heavy desktop one.",
       "glance": [["Status", ["Live · iterating"]], ["Stack", ["HTML · JS · Tailwind"]], ["Build step", ["None"]], ["Size", ["~2,500 lines · one file"]], ["Layouts", ["Mobile read · desktop compare"]], ["First shipped", ["2026"]]],
