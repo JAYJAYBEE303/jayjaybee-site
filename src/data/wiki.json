@@ -219,10 +219,10 @@
       ]
     },
     {
-      "slug": "fc26-calculator", "title": "EA FC27 True Player Physics", "mono": "FC", "app": "/projects/apps/fc26-calculator/", "revised": "2026-08-25", "draft": true,
+      "slug": "fc26-calculator", "title": "EA FC27 True Player Physics", "mono": "FC", "app": "/projects/apps/fc26-calculator/", "revised": "2026-12-28", "draft": true,
       "lede": "The card says 87 pace. The player does not feel like 87 pace. This works out the difference.",
-      "summary": "About 2,500 lines of HTML and vanilla JS in a single file with no build step, rebuilt in Tailwind once the formulas stopped moving, with separate layouts for a focused mobile read and a comparison-heavy desktop one.",
-      "glance": [["Status", ["Live · iterating"]], ["Stack", ["HTML · JS · Tailwind"]], ["Build step", ["None"]], ["Size", ["~2,500 lines · one file"]], ["Layouts", ["Mobile read · desktop compare"]], ["First shipped", ["2026"]]],
+      "summary": "About 3,000 lines of HTML, CSS and vanilla JS across eight files, with no build step. The maths sits in a file of its own, so the interface could be rebuilt from scratch without changing a single result. Phones and desktops each get their own layout, and both do everything.",
+      "glance": [["Status", ["Live · iterating"]], ["Stack", ["HTML · CSS · vanilla JS"]], ["Build step", ["None"]], ["Size", ["~3,000 lines · eight files"]], ["Layouts", ["Phone · desktop"]], ["First shipped", ["2026"]]],
       "sections": [
         { "slug": "the-problem", "group": "Overview", "title": "The problem",
           "lede": "An EA FC card is a list of two-digit numbers. What a player feels like under your thumb is something else.",
@@ -239,12 +239,18 @@
               "**The underlying curves** – the diminishing returns the game runs that make raw stat comparison misleading at the top of the range.((These were derived from in-game testing across several rounds of tuning, not from any published source. They are a model of the game's behaviour, not a reading of its code.))"
             ] }
           ] },
-        { "slug": "one-file-no-build", "group": "Build", "title": "One file, no build",
-          "lede": "Around 2,500 lines in a single document, so the thing that ships is the thing I edited.",
-          "body": ["Around 2,500 lines of HTML and vanilla JavaScript in a single document. No bundler, no framework, no build step – which means the thing that ships is the thing I edited, and there is no toolchain to rot between one game cycle and the next."] },
+        { "slug": "one-file-no-build", "group": "Build", "title": "Eight files, no build",
+          "lede": "About 3,000 lines across eight files with no build step, so the thing that ships is the thing I edited.",
+          "body": [
+            "About 3,000 lines of HTML, CSS and vanilla JavaScript across eight files. No bundler, no framework, no build step – which means the thing that ships is the thing I edited, and there is no toolchain to rot between one game cycle and the next.",
+            "It started as a single document of around 2,500 lines. The split that mattered was moving the maths into a file of its own, with no interface code in it. Automated tests pin its results, so everything around it can change and I will know if a number moves."
+          ] },
         { "slug": "two-layouts", "group": "Build", "title": "Two layouts",
-          "lede": "A focused single-player read on mobile, a comparison view on desktop, and the styling deliberately done last.",
-          "body": ["Mobile gets a single focused read: one player, the numbers that matter, nothing else. Desktop gets the comparison view, because comparison is what people actually open a calculator for and it needs horizontal room. The UI was rebuilt in Tailwind once the maths had stopped moving – deliberately in that order, so styling effort was not spent on layouts the formulas were about to invalidate."] },
+          "lede": "The same six views on a phone and a desktop, each with its own layout, and the styling deliberately done last.",
+          "body": [
+            "A phone gets a single column: the results stay pinned at the top, the six views sit along the bottom, and the controls are sized for a thumb. A desktop runs the results along the bottom edge and uses the extra width to show more at once. Both do everything, including comparing up to six players or ideal profiles.",
+            "The styling came last on purpose. The interface was first rebuilt in Tailwind once the maths had stopped moving, so effort was not spent on layouts the formulas were about to invalidate. That order paid off again later: the interface has since been rebuilt from scratch in plain CSS, and every result came out the same."
+          ] },
         { "slug": "what-it-taught-me", "group": "Notes", "title": "What it taught me",
           "lede": "More about state management in plain JavaScript than any framework tutorial has.",
           "body": [
@@ -263,9 +269,9 @@
     "fpl api": { "k": "Source", "t": "Supplies the spine – squads, prices, positions, fixtures, per-player histories and live gameweek scoring. It has no standings endpoint and no access to any season but the current one.", "r": "the-data" },
     "understat": { "k": "Source", "t": "Not an API, but it fills the gaps the FPL feed leaves: expected goals, six seasons of fixture lists, chronological match timelines, and rosters with position codes and substitution linkage.", "r": "the-data" },
     "none": { "k": "Build step", "t": "No bundler, no framework, no compile. The thing that ships is the thing that was edited, and there is no toolchain to rot between one season and the next." },
-    "html · js · tailwind": { "k": "Stack", "t": "Rebuilt in Tailwind once the formulas had stopped moving – deliberately in that order, so styling effort was not spent on layouts the maths was about to invalidate.", "r": "two-layouts" },
-    "mobile read · desktop compare": { "k": "Layouts", "t": "Mobile gets one player and the numbers that matter. Desktop gets the comparison view, because comparison is what people open a calculator for and it needs horizontal room.", "r": "two-layouts" },
-    "~2,500 lines · one file": { "k": "Size", "t": "A single document holding markup and logic together. Large for one file, and the deliberate trade for having no build step at all.", "r": "one-file-no-build" },
+    "html · css · vanilla js": { "k": "Stack", "t": "Plain HTML, CSS and JavaScript, run as-is with no framework. An earlier version was styled with Tailwind; the current interface is plain CSS.", "r": "two-layouts" },
+    "phone · desktop": { "k": "Layouts", "t": "The same six views on both. A phone pins the results at the top and puts the views along the bottom; a desktop runs the results along the bottom edge and uses the extra width.", "r": "two-layouts" },
+    "~3,000 lines · eight files": { "k": "Size", "t": "Not counting saved players or tests. The maths has a file of its own, kept free of interface code.", "r": "one-file-no-build" },
     "static": { "k": "App shape", "t": "The app's files (HTML/CSS/JS) are served exactly as written, with nothing generated per-request.", "r": "approach" },
     "frontend-built": { "k": "App shape", "t": "Nearly all the logic runs in the browser, not on a server. This is the app's core design choice.", "r": "approach" },
     "single-page application (spa)": { "k": "App shape", "t": "One HTML page, JavaScript swaps content in and out instead of loading new pages.", "r": "the-interface" },
