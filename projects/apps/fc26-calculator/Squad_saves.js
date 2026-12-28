@@ -1,4 +1,4 @@
-// FC26 Calculator — Squad saves. Re-import via the "Import Saves" button.
+// EA FC27 True Player Physics: squad saves. Bring them back with Import on the Squad view.
 window.SQUAD_SAVES = {
   "folders": [
     {

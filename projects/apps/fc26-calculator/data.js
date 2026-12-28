@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   CONSOLE DATA — labels, groupings and reference profiles the views
+   INTERFACE DATA — labels, groupings and reference profiles the views
    render. Presentation only: every number the views show comes from
    calculator.js (window.FC26). Keys here match the engine's keys.
    ═══════════════════════════════════════════════════════════════ */

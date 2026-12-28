@@ -1,104 +1,94 @@
 /* ═══════════════════════════════════════════════════════════════
-   CONSOLE — the six views (Build · Styles · Chem · Feel · Compare ·
-   Squad) and the readout, on one 3×2 plane seen through the stage.
+   EA FC27 TRUE PLAYER PHYSICS — the six views and the readout.
    ───────────────────────────────────────────────────────────────
-   One state object `S`; set() schedules a single render per frame.
-   Each view builds its DOM once and render() only patches what
-   changed, so CSS transitions (thumbs, bars, rings) keep running.
-   Every number comes from calculator.js (FC26.computeFeel); labels
-   and groupings from data.js (FC26_UI).
+   One state object `S`; set() schedules one render per frame. A render
+   patches the readout and the open view only. Every number comes from
+   calculator.js (FC26.computeFeel); labels from data.js (FC26_UI);
+   moving light from light.js.
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  const E = window.FC26, U = window.FC26_UI;
+  const E = window.FC26, U = window.FC26_UI, I = window.TP_ICONS, L = window.TP_LIGHT;
   const $ = id => document.getElementById(id);
-  const html = document.documentElement, app = $('app');
-  const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-  const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+  const phone = matchMedia('(max-width: 999.98px)'), mouse = matchMedia('(hover: hover)');
+  const OUT = 'cubic-bezier(.16, 1, .3, 1)';
 
-  const KEY_SAVES = 'fc26_saves';   // legacy key + { folders } shape — existing saves carry over
-  const KEY_DRAFT = 'fc26_draft';
-  const KEY_THEME = 'fc26_theme';
+  const KEY_SAVES = 'fc26_saves';   // { folders } — the format every existing save uses
+  const KEY_DRAFT = 'fc26_draft';   // { p, name }
+  const KEY_OPENED = 'fc27_opened'; // this visit has seen the opening
+  const CMP_MAX = 6;
 
-  // Plane cells (col,row): Build · Styles · Chem · Feel · Compare · Squad
-  const POS = [[0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [0, 1]];
-  const TABS = [['build', 'Build', 'M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 7h4'], ['styles', 'Styles', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['chem', 'Chem', 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 12l4-4'], ['feel', 'Feel', 'M5 20V10M10 20V4M15 20v-7M20 20V8'], ['compare', 'Compare', 'M12 3l8 6-3 10H7L4 9zM12 8.5l3.5 2.6-1.3 4.4H9.8l-1.3-4.4z'], ['squad', 'Squad', 'M4 6h16M4 12h16M4 18h10']];
-  const SUN = 'M12 7.8a4.2 4.2 0 1 0 0.01 0M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.4 5.4l1.4 1.4M17.2 17.2l1.4 1.4M18.6 5.4l-1.4 1.4M6.8 17.2l-1.4 1.4';
-  const MOON = 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z';
-  const BOOST_KEYS = [['accel', 'Acceleration'], ['sprint', 'Sprint'], ['agility', 'Agility']];
-  const PLUS = 'M12 5v14M5 12h14', CHECK = 'M5 12.5l4.5 4.5L19 7.5';
+  document.body.insertAdjacentHTML('afterbegin', I.sprite());
 
-  // Silicone part layers
-  const L_FACE = '<i data-l="face"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i>';
-  const L_FACE_LIT = '<i data-l="face"></i><i data-l="lit"></i><i data-l="cast"></i><i data-l="sheen"></i><i data-l="ex"></i><i data-l="db"></i>';
-
-  /* ── Heat tiers (engine statTier → one dyed-rubber fill) ───── */
-  const HEAT = {
-    magenta: { word: 'Low', range: 'Under 85', core: 'var(--t0a)', core2: 'var(--t0b)' },
-    amber: { word: 'Mid', range: '85–99', core: 'var(--t1a)', core2: 'var(--t1b)' },
-    green: { word: 'High', range: '100–114', core: 'var(--t2a)', core2: 'var(--t2b)' },
-    cyan: { word: 'Peak', range: '115+', core: 'var(--t3a)', core2: 'var(--t3b)' },
-  };
-  const heat = v => HEAT[E.statTier(v)];
-  const barPct = v => cl(v / E.BAR_VISUAL_MAX * 100, 0, 100);
-  const barFill = h => `linear-gradient(180deg, ${h.core} 0%, ${h.core2} 100%)`;
-  const barGlow = h => h.word === 'Low' ? 'none' : 'var(--glow)';
-
-  /* ── Small DOM patch helpers (write only on change) ─────────── */
-  const setAttr = (el, k, v) => { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
-  const setText = (el, v) => { v = String(v); if (el.textContent !== v) el.textContent = v; };
-  const setStyle = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
+  /* ── DOM patch helpers: write only on change ────────────────── */
+  const attr = (el, k, v) => { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
+  const text = (el, v) => { v = String(v); if (el.textContent !== v) el.textContent = v; };
+  const markup = (el, v) => { if (el._html !== v) { el._html = v; el.innerHTML = v; } };
+  const lit = (el, v) => { const s = `scaleX(${cl(v, 0, 1).toFixed(4)})`; if (el.style.transform !== s) el.style.transform = s; };
 
   const store = {
     get(k, f) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch (e) { return f; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   };
 
-  /* Simulate a damped spring and return a CSS linear() easing, so a plain animation can overshoot. */
-  function springLinear({ stiffness = 170, damping = 16, mass = 1, precision = 0.0015 } = {}) {
-    const dt = 1 / 120; let x = 0, v = 0, t = 0, n = 0, still = 0; const pts = [0];
-    while (t < 3 && n < 1000) {
-      v += ((-stiffness * (x - 1) - damping * v) / mass) * dt; x += v * dt; t += dt; n++;
-      if (n % 3 === 0) pts.push(+x.toFixed(4));
-      if (Math.abs(x - 1) < precision && Math.abs(v) < precision) { if (++still > 6) break; } else still = 0;
+  /* ── Numbers that move: old value to new, from wherever they are now ── */
+  const NUM_MS = 340, moving = new Map(), shown = new WeakMap();
+  let numRaf = 0;
+  function num(el, v) {
+    if (shown.get(el) === undefined || L.reduced()) { moving.delete(el); shown.set(el, v); text(el, v); return; }
+    const m = moving.get(el);
+    if (m ? m.to === v : shown.get(el) === v) return;
+    moving.set(el, { from: shown.get(el), to: v, t0: performance.now() });
+    if (!numRaf) numRaf = requestAnimationFrame(stepNums);
+  }
+  function stepNums(now) {
+    moving.forEach((m, el) => {
+      const k = cl((now - m.t0) / NUM_MS, 0, 1), v = m.from + (m.to - m.from) * (1 - (1 - k) ** 4);
+      shown.set(el, k === 1 ? m.to : v); text(el, Math.round(v));
+      if (k === 1) moving.delete(el);
+    });
+    if (fig.t0) {
+      const k = cl((now - fig.t0) / NUM_MS, 0, 1), e = 1 - (1 - k) ** 4;
+      drawFigure(fig.to.map((v, i) => k === 1 ? v : fig.from[i] + (v - fig.from[i]) * e));
+      if (k === 1) fig.t0 = 0;
     }
-    pts.push(1);
-    return `linear(${pts.join(', ')})`;
+    numRaf = moving.size || fig.t0 ? requestAnimationFrame(stepNums) : 0;
   }
-  const SPRING_EASE = springLinear({ stiffness: 120, damping: 15.5 });
-  const SOFT = 'cubic-bezier(0.25,1,0.35,1)';
-
-  /* Roving focus for tablists / radiogroups. Returns the new index or null. */
-  function rove(e, i, n, vertical) {
-    const prev = vertical ? 'ArrowUp' : 'ArrowLeft', next = vertical ? 'ArrowDown' : 'ArrowRight';
-    let j = null;
-    if (e.key === next || (!vertical && e.key === 'ArrowDown') || (vertical && e.key === 'ArrowRight')) j = (i + 1) % n;
-    else if (e.key === prev || (!vertical && e.key === 'ArrowUp') || (vertical && e.key === 'ArrowLeft')) j = (i - 1 + n) % n;
-    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = n - 1;
-    if (j === null) return null;
-    e.preventDefault();
-    const box = e.currentTarget.closest('[role=radiogroup],[role=tablist]') || e.currentTarget.parentElement;
-    const sibs = box.querySelectorAll('[data-rove]');
-    if (sibs[j]) sibs[j].focus();
-    return j;
+  /* The figure moves on the same clock: [height, weight, width of build]. */
+  const fig = { now: null, from: null, to: null, t0: 0 };
+  function moveFigure(to) {
+    if (fig.to && to.every((v, i) => v === fig.to[i])) return;
+    fig.to = to;
+    if (!fig.now || L.reduced()) { fig.t0 = 0; drawFigure(to); return; }
+    fig.from = fig.now; fig.t0 = performance.now();
+    if (!numRaf) numRaf = requestAnimationFrame(stepNums);
   }
-
-  /* View Transition wrapper — update(done) must apply the change synchronously. */
-  function vt(update, skip) {
-    if (skip || RM || !document.startViewTransition) { update(); return null; }
-    return document.startViewTransition(() => update());
+  function drawFigure([h, w, b]) {
+    fig.now = [h, w, b];
+    const f = window.TP_FIGURE.slats(h, w, b), svg = $('figure');
+    for (const k in f) svg.querySelector('.fig-' + k).setAttribute('d', f[k]);
+    // The live height takes over the scale: its line starts after its label, and nearby marks step aside.
+    svg.querySelector('.fig-head').setAttribute('d', `M-62 ${(-h).toFixed(1)}h6M-41 ${(-h).toFixed(1)}h29`);
+    const live = svg.querySelector('.fig-live'); live.setAttribute('y', (1.7 - h).toFixed(1)); text(live, Math.round(h));
+    svg.querySelectorAll('[data-h]').forEach(el => el.setAttribute('visibility', Math.abs(el.dataset.h - h) < 8 ? 'hidden' : 'visible'));
   }
 
-  /* ═════════ Squad data: seed (Squad_saves.js) + user saves ═════════ */
-  const seedFolders = (window.SQUAD_SAVES && window.SQUAD_SAVES.folders) || [];
-  let userFolders = null; // set below, once sanitize() exists
-  let entries = [];
+  /* ── Tiers and differences ──────────────────────────────────── */
+  const TIERS = { magenta: [1, 'Low', 'under 85'], amber: [2, 'Mid', '85 to 99'], green: [3, 'High', '100 to 114'], cyan: [4, 'Peak', '115 and up'] };
+  const tier = v => TIERS[E.statTier(v)];
+  const pips = (t, cls) => `<span class="pips${cls ? ' ' + cls : ''}" data-t="${t}" aria-hidden="true"></span>`;
+  const signed = v => (v > 0 ? '+' : '−') + Math.abs(v);
+  const delta = (el, v) => { text(el, v ? signed(v) : ''); attr(el, 'data-s', v < 0 ? '-' : '+'); };
+  const spoken = v => v ? `, ${v > 0 ? 'up' : 'down'} ${Math.abs(v)}` : '';
 
+  /* ═════════ Saved players: Squad_saves.js, then the browser's own ═════════ */
   const genId = () => Math.random().toString(36).slice(2, 9);
   const clone = o => JSON.parse(JSON.stringify(o));
-  // Coerce stored / imported folders into the shape the views rely on; drop players without a name.
   const str = v => typeof v === 'string' ? v : '';
+  // Coerce stored or imported folders into the shape the views rely on; drop players without a name.
   function sanitize(folders) {
     return (Array.isArray(folders) ? folders : []).filter(f => f && typeof f === 'object').map(f => ({
       ...f, id: f.id || genId(), name: str(f.name) || 'Folder',
@@ -111,7 +101,8 @@
       subfolders: sanitize(f.subfolders),
     }));
   }
-  // Merge folder trees by name; players replace by (case-insensitive) name.
+  const countPlayers = fs => fs.reduce((a, f) => a + (f.players || []).length + countPlayers(f.subfolders || []), 0);
+  // Merge folder trees by name; players replace by name, ignoring case.
   function mergeFolders(into, from) {
     let n = 0;
     from.forEach(src => {
@@ -126,125 +117,153 @@
     });
     return n;
   }
-  userFolders = sanitize((store.get(KEY_SAVES, null) || {}).folders);
-  const countPlayers = fs => fs.reduce((a, f) => a + (f.players || []).length + countPlayers(f.subfolders || []), 0);
-
-  function flatten(folders, src) {
+  const seedFolders = sanitize(window.SQUAD_SAVES && window.SQUAD_SAVES.folders);
+  let userFolders = sanitize((store.get(KEY_SAVES, null) || {}).folders);
+  let entries = [];
+  const entryId = (path, name) => 'e:' + (path.join('/') + '/' + name).toLowerCase();
+  function flatten(folders) {
     const out = [];
     const walk = (f, path) => {
       const p = [...path, f.name];
-      (f.players || []).forEach(pl => out.push({
-        id: 'e:' + (p.join('/') + '/' + pl.name).toLowerCase(), src, name: pl.name,
-        roles: pl.roles || (pl.role ? [pl.role] : []), arch1: pl.archetypePrimary || '', arch2: pl.archetypeSecondary || '',
-        group: p[0], path: p, state: pl.state || {}, res: null,
-      }));
-      (f.subfolders || []).forEach(sf => walk(sf, p));
+      f.players.forEach(pl => out.push({ id: entryId(p, pl.name), name: pl.name, roles: pl.roles, arch1: pl.archetypePrimary, arch2: pl.archetypeSecondary, group: p[0], path: p, state: pl.state, res: null }));
+      f.subfolders.forEach(sf => walk(sf, p));
     };
     folders.forEach(f => walk(f, []));
     return out;
   }
-  // A user save at the same folder path + name overrides the seed copy (same id).
+  // A save at the same folder path and name replaces the supplied copy.
   function rebuildEntries() {
-    const user = flatten(userFolders, 'user'), mine = new Set(user.map(e => e.id));
-    entries = [...flatten(seedFolders, 'seed').filter(e => !mine.has(e.id)), ...user];
+    const user = flatten(userFolders), mine = new Set(user.map(e => e.id));
+    entries = [...flatten(seedFolders).filter(e => !mine.has(e.id)), ...user];
   }
   const entryRes = e => e.res || (e.res = E.computeFeel(e.state));
-  const persistUser = () => store.set(KEY_SAVES, { folders: userFolders });
 
-  /* ═════════ Derived numbers ═════════ */
+  /* ═════════ Results ═════════ */
+  const results = new WeakMap();
+  const resOf = p => { let r = results.get(p); if (!r) results.set(p, r = E.computeFeel(p)); return r; };
   function layersOf(res) {
-    if (res._layers) return res._layers;
-    return (res._layers = U.LAYERS.map(L => {
-      const stats = L.stats.map(st => ({ ...st, value: res.flat[st.k], base: res.base[st.k] }));
-      return { key: L.key, title: L.title, stats, avg: Math.round(stats.reduce((a, b) => a + b.value, 0) / stats.length) };
+    return res._layers || (res._layers = U.LAYERS.map(l => {
+      const stats = l.stats.map(st => ({ ...st, value: res.flat[st.k] }));
+      return { key: l.key, title: l.title, stats, avg: Math.round(stats.reduce((a, b) => a + b.value, 0) / stats.length) };
     }));
   }
   const overall = res => { const ls = layersOf(res); return Math.round(ls.reduce((a, l) => a + l.avg, 0) / ls.length); };
-  let memoP = null, memoRes = null;
-  const currentRes = () => { if (memoP !== S.p) { memoP = S.p; memoRes = E.computeFeel(S.p); } return memoRes; };
+  const changes = (from, to) => U.ALL_STATS.map(s => ({ ...s, d: to.flat[s.k] - from.flat[s.k] })).filter(s => s.d);
 
   /* ═════════ State ═════════ */
   const S = {
-    ready: false, theme: html.dataset.theme === 'dark' ? 'dark' : 'light', view: 0, p: { ...E.DEFAULTS }, name: 'New player', fromId: null, srcId: null,
-    raw: {}, feelOpen: null, feelDet: null, feelRow: true, psHover: null, chemPreview: undefined,
-    filt: { role: '', arch: '', primaryOnly: false, exclSecondary: false }, cmp: ['current'], cmpView: 'radar',
-    form: { folder: 'My saves', newFolder: '', roles: [], arch: [] }, flash: '', ignite: false, mode: 'wide', short: false,
+    view: 0, p: { ...E.DEFAULTS }, name: 'New player',
+    ref: { ...E.DEFAULTS },            // what the readout's differences are measured from
+    srcId: null,                       // the saved player this build came from
+    pre: null,                         // { p, label } while pointing at an option that isn't applied
+    raw: {},                           // half-typed numbers, kept as typed
+    about: { id: 'baseAccel' },        // what the Build explainer describes
+    chem: undefined, layer: 0,
+    filt: { role: '', arch: '', primaryOnly: false, exclSecondary: false },
+    cmp: ['current'], slots: { current: 0 }, cmpView: 'radar', cmpLit: null, axis: null,
+    pick: { kind: 'saved', find: '' },
+    form: { folder: 'My saves', newFolder: '', roles: [], arch: [] }, say: '',
   };
-  let raf = 0;
-  function set(patch) {
-    Object.assign(S, typeof patch === 'function' ? patch(S) : patch);
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); });
-  }
-  function commit(patch) { Object.assign(S, patch); cancelAnimationFrame(raf); raf = 0; render(); }
+  let ready = false, raf = 0;
+  function set(patch) { Object.assign(S, patch); if (ready && !raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
   let draftT = 0;
-  const saveDraft = () => { clearTimeout(draftT); draftT = setTimeout(() => store.set(KEY_DRAFT, { p: S.p, name: S.name }), 300); };
-  function setP(patch) { set({ p: { ...S.p, ...patch }, fromId: null }); saveDraft(); }
+  const saveDraft = () => { clearTimeout(draftT); draftT = setTimeout(flushDraft, 300); };
+  const flushDraft = () => { clearTimeout(draftT); draftT = 0; store.set(KEY_DRAFT, { p: S.p, name: S.name }); };
+  addEventListener('pagehide', () => { if (draftT) flushDraft(); });
+  function setP(patch) { set({ p: { ...S.p, ...patch }, pre: null }); saveDraft(); }
 
-  /* ═════════ Shared builders ═════════ */
-  // Segmented radiogroup: pressed-in track, sliding raised thumb.
-  function makeSeg(box, opts, getCur, onSet, optClass) {
-    box.style.setProperty('--n', opts.length);
-    box.innerHTML = '<i class="seg-thumb" aria-hidden="true" data-ext="sm"></i>' + opts.map(o =>
-      `<button type="button" class="seg-opt${optClass ? ' ' + optClass : ''}" role="radio" data-rove aria-checked="false" tabindex="-1">${esc(o.label)}</button>`).join('');
-    const thumb = box.firstElementChild, btns = [...box.querySelectorAll('button')];
-    btns.forEach((b, i) => {
-      b.addEventListener('click', () => onSet(opts[i].key));
-      b.addEventListener('keydown', e => { const j = rove(e, i, opts.length); if (j !== null) onSet(opts[j].key); });
-    });
-    return () => {
-      const cur = getCur(), idx = Math.max(0, opts.findIndex(o => o.key === cur));
-      btns.forEach((b, i) => { setAttr(b, 'aria-checked', i === idx); setAttr(b, 'tabindex', i === idx ? 0 : -1); });
-      setStyle(thumb, 'transform', `translate3d(${idx * 100}%,0,0)`);
-    };
+  const pickState = p => { const s = {}; Object.keys(E.DEFAULTS).forEach(k => { s[k] = p[k]; }); s.activePS = [...(p.activePS || [])]; return s; };
+  const fullState = s => ({ ...E.DEFAULTS, ...s, activePS: Array.isArray(s && s.activePS) ? [...s.activePS] : [] });
+  const sameState = (a, b) => a === b || Object.keys(E.DEFAULTS).every(k => k === 'activePS' ? [...a[k]].sort().join() === [...b[k]].sort().join() : String(a[k]) === String(b[k]));
+
+  /* A line of news, shown beside the player's name and read out. */
+  let sayT = 0, liveT = 0;
+  function announce(m, ms = 60) { clearTimeout(liveT); liveT = setTimeout(() => { const el = $('say'); el.textContent = el.textContent === m ? m + ' ' : m; }, ms); }
+  function say(m) { clearTimeout(sayT); set({ say: m }); announce(m); sayT = setTimeout(() => set({ say: '' }), 3600); }
+  const sayResult = (res, from, lead) => {
+    const o = overall(res), ch = changes(from, res).slice(0, 6).map(c => `${c.label} ${signed(c.d)}`).join(', ');
+    announce(`${lead ? lead + '. ' : ''}Overall ${o}${spoken(o - overall(from))}.${ch ? ' ' + ch + '.' : ''}`, 650);
+  };
+
+  /* ── Keyboard: arrows move along a group. Returns the index moved to. ── */
+  function rove(e, items, i, vertical) {
+    const n = items.length, k = e.key; let j;
+    if (k === 'ArrowRight' && vertical !== 'only' || k === 'ArrowDown') j = (i + 1) % n;
+    else if (k === 'ArrowLeft' && vertical !== 'only' || k === 'ArrowUp') j = (i - 1 + n) % n;
+    else if (k === 'Home') j = 0; else if (k === 'End') j = n - 1; else return -1;
+    e.preventDefault(); items[j].focus();
+    return j;
   }
-  // innerHTML rebuilds destroy the focused control; the returned fn puts focus on its
-  // replacement (same data-* value), else the first of its kind, else `fallback`.
-  function focusKey(box, attrs, fallback) {
-    const a = document.activeElement, attr = a && box.contains(a) && attrs.find(k => a.dataset[k] !== undefined);
-    if (!attr) return () => {};
-    const v = a.dataset[attr];
+  /* Text choices as a radio group. */
+  function picks(box, opts, get, put, onPoint) {
+    box.innerHTML = opts.map(o => `<button type="button" class="pick" role="radio" aria-checked="false" tabindex="-1" data-t="${esc(o.label)}">${esc(o.label)}</button>`).join('');
+    const btns = [...box.children];
+    btns.forEach((b, i) => {
+      b.addEventListener('click', () => put(opts[i].key));
+      b.addEventListener('keydown', e => { const j = rove(e, btns, i); if (j >= 0) put(opts[j].key); });
+      if (onPoint) {
+        b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') onPoint(opts[i]); });
+        b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') onPoint(null); });
+        b.addEventListener('focus', () => { if (b.matches(':focus-visible')) onPoint(opts[i], true); });
+        b.addEventListener('blur', () => onPoint(null));
+      }
+    });
+    return () => { const at = Math.max(0, opts.findIndex(o => o.key === get())); btns.forEach((b, i) => { attr(b, 'aria-checked', i === at); attr(b, 'tabindex', i === at ? 0 : -1); }); };
+  }
+  /* Rebuilding a list drops the focused control; this puts focus on its replacement. */
+  function keepFocus(box, key, fallback) {
+    const a = document.activeElement;
+    if (!a || !box.contains(a) || a.dataset[key] === undefined) return () => {};
+    const v = a.dataset[key], i = [...box.querySelectorAll(`[data-${key}]`)].indexOf(a);
     return () => {
-      const all = [...box.querySelectorAll(`[data-${attr}]`)], el = all.find(x => x.dataset[attr] === v) || all[0] || fallback;
+      const all = [...box.querySelectorAll(`[data-${key}]`)], el = all.find(x => x.dataset[key] === v) || all[Math.min(i, all.length - 1)] || fallback;
       if (el) el.focus({ preventScroll: true });
     };
   }
-  const switchHTML = label => `<button type="button" class="sw" role="switch" aria-checked="false" aria-label="${esc(label)}" data-deb="sm"><i class="sw-glow" aria-hidden="true"></i><i class="sw-thumb" aria-hidden="true" data-ext="sm"></i></button>`;
-  const chevSVG = '<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>';
-
-  /* ═════════ Rail ═════════ */
-  const tabsEl = $('tabs');
-  tabsEl.innerHTML = TABS.map(([k, l, d], i) => `<button type="button" class="tab" role="tab" id="t-${k}" aria-controls="p-${k}" aria-selected="false" tabindex="-1" data-rove data-m="sm" data-hov data-on="false" title="${l} (${i + 1})">${L_FACE}<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"></path></svg><span class="tab-label">${l}</span></button>`).join('');
-  const tabBtns = [...tabsEl.children];
-  tabBtns.forEach((b, i) => {
-    b.addEventListener('click', () => go(i));
-    b.addEventListener('keydown', e => { const j = rove(e, i, TABS.length, S.mode !== 'narrow'); if (j !== null) go(j); });
-  });
-  $('themeSw').addEventListener('click', toggleTheme);
-  $('puck').addEventListener('click', () => go(3));
-  function renderRail(ovr, sweep) {
-    tabBtns.forEach((b, i) => { const on = S.view === i; setAttr(b, 'aria-selected', on); setAttr(b, 'data-on', on); setAttr(b, 'tabindex', on ? 0 : -1); });
-    setAttr(tabsEl, 'aria-orientation', S.mode === 'narrow' ? 'horizontal' : 'vertical');
-    setAttr($('themeSw'), 'aria-checked', S.theme === 'dark');
-    setAttr($('themeIcon'), 'd', S.theme === 'dark' ? MOON : SUN);
-    setAttr($('puck'), 'aria-label', `${S.name}, overall feel ${ovr}. Open feel view`);
-    setStyle($('puck').querySelector('.puck-ring'), '--sweep', sweep);
+  /* The focus plate follows the pointer and the keyboard down a list. */
+  function follow(plate, box, sel, onLit) {
+    // A field being typed in keeps the light; pointing elsewhere doesn't take it.
+    const typing = () => document.activeElement.tagName === 'INPUT' && box.contains(document.activeElement);
+    box.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || typing()) return; const t = e.target.closest(sel); if (t && t !== plate.target) onLit(t); });
+    box.addEventListener('focusin', e => { const t = e.target.closest(sel); if (t) onLit(t); });
   }
 
-  /* ═════════ 01 Build ═════════ */
-  const gm = {}; U.INPUT_GROUPS.forEach(g => { gm[g.key] = g; });
-  const PLATES = [['body', 'plate--body'], ['move', ''], ['pass', ''], ['mental', ''], ['def', 'plate--def'], ['shoot', 'plate--shoot']];
-  const wellLabel = (st, v) => st.id === 'heightCm' ? `Height · ${E.cmToFtIn(v)}` : st.label + (st.unit ? ` (${st.unit})` : '');
-  $('plates').innerHTML = PLATES.map(([key, cls]) => {
-    const g = gm[key];
-    const wells = g.stats.map(st => `<label class="well"><span class="well-label mute">${esc(wellLabel(st, E.DEFAULTS[st.id]))}</span><span class="well-box"><span class="well-field" data-deb="sm"><input class="well-input" type="number" inputmode="numeric" min="${st.min}" max="${st.max}" data-id="${st.id}"></span><i class="well-glow" aria-hidden="true"></i></span></label>`).join('');
-    const segs = key !== 'body' ? '' :
-      '<div class="seg-block seg-block--build"><span class="caps" id="lb-build">Build</span><div class="seg" role="radiogroup" aria-labelledby="lb-build" data-deb="md" id="segBuild"></div></div>' +
-      '<div class="seg-block seg-block--accel"><span class="caps" id="lb-accel">AcceleRATE</span><div class="seg" role="radiogroup" aria-labelledby="lb-accel" data-deb="md" id="segAccel"></div></div>';
-    return `<div class="plate ${cls}" role="group" aria-labelledby="h-g-${key}" data-ext="md"><h3 class="plate-title" id="h-g-${key}"><span class="groove" aria-hidden="true" data-deb="sm"></span>${esc(g.title)}</h3><div class="plate-body"><div class="wells">${wells}</div>${segs}</div></div>`;
-  }).join('');
-  const wells = [...$('plates').querySelectorAll('.well-input')].map(input => {
-    const st = U.ALL_INPUTS.find(x => x.id === input.dataset.id);
-    const well = { st, input, label: input.closest('.well').querySelector('.well-label'), glow: input.closest('.well-box').querySelector('.well-glow') };
+  /* ═════════ Views ═════════ */
+  const TABS = [['build', 'Build', 'Build'], ['styles', 'Playstyles', 'Styles'], ['chem', 'Chemistry', 'Chem'], ['feel', 'Feel', 'Feel'], ['compare', 'Compare', 'Compare'], ['squad', 'Squad', 'Squad']];
+  const tabsEl = $('tabs'), tabsLed = $('tabsLed');
+  tabsEl.insertAdjacentHTML('beforeend', TABS.map(([k, long, short], i) =>
+    `<button type="button" class="tab" role="tab" id="t-${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${I.use('ui-' + k)}${long === short ? long : `<span class="tab-long">${long}</span><span class="tab-short">${short}</span>`}<span class="tab-x"></span></button>`).join(''));
+  const tabs = [...tabsEl.querySelectorAll('.tab')], panels = TABS.map(([k]) => $('p-' + k));
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => go(i));
+    b.addEventListener('keydown', e => { const j = rove(e, tabs, i); if (j >= 0) go(j); });
+  });
+  function placeLed() {
+    document.documentElement.style.setProperty('--sb', ($('wall').offsetWidth - $('wall').clientWidth) / 2 + 'px');
+    const b = tabs[S.view], pad = phone.matches ? 10 : 0;
+    tabsLed.style.transform = `translateX(${b.offsetLeft + pad}px) scaleX(${(b.offsetWidth - 2 * pad) / 100})`;
+    if (!tabsLed.classList.contains('is-live')) { void tabsLed.offsetWidth; tabsLed.classList.add('is-live'); }
+  }
+  function renderNav() {
+    tabs.forEach((b, i) => { attr(b, 'aria-selected', i === S.view); attr(b, 'tabindex', i === S.view ? 0 : -1); });
+    const chem = U.CHEMS.find(c => c.key === S.p.chemStyle), xs = [, S.p.activePS.length || '', chem ? chem.name : ''];
+    let moved = false;
+    [1, 2].forEach(i => { const x = tabs[i].querySelector('.tab-x'); if (x.textContent !== String(xs[i])) { text(x, xs[i]); moved = true; } });
+    if (moved) placeLed();
+  }
+
+  /* ───────── Build ───────── */
+  const inputs = [];
+  let plateB, explain, bodyPicks;
+  const groupOf = Object.fromEntries(U.INPUT_GROUPS.map(g => [g.key, g]));
+  const CHEM_KEY = { baseAccel: 'accel', baseSprint: 'sprint', baseAgility: 'agility' };
+  const boostOf = id => { const t = S.p.chemStyle && E.CHEM_BOOSTS[S.p.chemStyle]; return t && t[CHEM_KEY[id] || id] || 0; };
+  const numAttrs = st => `type="number" inputmode="numeric" min="${st.min}" max="${st.max}" step="1" data-id="${st.id}"`;
+
+  function wireNumber(el, st) {
+    const input = el.querySelector('input'), rec = { st, input, el };
+    let before = null;
+    input.addEventListener('focus', () => { before = S.p[st.id]; requestAnimationFrame(() => { if (document.activeElement === input) input.select(); }); set({ about: { id: st.id } }); });
     input.addEventListener('input', () => {
       const t = input.value, n = parseInt(t, 10);
       S.raw[st.id] = t;
@@ -256,548 +275,689 @@
       if (!isNaN(n)) setP({ [st.id]: cl(n, st.min, st.max) }); else set({});
     });
     input.addEventListener('blur', () => { delete S.raw[st.id]; set({}); });
-    input.addEventListener('pointerdown', e => scrub(e, st));
-    return well;
-  });
-  // Drag sideways on a well to scrub: 5px dead-zone, 1 unit per 4px.
-  function scrub(e, st) {
-    if (e.pointerType === 'touch' || e.button) return;
-    const x0 = e.clientX, v0 = +S.p[st.id]; let on = false;
-    const mv = ev => {
-      const dx = ev.clientX - x0;
-      if (!on && Math.abs(dx) > 5) { on = true; document.body.style.cursor = 'ew-resize'; }
-      if (on) { const n = cl(Math.round(v0 + dx / 4), st.min, st.max); if (n !== +S.p[st.id]) { delete S.raw[st.id]; setP({ [st.id]: n }); } }
-    };
-    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); document.body.style.cursor = ''; };
-    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
-  }
-  const renderBuildSeg = makeSeg($('segBuild'), U.BUILD_TYPES, () => S.p.buildType, k => setP({ buildType: k }));
-  const renderAccelSeg = makeSeg($('segAccel'), U.ACCEL_TYPES, () => S.p.accelType, k => setP({ accelType: k }));
-  function renderBuild() {
-    wells.forEach(w => {
-      const v = +S.p[w.st.id];
-      if (S.raw[w.st.id] === undefined && w.input.value !== String(v)) w.input.value = v;
-      setText(w.label, wellLabel(w.st, v));
-      setStyle(w.glow, 'transform', `scaleX(${cl((v - w.st.min) / (w.st.max - w.st.min)).toFixed(3)})`);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { delete S.raw[st.id]; if (before !== null) setP({ [st.id]: before }); input.blur(); }
+      if (e.key === 'Enter') input.blur();
     });
-    renderBuildSeg(); renderAccelSeg();
+    // Drag sideways anywhere on the row: 5px before it starts, then one point every 4px.
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      const x0 = e.clientX, v0 = +S.p[st.id]; let on = false;
+      const move = ev => {
+        const dx = ev.clientX - x0;
+        if (!on && Math.abs(dx) > 5) { on = true; document.body.style.cursor = 'ew-resize'; el.setPointerCapture(e.pointerId); set({ about: { id: st.id } }); }
+        if (on) { const n = cl(Math.round(v0 + dx / 4), st.min, st.max); if (n !== +S.p[st.id]) { delete S.raw[st.id]; setP({ [st.id]: n }); } }
+      };
+      const end = () => {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end);
+        document.body.style.cursor = '';
+        if (on) { const stop = ev => { ev.preventDefault(); ev.stopPropagation(); }; el.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stop, true), 60); }
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    });
+    inputs.push(rec);
+    return rec;
   }
 
-  /* ═════════ 02 Styles ═════════ */
+  function buildBuild() {
+    $('bodyCtl').innerHTML = '<div class="big-set">' + groupOf.body.stats.map(st =>
+      `<label class="big"><span class="big-l">${st.label}<b data-x></b></span><span class="big-v"><input class="big-n" ${numAttrs(st)}><span class="big-u" data-u></span></span></label>`).join('') + '</div>' +
+      `<div class="body-picks"><span class="big-l" id="lb-build">Body build</span><div class="picks" role="radiogroup" aria-labelledby="lb-build" id="pickBuild"></div></div>
+       <div class="body-picks"><span class="big-l" id="lb-accel">AcceleRATE</span><div class="picks" role="radiogroup" aria-labelledby="lb-accel" id="pickAccel"></div></div>`;
+    const group = k => {
+      const g = groupOf[k];
+      return `<div class="g" role="group" aria-labelledby="g-${k}"><h3 class="g-title" id="g-${k}">${esc(g.title)}</h3><div class="g-rows">${g.stats.map(st =>
+        `<label class="row" data-row="${st.id}"><span class="row-l">${esc(st.label)}</span><span class="row-b" data-b></span><input class="row-n" ${numAttrs(st)}><span class="row-led" aria-hidden="true"><b></b></span></label>`).join('')}</div></div>`;
+    };
+    $('attrs').innerHTML = `<div class="col">${group('move')}${group('def')}</div><div class="col">${group('pass')}${group('shoot')}</div><div class="col">${group('mental')}<section class="panel explain" aria-label="What this changes"><h3 id="exT"></h3><p id="exS"></p><ul id="exL"></ul></section></div>`;
+    $('bodyCtl').querySelectorAll('.big').forEach((el, i) => { wireNumber(el, groupOf.body.stats[i]); el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') set({ about: { id: groupOf.body.stats[i].id } }); }); });
+    $('attrs').querySelectorAll('.row').forEach(el => wireNumber(el, U.ALL_INPUTS.find(x => x.id === el.dataset.row)));
+    const point = field => (o, key) => {
+      if (!o) { set({ pre: null, about: S.about.pick === field ? { id: 'heightCm' } : S.about }); return; }
+      if (key) { set({ about: { pick: field, key: o.key, label: o.label } }); return; }
+      const p = { ...S.p, [field]: o.key };
+      set({ pre: o.key === S.p[field] ? null : { p, label: o.label }, about: { pick: field, key: o.key, label: o.label } });
+    };
+    const a = picks($('pickBuild'), U.BUILD_TYPES, () => S.p.buildType, k => setP({ buildType: k }), point('buildType'));
+    const b = picks($('pickAccel'), U.ACCEL_TYPES, () => S.p.accelType, k => setP({ accelType: k }), point('accelType'));
+    bodyPicks = () => { a(); b(); };
+
+    const ticks = []; for (let h = 150; h <= 210; h += 10) ticks.push(`<path class="fig-rule" d="M-62 ${-h}h${h % 30 ? 3 : 6}"/>` + (h % 30 ? '' : `<text class="fig-num" data-h="${h}" x="-54" y="${-h + 1.7}">${h}</text>`));
+    $('figure').innerHTML = `<g>${ticks.join('')}</g><path class="fig-head"/><text class="fig-num fig-live" x="-54"></text><path class="fig-body"/><path class="fig-mid"/><path class="fig-rim"/>`;
+
+    plateB = L.plate($('attrs'), { outX: 10 });
+    follow(plateB, $('attrs'), '.row', el => { set({ about: { id: el.dataset.row } }); });
+    explain = { t: $('exT'), s: $('exS'), l: $('exL') };
+  }
+  let figKey = '';
+  function renderBuild() {
+    inputs.forEach(({ st, input, el }) => {
+      const v = +S.p[st.id];
+      if (S.raw[st.id] === undefined && input.value !== String(v)) input.value = v;
+      const led = el.querySelector('.row-led > b');
+      if (led) { lit(led, (v - st.min) / (st.max - st.min)); const b = boostOf(st.id); text(el.querySelector('[data-b]'), b ? '+' + b : ''); }
+      else {
+        const b = boostOf(st.id);
+        text(el.querySelector('[data-u]'), st.unit); text(el.querySelector('[data-x]'), st.id === 'heightCm' ? E.cmToFtIn(v) : b ? `+${b} chemistry` : '');
+      }
+    });
+    bodyPicks();
+    // The figure shows a pointed-at body build before it is applied.
+    const p = S.pre ? S.pre.p : S.p, h = cl(+p.heightCm, 150, 210), key = [h, p.weight, p.buildType].join();
+    if (key !== figKey) {
+      figKey = key;
+      moveFigure([h, cl(+p.weight, 50, 120), window.TP_FIGURE.widthOf(p.buildType)]);
+      const bt = U.BUILD_TYPES.find(b => b.key === p.buildType);
+      attr($('figure'), 'aria-label', `Body figure: ${h} cm, ${p.weight} kg, ${bt ? bt.label.replace('V.', 'very').toLowerCase() : 'average'} build`);
+    }
+    plateB.to(S.about.id ? $('attrs').querySelector(`[data-row="${S.about.id}"]`) : null);
+    if (!phone.matches) renderExplain();
+  }
+  /* What a nudge to one input would do, worked out by the engine: five more, or five less at the top. */
+  function nudge(id) {
+    const st = U.ALL_INPUTS.find(x => x.id === id), v = +S.p[id], up = v < st.max, n = Math.min(5, up ? st.max - v : v - st.min);
+    return { st, up, n, res: E.computeFeel({ ...S.p, [id]: up ? v + n : v - n }) };
+  }
+  function renderExplain() {
+    let title, sub, to, from = resOf(S.p);
+    if (S.about.pick) {
+      const on = S.p[S.about.pick] === S.about.key;
+      title = S.about.label;
+      sub = on ? 'Applied now. Point at another to see what it would change.' : 'Would change:';
+      to = on ? from : E.computeFeel({ ...S.p, [S.about.pick]: S.about.key });
+    } else {
+      const { st, up, n, res } = nudge(S.about.id);
+      title = st.label; to = res;
+      sub = `${n}${st.unit ? ' ' + st.unit : ''} ${up ? 'more' : 'less'} would change:`;
+    }
+    const ch = changes(from, to).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)), show = ch.slice(0, 8);
+    if (!ch.length && !(S.about.pick && S.p[S.about.pick] === S.about.key)) sub = sub.replace(' would change:', ' would change nothing at this level.').replace('Would change:', 'Would change nothing on this player.');
+    text(explain.t, title); text(explain.s, sub);
+    markup(explain.l, show.map(c => `<li><span>${esc(c.label)}</span><span class="d" data-s="${c.d < 0 ? '-' : '+'}">${signed(c.d)}</span></li>`).join('') + (ch.length > 8 ? `<li>and ${ch.length - 8} more</li>` : ''));
+  }
+
+  /* ───────── Playstyles ───────── */
   const psState = (active, ps) => active.includes(ps.plus) ? 'plus' : active.includes(ps.key) ? 'on' : 'off';
   function cyclePS(active, ps) {
-    const next = { off: 'on', on: 'plus', plus: 'off' }[psState(active, ps)];
-    const a = active.filter(k => k !== ps.key && k !== ps.plus);
+    const next = { off: 'on', on: 'plus', plus: 'off' }[psState(active, ps)], a = active.filter(k => k !== ps.key && k !== ps.plus);
     if (next === 'on') a.push(ps.key); else if (next === 'plus') a.push(ps.plus);
     return a;
   }
-  $('psShelves').innerHTML = U.PS_CATS.map(cat => {
-    const items = U.PS.filter(x => x.cat === cat);
-    return `<div class="shelf" role="group" aria-labelledby="h-ps-${cat}"><div class="shelf-rail"><h3 class="shelf-title" id="h-ps-${cat}">${cat}</h3><span class="shelf-count mute"><span data-act>0</span> of ${items.length}</span></div><div class="shelf-grid">${items.map(ps =>
-      `<button type="button" class="key" data-m="sm" data-hov data-on="false" data-lit="false" aria-pressed="false" data-ps="${ps.key}">${L_FACE_LIT}<i class="key-icon" aria-hidden="true"></i><span class="key-name"></span></button>`).join('')}</div></div>`;
-  }).join('');
-  const psKeys = [...$('psShelves').querySelectorAll('.key')].map(btn => {
-    const ps = U.PS.find(x => x.key === btn.dataset.ps);
-    btn.addEventListener('click', () => setP({ activePS: cyclePS(S.p.activePS, ps) }));
-    const hover = () => set({ psHover: ps.key }), out = () => set({ psHover: null });
-    btn.addEventListener('pointerenter', hover); btn.addEventListener('focus', hover);
-    btn.addEventListener('pointerleave', out); btn.addEventListener('blur', out);
-    return { ps, btn, icon: btn.querySelector('.key-icon'), name: btn.querySelector('.key-name') };
-  });
-  const psShelves = [...$('psShelves').children].map((el, i) => ({ cat: U.PS_CATS[i], count: el.querySelector('[data-act]') }));
-  $('psClear').addEventListener('click', () => setP({ activePS: [] }));
+  let psRows, psCounts, plateS, psLit = null;
+  function buildStyles() {
+    const cat = c => { const items = U.PS.filter(x => x.cat === c); return `<div role="group" aria-labelledby="ps-c-${c}"><div class="ps-cat-h"><h3 class="g-title" id="ps-c-${c}">${c}</h3><span data-cat="${c}"></span></div>${items.map(ps =>
+      `<button type="button" class="ps" data-ps="${ps.key}"><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
+    $('psBoard').innerHTML = [['Pace', 'Dribbling'], ['Physical'], ['Passing'], ['Defending'], ['Shooting']].map(cs => `<div class="ps-col">${cs.map(cat).join('')}</div>`).join('');
+    psCounts = [...$('psBoard').querySelectorAll('[data-cat]')];
+    plateS = L.plate($('psBoard'));
+    const preview = (ps, spoke) => { const p = { ...S.p, activePS: cyclePS(S.p.activePS, ps) }, st = psState(p.activePS, ps), label = st === 'off' ? `without ${ps.name}` : st === 'plus' ? ps.plusName : ps.name; set({ pre: { p, label } }); if (spoke) sayResult(resOf(p), resOf(S.p), 'Next press'); };
+    psRows = [...$('psBoard').querySelectorAll('.ps')].map(btn => {
+      const ps = U.PS.find(x => x.key === btn.dataset.ps);
+      btn.addEventListener('click', () => { setP({ activePS: cyclePS(S.p.activePS, ps) }); psLit = ps.key; });
+      btn.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(ps); });
+      btn.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set({ pre: null }); });
+      btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) preview(ps); });
+      btn.addEventListener('blur', () => set({ pre: null }));
+      return { ps, btn, n: btn.querySelector('.ps-n'), fx: btn.querySelector('.ps-fx') };
+    });
+    follow(plateS, $('psBoard'), '.ps', el => { psLit = el.dataset.ps; set({}); });
+    $('psClear').addEventListener('click', () => { if (S.p.activePS.length) { setP({ activePS: [] }); say('Playstyles cleared'); } });
+  }
   function renderStyles() {
     const active = S.p.activePS;
-    psKeys.forEach(k => {
-      const st = psState(active, k.ps), plus = st === 'plus', fx = plus ? k.ps.fxPlus : k.ps.fx;
-      setText(k.name, plus ? k.ps.plusName : k.ps.name);
-      setStyle(k.icon, 'background-image', `url("${U.iconUrl(plus ? k.ps.iconPlus : k.ps.icon)}")`);
-      setAttr(k.btn, 'data-on', st !== 'off'); setAttr(k.btn, 'data-lit', plus); setAttr(k.btn, 'aria-pressed', st !== 'off');
-      setAttr(k.btn, 'aria-label', `${k.ps.name}, ${plus ? 'plus' : st}. ${fx}. Press to ${st === 'off' ? 'activate' : st === 'on' ? 'upgrade to plus' : 'clear'}.`);
+    if (!psLit) { const first = psRows.find(r => psState(active, r.ps) !== 'off'); psLit = (first || psRows[0]).ps.key; }
+    psRows.forEach(r => {
+      const st = psState(active, r.ps), plus = st === 'plus', fx = plus ? r.ps.fxPlus : r.ps.fx;
+      attr(r.btn, 'data-st', st); attr(r.btn, 'aria-pressed', st !== 'off');
+      r.btn.classList.toggle('is-lit', r.ps.key === psLit);
+      text(r.n, plus ? r.ps.plusName : r.ps.name); text(r.fx, fx.replace(/ · /g, ', '));
+      attr(r.btn, 'aria-label', `${r.ps.name}, ${st === 'off' ? 'off' : plus ? 'Plus' : 'standard'}. ${fx.replace(/ · /g, ', ')}. Press to ${st === 'off' ? 'add' : st === 'on' ? 'make it Plus' : 'clear'}.`);
+      if (r.ps.key === psLit) plateS.to(r.btn);
     });
-    psShelves.forEach(s => setText(s.count, psKeys.filter(k => k.ps.cat === s.cat && psState(active, k.ps) !== 'off').length));
-    setText($('psActive'), active.length);
-    const hov = S.psHover && U.PS.find(x => x.key === S.psHover), hs = hov && psState(active, hov);
-    setText($('psHint'), hov ? `${hs === 'plus' ? hov.plusName : hov.name} — ${hs === 'plus' ? hov.fxPlus : hov.fx}${hs === 'on' ? ` · plus: ${hov.fxPlus}` : ''}` : 'Point at a key to read its effect.');
+    psCounts.forEach(c => { const n = psRows.filter(r => r.ps.cat === c.dataset.cat && psState(active, r.ps) !== 'off').length; text(c, n ? `${n} active` : ''); });
+    num($('psActive'), active.length);
+    $('psClear').disabled = !active.length;
   }
 
-  /* ═════════ 03 Chem ═════════ */
-  const CHEM_KEYS = [null, ...U.CHEMS.map(c => c.key)];
-  const chemRows = [{ group: 'Base', items: [{ key: null, name: 'No style' }, ...U.CHEMS.filter(c => c.group === 'Basic')] },
-    ...U.CHEM_GROUPS.filter(g => g !== 'Basic').map(g => ({ group: g, items: U.CHEMS.filter(c => c.group === g) }))];
-  $('chemShelves').innerHTML = chemRows.map(g => `<div class="shelf"><span class="shelf-rail shelf-rail--chem shelf-title mute">${g.group}</span><div class="shelf-grid shelf-grid--pads">${g.items.map(c =>
-    `<button type="button" class="pad" role="radio" data-rove data-m="sm" data-hov data-on="false" data-lit="false" aria-checked="false" aria-describedby="chem-map" tabindex="-1" data-chem="${c.key || ''}">${L_FACE_LIT}${esc(c.name)}</button>`).join('')}</div></div>`).join('');
-  const pads = [...$('chemShelves').querySelectorAll('.pad')].map(btn => {
-    const key = btn.dataset.chem || null, idx = CHEM_KEYS.indexOf(key);
-    btn.addEventListener('click', () => setChem(key));
-    btn.addEventListener('keydown', e => { const j = rove(e, idx, CHEM_KEYS.length); if (j !== null) setChem(CHEM_KEYS[j]); });
-    const prev = () => set({ chemPreview: key }), out = () => set({ chemPreview: undefined });
-    btn.addEventListener('pointerenter', prev); btn.addEventListener('focus', prev);
-    btn.addEventListener('pointerleave', out); btn.addEventListener('blur', out);
-    return { key, btn };
-  });
-  const setChem = k => { if (k !== S.p.chemStyle) setP({ chemStyle: k }); };
-  // All attributes in fixed positions so previews compare at a glance.
-  const cellDefs = [...BOOST_KEYS, ...U.ALL_INPUTS.filter(x => !['baseAccel', 'baseSprint', 'baseAgility', 'heightCm', 'weight'].includes(x.id)).map(x => [x.id, x.label])];
-  $('chemCells').innerHTML = cellDefs.map(([, label]) => `<div class="cell"><span>${esc(label)}</span><span class="cell-v"><span data-t>—</span><i class="cell-dot" aria-hidden="true"></i></span></div>`).join('');
-  const cells = [...$('chemCells').children].map((el, i) => ({ k: cellDefs[i][0], v: el.querySelector('.cell-v'), t: el.querySelector('[data-t]'), dot: el.querySelector('.cell-dot') }));
-  function renderChem() {
-    const cur = S.p.chemStyle || null;
-    pads.forEach(p => { const on = p.key === cur; setAttr(p.btn, 'data-on', on); setAttr(p.btn, 'data-lit', on); setAttr(p.btn, 'aria-checked', on); setAttr(p.btn, 'tabindex', on ? 0 : -1); });
-    const shown = S.chemPreview !== undefined ? S.chemPreview : cur, chem = U.CHEMS.find(c => c.key === shown), tb = chem ? E.CHEM_BOOSTS[chem.key] : {};
-    setText($('chemTitle'), chem ? `${chem.name} boosts` : 'No chemistry boosts');
-    setText($('chemSub'), S.chemPreview !== undefined && S.chemPreview !== cur ? 'Previewing — select to apply.' : chem ? `${chem.group} style · ${chem.fx}` : 'Attributes stay at their base values.');
-    cells.forEach(c => {
-      const v = tb[c.k] || 0;
-      setText(c.t, v ? '+' + v : '—'); c.v.classList.toggle('is-pos', !!v);
-      setStyle(c.dot, 'opacity', v ? (0.35 + v / 9 * 0.65).toFixed(2) : '0');
-      setStyle(c.dot, 'transform', `scale(${v ? (0.7 + v / 9 * 0.5).toFixed(2) : 0.4})`);
-    });
-  }
-
-  /* ═════════ 04 Feel ═════════ */
-  $('heatScale').innerHTML = Object.values(HEAT).map(h => `<li><i class="heat-dot" aria-hidden="true" style="background:${h.core}"></i>${h.word} <span class="mute">${h.range}</span></li>`).join('');
-  $('feelGrid').innerHTML = U.LAYERS.map(L => `<div class="feel-col" data-col="${L.key}"><button type="button" class="layer-btn" data-m="sm" data-hov data-on="false" aria-expanded="false" aria-controls="det-${L.key}">${L_FACE}<span class="layer-btn-text"><span class="layer-title">${L.title}</span><span class="layer-sub mute"><span data-heat></span> · <span data-hint>details</span></span></span><span class="layer-avg" data-avg></span></button><div class="bars">${L.stats.map((st, i) =>
-    `<div class="bar" role="img"><span class="bar-v"></span><span class="bar-track" data-deb="sm"><span class="bar-glowclip" aria-hidden="true"><i style="transition-delay:${i * 70}ms"></i></span><span class="bar-fillclip"><i style="transition-delay:${i * 70}ms"></i></span></span><span class="bar-short mute">${st.short}</span></div>`).join('')}</div><div data-det></div></div>`).join('');
-  const feelCols = [...$('feelGrid').children].map((col, li) => {
-    const L = U.LAYERS[li], btn = col.querySelector('.layer-btn');
-    btn.addEventListener('click', () => toggleLayer(L.key));
-    return {
-      L, col, btn, heat: btn.querySelector('[data-heat]'), hint: btn.querySelector('[data-hint]'), avg: btn.querySelector('[data-avg]'), slot: col.querySelector('[data-det]'), detKey: null,
-      bars: [...col.querySelectorAll('.bar')].map(b => ({ el: b, v: b.querySelector('.bar-v'), glow: b.querySelector('.bar-glowclip > i'), fill: b.querySelector('.bar-fillclip > i') })),
+  /* ───────── Chemistry ───────── */
+  let chemBtns, chemCells, plateC;
+  const CHEM_ROWS = [{ group: 'Base', items: [{ key: null, name: 'No style' }, ...U.CHEMS.filter(c => c.group === 'Basic')] }, ...U.CHEM_GROUPS.filter(g => g !== 'Basic').map(g => ({ group: g, items: U.CHEMS.filter(c => c.group === g) }))];
+  function buildChem() {
+    $('chemPick').innerHTML = CHEM_ROWS.map((g, i) => `<div class="chem-g${i ? '' : ' chem-g--base'}"><h3 class="g-title">${g.group}</h3><div class="chem-g-in">${g.items.map(c =>
+      `<button type="button" class="chem" role="radio" aria-checked="false" tabindex="-1" data-chem="${c.key || ''}">${esc(c.name)}${I.use('ui-check')}</button>`).join('')}</div></div>`).join('');
+    chemBtns = [...$('chemPick').querySelectorAll('.chem')];
+    plateC = L.plate($('chemPick'));
+    const preview = (key, spoke) => {
+      const p = { ...S.p, chemStyle: key }, now = key === (S.p.chemStyle || null), c = U.CHEMS.find(x => x.key === key);
+      set({ chem: key, pre: now ? null : { p, label: c ? c.name : 'no style' } });
+      if (spoke && !now) sayResult(resOf(p), resOf(S.p), 'Previewing');
     };
-  });
-  let detT = 0;
-  function toggleLayer(key, force) {
-    const cur = S.feelOpen, next = force ? key : cur === key ? null : key;
-    if (next === cur) return;
-    clearTimeout(detT);
-    if (!S.feelRow && !RM && document.startViewTransition) {
-      feelCols.forEach(c => { c.col.style.viewTransitionName = 'fc-' + c.L.key; });
-      const clear = () => feelCols.forEach(c => { c.col.style.viewTransitionName = ''; });
-      const t = vt(() => commit({ feelOpen: next, feelDet: next }));
-      if (t) t.finished.then(clear, clear); else clear();
-      return;
-    }
-    set({ feelOpen: next, feelDet: next || S.feelDet });
-    if (!next) detT = setTimeout(() => set({ feelDet: S.feelOpen ? S.feelDet : null }), 320);
+    chemBtns.forEach((b, i) => {
+      const key = b.dataset.chem || null;
+      b.addEventListener('click', () => { set({ chem: undefined, pre: null }); if (key !== (S.p.chemStyle || null)) setP({ chemStyle: key }); });
+      // Arrows move and preview; Space or Enter applies.
+      b.addEventListener('keydown', e => rove(e, chemBtns, i));
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(key); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) preview(key, true); });
+      b.addEventListener('blur', () => set({ chem: undefined, pre: null }));
+    });
+    $('chemPick').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set({ chem: undefined, pre: null }); });
+    // Every attribute keeps its place, so two styles compare at a glance.
+    const cells = U.ALL_INPUTS.filter(x => !['heightCm', 'weight'].includes(x.id)).map(x => [CHEM_KEY[x.id] || x.id, x.id === 'baseAccel' ? 'Acceleration' : x.label]);
+    $('chemCells').innerHTML = cells.map(([k, l]) => `<div class="chem-cell" data-k="${k}" data-v="0"><dt>${esc(l)}</dt><dd></dd><dd class="c-pips" aria-hidden="true"></dd></div>`).join('');
+    chemCells = [...$('chemCells').children];
   }
-  const chipHTML = (r, c) => r.base ? `<span class="chip chip--base">${esc(c.k)} ${c.v}</span>`
-    : `<span class="chip${c.sign > 0 ? ' chip--pos' : ''}">${c.v > 0 ? '+' : '−'}${Math.abs(c.v)} ${esc(c.k)}</span>`;
-  function detailsHTML(key, res) {
-    const rows = res.rows[key].map(r => `<div class="det-row${r.base ? ' det-row--base' : ''}"><span class="det-label">${esc(r.label)}</span><span class="chips">${r.chips.map(c => chipHTML(r, c)).join('')}</span></div>`).join('');
-    const slip = key !== 'movement' ? '' : `<div class="slip"><span class="slip-h">Slipperiness · ${res.slip.total}</span>${res.slip.rows.map(r =>
-      `<div class="slip-row"><span>${esc(r.label)}</span><b>${r.base ? r.v : (r.v > 0 ? '+' : '−') + Math.abs(r.v)}</b></div>`).join('')}</div>`;
-    return `<div class="det" id="det-${key}"><p class="verdict">${esc(res.verdicts[key])}</p><div class="det-card" data-deb="md">${rows}${slip}</div></div>`;
+  function renderChem() {
+    const cur = S.p.chemStyle || null, key = S.chem !== undefined ? S.chem : cur, c = U.CHEMS.find(x => x.key === key), t = c ? E.CHEM_BOOSTS[c.key] : {};
+    const roveAt = chemBtns.includes(document.activeElement) ? document.activeElement.dataset.chem || null : cur;
+    chemBtns.forEach(b => {
+      const k = b.dataset.chem || null;
+      attr(b, 'aria-checked', k === cur); attr(b, 'tabindex', k === roveAt ? 0 : -1); b.classList.toggle('is-lit', k === key);
+      if (k === key) plateC.to(b);
+    });
+    text($('chemTitle'), c ? c.name : 'No style');
+    text($('chemSub'), key !== cur ? `Preview. ${mouse.matches ? 'Click' : 'Tap'} to apply.` : c ? `${c.group === 'Basic' ? 'Base' : c.group} style: ${c.fx.replace(/ · /g, ', ').replace(/^\w/, x => c.key === 'engine' ? x.toLowerCase() : x)}` : 'Attributes stay at their base values.');
+    chemCells.forEach(el => { const v = t[el.dataset.k] || 0; attr(el, 'data-v', v); text(el.children[1], v ? '+' + v : '0'); });
+  }
+
+  /* ───────── Feel ───────── */
+  let feelTabs, plateF, ledgerFor = null;
+  function buildFeel() {
+    $('scale').innerHTML = Object.values(TIERS).map(([t, w, r]) => `<li>${pips(t)}${w} <span>${r}</span></li>`).join('');
+    $('feelTabs').innerHTML = U.LAYERS.map((l, i) => `<button type="button" class="ftab" role="tab" id="ft-${l.key}" aria-selected="false" tabindex="-1"><span class="ftab-t">${l.title}</span><span class="ftab-n"></span></button>`).join('');
+    feelTabs = [...$('feelTabs').children];
+    plateF = L.plate($('feelTabs'), { outX: phone.matches ? 9 : 14 });
+    feelTabs.forEach((b, i) => {
+      b.addEventListener('click', () => showLayer(i));
+      b.addEventListener('keydown', e => { const j = rove(e, feelTabs, i); if (j >= 0) showLayer(j); });
+    });
+  }
+  function showLayer(i) {
+    if (i === S.layer) return;
+    const dir = Math.sign(i - S.layer);
+    set({ layer: i });
+    // Queued after the render that set() asked for, so both land in the same frame.
+    if (!L.reduced()) requestAnimationFrame(() => $('feelMain').animate([{ opacity: .35, transform: `translateY(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: OUT }));
+  }
+  const COL = { movement: { ACC: 0, SPR: 1, AGI: 2, TEN: 3 }, passing: { SP: 0, LP: 1, TB: 2, CR: 3 }, defending: { TK: 0, POS: 1, INT: 2, AER: 3, BULLY: 4, SLIDE: 5 }, shooting: { FIN: 0, PWR: 1, FNSE: 2, VOL: 3, LDR: 4, FK: 5 } };
+  const cell = (v, base) => v === null ? '<span class="lg-v" role="cell" data-s=""><span aria-hidden="true">·</span></span>' : `<span class="lg-v" role="cell" data-s="${base ? 0 : v < 0 ? '-' : '+'}">${base ? v : signed(v)}</span>`;
+  const lgRow = (label, vals, base) => `<div class="lg-row${base ? ' lg-base' : ''}" role="row"><span class="lg-l" role="rowheader">${esc(label)}</span>${vals.map(v => cell(v, base)).join('')}</div>`;
+  function ledgerRows(key, res) {
+    const n = U.LAYERS[S.layer].stats.length, blank = () => Array(n).fill(null), out = [];
+    if (key === 'movement') out.push(lgRow('Base after chemistry', [res.base.effA, res.base.effS, res.base.effG, res.base.effT, null], true));
+    let mods = 0;
+    res.rows[key].forEach(r => {
+      if (!r.chips.length) return;
+      const v = blank(); r.chips.forEach(c => { v[COL[key][c.k]] = c.v; });
+      if (!r.base) mods++;
+      out.push(lgRow(r.label, v, r.base));
+    });
+    if (!mods) out.push('<div class="lg-row" role="row"><span class="lg-l" role="cell">Nothing is changing these. The base values stand.</span></div>');
+    if (key === 'movement') {
+      out.push('<div class="lg-row lg-group" role="row"><span class="g-title lg-l" role="cell">How slipperiness adds up</span></div>');
+      res.slip.rows.forEach(r => { const v = blank(); v[4] = r.v; out.push(lgRow(r.label, v, r.base)); });
+    }
+    return out.join('');
   }
   function renderFeel(res) {
-    const layers = layersOf(res);
-    feelCols.forEach((c, li) => {
-      const L = layers[li], open = S.feelOpen === L.key, h = heat(L.avg);
-      setAttr(c.btn, 'data-on', open); setAttr(c.btn, 'aria-expanded', open);
-      setText(c.heat, h.word); setText(c.hint, open ? 'close' : 'details'); setText(c.avg, L.avg);
-      setStyle(c.col, 'grid-column', !S.feelRow && open ? '1 / -1' : 'auto');
-      L.stats.forEach((st, i) => {
-        const b = c.bars[i], bh = heat(st.value), y = `translate3d(0,${(100 - (S.ignite ? barPct(st.value) : 0)).toFixed(2)}%,0)`;
-        setText(b.v, st.value);
-        setAttr(b.el, 'aria-label', `${st.label}: ${st.value}, ${bh.word}${st.base != null ? `, base ${st.base}` : ''}`);
-        setStyle(b.fill, 'background', barFill(bh)); setStyle(b.glow, 'box-shadow', barGlow(bh));
-        setStyle(b.fill, 'transform', y); setStyle(b.glow, 'transform', y);
-      });
-      // Details: mounted while S.feelDet names this column; fades out before unmount.
-      const want = S.feelDet === L.key ? L.key + '|' + (memoKey(res)) : null;
-      if (want !== c.detKey) { c.detKey = want; c.slot.innerHTML = want ? detailsHTML(L.key, res) : ''; }
-      const det = c.slot.firstElementChild;
-      if (det) det.toggleAttribute('data-closing', !open);
+    const layers = layersOf(res), l = layers[S.layer];
+    feelTabs.forEach((b, i) => {
+      attr(b, 'aria-selected', i === S.layer); attr(b, 'tabindex', i === S.layer ? 0 : -1); num(b.lastChild, layers[i].avg);
+      if (i === S.layer) plateF.to(b);
     });
-    const tracks = !S.feelRow ? (S.mode === 'narrow' ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))')
-      : layers.map(L => S.feelOpen === L.key ? '2.8fr' : S.feelOpen ? (L.stats.length * 0.3).toFixed(2) + 'fr' : L.stats.length + 'fr').join(' ');
-    setStyle($('feelGrid'), 'grid-template-columns', tracks);
+    const main = $('feelMain');
+    attr(main, 'aria-labelledby', 'ft-' + l.key);
+    if (ledgerFor !== l.key) {
+      ledgerFor = l.key;
+      main.innerHTML = `<p class="verdict"></p><div class="ledger panel panel--carbon" role="table" aria-label="${l.title}: where each number comes from" style="--n:${l.stats.length}"><div role="rowgroup"><div class="lg-row lg-top" role="row"><span class="lg-l" role="columnheader">Result</span>${l.stats.map(st =>
+        `<span role="columnheader"><span class="full">${st.label}</span><span class="short" aria-hidden="true">${st.short}</span><span class="lg-big"></span><span class="lg-tier">${pips(1)}<span></span></span></span>`).join('')}</div></div><div role="rowgroup" data-rows></div></div>`;
+    }
+    text(main.querySelector('.verdict'), res.verdicts[l.key].replace(' — ', ': '));
+    main.querySelectorAll('.lg-top > :not(.lg-l)').forEach((el, i) => {
+      const v = l.stats[i].value, t = tier(v), tt = el.querySelector('.lg-tier');
+      num(el.querySelector('.lg-big'), v); attr(tt.firstChild, 'data-t', t[0]); text(tt.lastChild, t[1]);
+      attr(el, 'aria-label', `${l.stats[i].label} ${v}, ${t[1]}`);
+    });
+    markup(main.querySelector('[data-rows]'), ledgerRows(l.key, res));
   }
-  // Identity tag for a computeFeel result, so derived DOM rebuilds only on change.
-  let resSeq = 0;
-  const memoKey = res => res._id || (res._id = ++resSeq);
 
-  /* ═════════ 05 Compare ═════════ */
-  const SERIES = [
-    { stroke: 'var(--rad)', dash: 'none', w: 2.8, glow: true },
-    { stroke: 'var(--ink)', dash: 'none', w: 1.8 },
-    { stroke: 'var(--ink)', dash: '6 5', w: 1.8 },
-    { stroke: 'var(--mute)', dash: 'none', w: 1.8 },
-    { stroke: 'var(--mute)', dash: '2 5', w: 2 },
-    { stroke: 'var(--ink)', dash: '12 4 2 4', w: 1.6 },
-  ];
+  /* ───────── Compare ───────── */
+  // Each line keeps its colour and dash for as long as it is in the comparison.
+  const DASH = ['', '9 5', '2 4', '14 5 2 5', '5 3', '10 3 2 3 2 3'];
   const IDEAL_NAMES = [...U.ARCH_ATT, ...U.ARCH_DEF];
-  function compareSeries(res) {
-    return S.cmp.map((id, i) => {
-      let label, flat;
-      if (id === 'current') { label = S.name + ' (editing)'; flat = res.flat; }
-      else if (id.startsWith('ideal:')) { const n = id.slice(6); label = 'Ideal ' + n; flat = U.idealFlat(n); }
-      else { const e = entries.find(x => x.id === id); if (!e) return null; label = e.name; flat = entryRes(e).flat; }
-      return { id, label, flat, ...SERIES[i % SERIES.length] };
+  let plateM, cmpPicks, chartKey = '', listKey = '';
+  function toggleCmp(id) {
+    if (S.cmp.includes(id)) { const slots = { ...S.slots }; delete slots[id]; set({ cmp: S.cmp.filter(x => x !== id), slots, cmpLit: S.cmpLit === id ? null : S.cmpLit }); return true; }
+    if (S.cmp.length >= CMP_MAX) return false;
+    const used = Object.values(S.slots); let n = 0; while (used.includes(n)) n++;
+    set({ cmp: [...S.cmp, id], slots: { ...S.slots, [id]: n } });
+    return true;
+  }
+  function series() {
+    return S.cmp.map(id => {
+      const n = S.slots[id];
+      if (id === 'current') return { id, n, label: S.name, sub: 'Editing now', flat: resOf(S.p).flat, ovr: overall(resOf(S.p)) };
+      if (id.startsWith('ideal:')) {
+        const name = id.slice(6), flat = U.idealFlat(name);
+        return { id, n, label: 'Ideal ' + name, sub: U.ARCH_ATT.includes(name) ? 'Attacker profile' : 'Defender profile', flat, ovr: overall({ flat }) };
+      }
+      const e = entries.find(x => x.id === id);
+      return e && { id, n, label: e.name, sub: e.roles.join(', ') || e.group, flat: entryRes(e).flat, ovr: overall(entryRes(e)) };
     }).filter(Boolean);
   }
-  const radarAxis = (i, n, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [Math.cos(a) * r, Math.sin(a) * r]; };
-  const radarPath = (vals, r, max = 150) => vals.map((v, i) => { const d = r * Math.min(1, Math.max(0, v) / max), [x, y] = radarAxis(i, vals.length, d); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(' ') + 'Z';
-  function radarHTML(series) {
-    const R = 200, ST = U.ALL_STATS, n = ST.length;
-    const rings = [50, 85, 100, 115, 150].map(v => `<path class="radar-ring" d="${radarPath(ST.map(() => v), R)}"></path>`).join('');
-    const axes = ST.map((s, i) => {
-      const [x, y] = radarAxis(i, n, R + 18), [x2, y2] = radarAxis(i, n, R);
-      return `<line class="radar-axis" x1="0" y1="0" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"></line><text class="radar-label" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${Math.abs(x) < 6 ? 'middle' : x > 0 ? 'start' : 'end'}" dominant-baseline="middle">${s.short}</text>`;
-    }).join('');
-    const paths = series.map(s => `<path d="${radarPath(ST.map(st => s.flat[st.k]), R)}" stroke-linejoin="round" style="fill:${s.glow ? 'rgba(var(--ac),0.16)' : 'none'};stroke:${s.stroke};stroke-width:${s.w};stroke-dasharray:${s.dash};filter:${s.glow ? 'drop-shadow(0 0 6px rgba(var(--ac),.5))' : 'none'}"></path>`).join('');
-    return `<div class="radar-wrap"><div class="radar-disc" aria-hidden="true" data-deb="lg"></div><svg class="radar" role="img" aria-label="${esc('Radar of 21 feel stats for ' + series.map(x => x.label).join(', '))}" viewBox="-280 -280 560 560">${rings}${axes}${paths}</svg></div>`;
-  }
-  function barsHTML(series) {
-    const cols = `minmax(90px,130px) repeat(${Math.max(1, series.length)}, minmax(0,1fr))`;
-    return `<div class="btables">${U.LAYERS.map(L => `<div class="btable" role="table" aria-label="${L.title}"><span role="rowgroup"><span role="row" style="display:block"><span role="columnheader" class="caps">${L.title}</span></span></span><span role="rowgroup" class="btable-rows">${L.stats.map(st =>
-      `<span role="row" class="brow" style="grid-template-columns:${cols}" data-k="${st.k}"><span role="rowheader" class="brow-h">${st.label}</span>${series.map(() => `<span role="cell" class="bcell"><span class="bcell-v"></span><span class="bcell-track" aria-hidden="true" data-deb="sm"><i class="bcell-fill"></i></span></span>`).join('')}</span>`).join('')}</span></div>`).join('')}</div>`;
-  }
-  function fillBars(series) {
-    $('chart').querySelectorAll('.brow').forEach(row => {
-      const vals = series.map(s => s.flat[row.dataset.k]), best = Math.max(...vals);
-      [...row.querySelectorAll('.bcell')].forEach((cell, i) => {
-        cell.classList.toggle('is-best', vals[i] === best && series.length > 1);
-        setText(cell.firstElementChild, vals[i]);
-        setStyle(cell.querySelector('.bcell-fill'), 'transform', `scaleX(${(barPct(vals[i]) / 100).toFixed(3)})`);
-      });
+  const line = n => `<svg class="cmp-line" viewBox="0 0 36 12" aria-hidden="true"><path d="M1 6h34" fill="none" stroke-width="3" style="stroke:var(--s${n})" stroke-dasharray="${DASH[n]}"/></svg>`;
+  function buildCompare() {
+    cmpPicks = picks($('cmpView'), [{ key: 'radar', label: 'Radar' }, { key: 'bars', label: 'Bars' }], () => S.cmpView, k => set({ cmpView: k, axis: null }));
+    plateM = L.plate($('cmpList'), { outX: 10 });
+    follow(plateM, $('cmpList'), '.cmp', el => set({ cmpLit: el.dataset.cmp }));
+    $('cmpList').addEventListener('click', e => {
+      const rm = e.target.closest('[data-rm]'), li = e.target.closest('.cmp');
+      if (rm) { const s = series().find(x => x.id === rm.dataset.rm); toggleCmp(rm.dataset.rm); if (s) announce(`${s.label} removed from the comparison`); }
+      else if (li) set({ cmpLit: li.dataset.cmp });
     });
+    $('cmpAdd').addEventListener('click', () => { if (S.cmp.length < CMP_MAX) openPick(); else announce('Six is the most. Remove one to add another.'); });
+    const chart = $('chart'), axisAt = e => { const h = e.target.closest('[data-axis]'); return h ? +h.dataset.axis : null; };
+    chart.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') { const a = axisAt(e); if (a !== S.axis) set({ axis: a }); } });
+    chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set({ axis: null }); });
+    chart.addEventListener('click', e => { if (!mouse.matches) { const a = axisAt(e); set({ axis: a === S.axis ? null : a }); } });
+    chart.addEventListener('click', e => { if (e.target.closest('[data-add]')) openPick(); });
   }
-  const renderCmpView = makeSeg($('cmpView'), [{ key: 'radar', label: 'Radar' }, { key: 'bars', label: 'Bars' }], () => S.cmpView, k => set({ cmpView: k }));
-  $('cmpAdd').addEventListener('change', e => { const v = e.target.value; if (v) set({ cmp: [...S.cmp, v].slice(0, 6) }); });
-  const legendEl = document.querySelector('.legend');
-  legendEl.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) set({ cmp: S.cmp.filter(c => c !== b.dataset.rm) }); });
-  let cmpSig = { add: null, legend: null, chart: null, shape: null };
-  function renderCompare(res) {
-    const series = compareSeries(res), full = S.cmp.length >= 6;
-    setText($('cmpCount'), series.length);
-    // Add-to-compare menu
-    const avail = entries.filter(e => !S.cmp.includes(e.id));
-    const addSig = [S.cmp.join(), S.name, entries.length, full].join('|');
-    if (addSig !== cmpSig.add) {
-      cmpSig.add = addSig;
-      const sel = $('cmpAdd');
-      sel.innerHTML = `<option value="">${full ? 'Six slots full' : 'Add to compare…'}</option>` +
-        (S.cmp.includes('current') ? '' : `<option value="current">${esc(S.name)} (editing)</option>`) +
-        `<optgroup label="Ideal profiles">${IDEAL_NAMES.filter(a => !S.cmp.includes('ideal:' + a)).map(a => `<option value="ideal:${esc(a)}">Ideal ${esc(a)}</option>`).join('')}</optgroup>` +
-        `<optgroup label="Saved players">${avail.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</optgroup>`;
-      sel.value = ''; sel.disabled = full;
+  const spoke = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / U.ALL_STATS.length; return [Math.cos(a) * r, Math.sin(a) * r]; };
+  const xy = p => p.map(v => v.toFixed(1)).join(' ');
+  const web = (vals, R) => vals.map((v, i) => (i ? 'L' : 'M') + xy(spoke(i, R * cl(v, 0, 150) / 150))).join('') + 'Z';
+  function radarHTML(ss) {
+    const R = 200, ST = U.ALL_STATS, me = ss.find(s => s.id === 'current') || ss[0];
+    return `<svg class="radar" role="img" viewBox="-268 -232 536 462" aria-label="${esc(`Radar of 21 feel stats for ${ss.map(s => s.label).join(', ')}. Switch to Bars to read every number.`)}">` +
+      `<path class="radar-fill" d="${web(ST.map(s => me.flat[s.k]), R)}"/>` +
+      ST.map((s, i) => `<path class="radar-axis" data-ax="${i}" d="M0 0L${xy(spoke(i, R))}"/>`).join('') +
+      [50, 85, 100, 115, 150].map(v => `<path class="radar-ring${v > 50 && v < 150 ? ' radar-ring--t' : ''}" d="${web(ST.map(() => v), R)}"/>`).join('') +
+      ss.map(s => `<path class="radar-s" data-s="${esc(s.id)}" d="${web(ST.map(st => s.flat[st.k]), R)}" style="stroke:var(--s${s.n})" stroke-dasharray="${DASH[s.n]}"/>`).join('') +
+      [85, 100, 115].map(v => `<text class="radar-tick" x="4" y="${(-R * v / 150 + 4).toFixed(1)}">${v}</text>`).join('') +
+      ST.map((s, i) => { const [x, y] = spoke(i, R + 14); return `<text class="radar-label" data-ax="${i}" x="${x.toFixed(1)}" y="${(y + (y > 100 ? 6 : 0)).toFixed(1)}" text-anchor="${Math.abs(x) < 8 ? 'middle' : x > 0 ? 'start' : 'end'}" dominant-baseline="middle">${s.short}</text>`; }).join('') +
+      ST.map((s, i) => `<path data-axis="${i}" d="M0 0L${xy(spoke(i - .5, R + 62))}L${xy(spoke(i + .5, R + 62))}Z" fill="none" pointer-events="all"/>`).join('') + '</svg>';
+  }
+  function barsHTML(ss) {
+    const cols = `grid-template-columns:minmax(0,${ss.length > 3 ? 7 : 8.5}rem) repeat(${ss.length},minmax(0,1fr))`;
+    return `<div class="bt panel panel--carbon">${U.LAYERS.map(l => `<div role="table" aria-label="${l.title}"><div role="rowgroup"><div class="bt-top" role="row" style="${cols}"><span class="g-title" role="columnheader">${l.title}</span>${ss.map(s => `<span class="bt-who" role="columnheader">${line(s.n)}<span>${esc(s.label)}</span></span>`).join('')}</div></div><div role="rowgroup">${l.stats.map(st =>
+      `<div class="bt-row" role="row" style="${cols}" data-k="${st.k}"><span class="bt-h" role="rowheader">${st.label}</span>${ss.map(s => `<span class="bt-c" role="cell"><span class="bt-n"></span><span class="bt-bar" aria-hidden="true"><b style="background:var(--s${s.n});transform:scaleX(0)"></b></span></span>`).join('')}</div>`).join('')}</div></div>`).join('')}</div>`;
+  }
+  const fillBars = ss => $('chart').querySelectorAll('.bt-row').forEach(row => {
+    const vals = ss.map(s => s.flat[row.dataset.k]), best = Math.max(...vals);
+    row.querySelectorAll('.bt-c').forEach((c, i) => { c.classList.toggle('is-best', ss.length > 1 && vals[i] === best); num(c.firstChild, vals[i]); lit(c.lastChild.firstChild, vals[i] / E.BAR_VISUAL_MAX); });
+  });
+  function renderCompare() {
+    const ss = series(), full = S.cmp.length >= CMP_MAX, chart = $('chart'), box = $('cmpList');
+    cmpPicks();
+    text($('cmpCount'), ss.length);
+    const lk = ss.map(s => [s.id, s.label, s.sub, s.n].join('~')).join('|');
+    if (lk !== listKey) {
+      listKey = lk;
+      const back = keepFocus(box, 'rm', $('cmpAdd'));
+      box.querySelectorAll('li').forEach(li => li.remove());
+      box.insertAdjacentHTML('beforeend', ss.map(s => `<li class="cmp" data-cmp="${esc(s.id)}">${line(s.n)}<span class="cmp-nm" title="${esc(s.label)}">${esc(s.label)}<small>${esc(s.sub)}</small></span><span class="cmp-v"></span><button type="button" class="icon-btn" data-rm="${esc(s.id)}" aria-label="${esc(`Remove ${s.label} from the comparison`)}">${I.use('ui-close')}</button></li>`).join(''));
+      back(); plateM.refresh();
     }
-    // Legend
-    const legSig = series.map(s => s.id + s.label).join('|');
-    if (legSig !== cmpSig.legend) {
-      cmpSig.legend = legSig;
-      const refocus = focusKey(legendEl, ['rm'], $('cmpAdd'));
-      legendEl.querySelectorAll('li:not(.legend-hint)').forEach(li => li.remove());
-      legendEl.insertAdjacentHTML('afterbegin', series.map(s => `<li><svg class="legend-line" aria-hidden="true" width="34" height="12" viewBox="0 0 34 12"><line x1="2" y1="6" x2="32" y2="6" stroke-linecap="round" style="stroke:${s.stroke};stroke-width:${s.w};stroke-dasharray:${s.dash};filter:${s.glow ? 'drop-shadow(0 0 5px rgba(var(--ac),.5))' : 'none'}"></line></svg><span class="legend-name">${esc(s.label)}</span><button type="button" class="round-btn" data-m="sm" data-rm="${esc(s.id)}" aria-label="${esc('Remove ' + s.label + ' from compare')}">${L_FACE}<svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></li>`).join(''));
-      refocus();
-      setText($('cmpHint'), series.length ? (series.length < 2 ? 'Add a second player or an ideal profile.' : '') : 'Nothing to compare yet.');
+    const st = S.axis === null ? null : U.ALL_STATS[S.axis], litId = ss.some(s => s.id === S.cmpLit) ? S.cmpLit : ss.length > 1 && !st ? ss[0].id : null;
+    [...box.querySelectorAll('.cmp')].forEach((li, i) => { num(li.querySelector('.cmp-v'), st ? ss[i].flat[st.k] : ss[i].ovr); if (li.dataset.cmp === litId) plateM.to(li); });
+    if (!litId) plateM.to(null);
+    text($('cmpHint'), !ss.length ? '' : st ? `Showing ${st.label.toLowerCase()}` : ss.length === 1 ? 'Add a player or an ideal profile to measure against.' : S.cmpView === 'radar' ? phone.matches ? 'Showing overall. Tap a stat to read it.' : `Showing overall. ${mouse.matches ? 'Point at' : 'Tap'} a stat on the radar to read it.` : 'Showing overall. The best figure in each row is brightest.');
+    markup($('cmpAdd'), full ? 'Six players is the limit' : I.use('ui-plus') + 'Add players');
+    attr($('cmpAdd'), 'aria-disabled', full); $('cmpAdd').hidden = !ss.length;
+    chart.toggleAttribute('data-many', ss.length > 3);
+    const vals = ss.map(s => s.id + s.n + U.ALL_STATS.map(x => s.flat[x.k]).join()).join('|'), names = ss.map(s => s.label).join('|');
+    const key = !ss.length ? 'none' : S.cmpView === 'radar' ? 'radar' + vals + names : 'bars' + lk;
+    if (key !== chartKey) {
+      const before = new Set([...chart.querySelectorAll('.radar-s')].map(p => p.dataset.s));
+      chartKey = key;
+      chart.innerHTML = !ss.length ? `<div class="empty"><h3>Nothing to compare yet</h3><p>Put up to six side by side: the player you're building, anyone you've saved, or an ideal profile.</p><button class="btn btn--go" type="button" data-add>Add players</button></div>` : S.cmpView === 'radar' ? radarHTML(ss) : barsHTML(ss);
+      if (S.cmpView === 'radar' && !L.reduced()) chart.querySelectorAll('.radar-s').forEach(p => { if (!before.has(p.dataset.s)) p.animate([{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: OUT }); });
+      if (S.cmpView === 'bars') void chart.offsetWidth;
     }
-    // Chart: radar rebuilds on any change; bars keep their cells so fills animate.
-    const valSig = series.map(s => s.id + ':' + U.ALL_STATS.map(st => s.flat[st.k]).join(',')).join('|');
-    if (S.cmpView === 'radar') {
-      const sig = 'radar|' + S.theme + '|' + valSig + '|' + legSig;
-      if (sig !== cmpSig.chart) { cmpSig.chart = sig; cmpSig.shape = null; $('chart').innerHTML = radarHTML(series); }
-    } else {
-      const shape = 'bars|' + series.map(s => s.id).join('|');
-      if (shape !== cmpSig.shape) { cmpSig.shape = shape; cmpSig.chart = null; $('chart').innerHTML = barsHTML(series); requestAnimationFrame(() => fillBars(series)); }
-      else if (valSig !== cmpSig.chart) fillBars(series);
-      cmpSig.chart = valSig;
+    if (S.cmpView === 'bars') fillBars(ss);
+    else {
+      chart.querySelectorAll('[data-ax]').forEach(el => el.classList.toggle('is-lit', +el.dataset.ax === S.axis));
+      chart.querySelectorAll('.radar-s').forEach(p => { const w = ss.length > 1 && p.dataset.s === litId ? 4 : 2.25; if (p.style.strokeWidth !== String(w)) p.style.strokeWidth = w; });
     }
-    renderCmpView();
   }
 
-  /* ═════════ 06 Squad ═════════ */
-  const roleList = [{ key: '', label: 'All' }, ...U.ROLES.map(r => ({ key: r, label: r }))];
-  const renderRoleSeg = makeSeg($('roleFilter'), roleList, () => S.filt.role, k => set({ filt: { ...S.filt, role: k } }));
-  $('archFilter').innerHTML = '<option value="">All archetypes</option>' + U.ARCH_ATT.map(a => `<option value="${a}">Attacker · ${a}</option>`).join('') + U.ARCH_DEF.map(a => `<option value="${a}">Defender · ${a}</option>`).join('');
-  $('archFilter').addEventListener('change', e => set({ filt: { ...S.filt, arch: e.target.value } }));
-  const FILTER_SW = [['Primary only', 'primaryOnly'], ['Exclude secondary', 'exclSecondary']];
-  $('sqFilters').insertAdjacentHTML('beforeend', FILTER_SW.map(([label]) => `<span class="sw-row">${switchHTML(label)}<span aria-hidden="true">${label}</span></span>`).join(''));
-  const filterSws = [...$('sqFilters').querySelectorAll('.sw')].map((b, i) => {
-    const key = FILTER_SW[i][1];
-    b.addEventListener('click', () => set({ filt: { ...S.filt, [key]: !S.filt[key] } }));
-    return { b, key };
-  });
-  function filterSquad(all, f) {
-    return all.filter(e => {
-      if (f.role && !(e.roles || []).includes(f.role)) return false;
-      if (f.arch) {
-        if (f.primaryOnly) return e.arch1 === f.arch && !e.arch2;
-        if (f.exclSecondary) return e.arch1 === f.arch;
-        return e.arch1 === f.arch || e.arch2 === f.arch;
-      }
-      return true;
+  /* The picker: one column, the row in focus grows, the rest recede. */
+  let platePk, pickKinds, pickKey = '', pkLit = null;
+  function buildPick() {
+    pickKinds = picks($('pickKind'), [{ key: 'saved', label: 'Saved players' }, { key: 'ideal', label: 'Ideal profiles' }], () => S.pick.kind, k => { pkLit = null; S.pick.kind = k; renderPick(); });
+    platePk = L.plate($('pickList'), { outX: 0 });
+    $('pickFind').addEventListener('input', e => { S.pick.find = e.target.value; pkLit = null; renderPick(); });
+    const light = el => { pkLit = el.dataset.pk; $('pickList').querySelectorAll('.pk').forEach(b => { b.classList.toggle('is-lit', b === el); attr(b, 'tabindex', b === el ? 0 : -1); }); platePk.to(el); };
+    follow(platePk, $('pickList'), '.pk', light);
+    $('pickList').addEventListener('keydown', e => { const all = [...$('pickList').querySelectorAll('.pk')], i = all.indexOf(e.target); if (i >= 0) rove(e, all, i, 'only'); });
+    $('pickList').addEventListener('click', e => {
+      if (e.target.closest('[data-clear]')) { $('pickFind').value = S.pick.find = ''; renderPick(); $('pickFind').focus(); return; }
+      const b = e.target.closest('.pk'); if (!b) return;
+      light(b);
+      if (!toggleCmp(b.dataset.pk)) { $('pickCount').textContent = ''; }
+      renderPick();
     });
   }
-  $('cards').addEventListener('click', e => {
-    const load = e.target.closest('[data-load]'), cmp = e.target.closest('[data-cmpid]');
-    if (cmp) { const id = cmp.dataset.cmpid; set({ cmp: S.cmp.includes(id) ? S.cmp.filter(x => x !== id) : [...S.cmp, id].slice(0, 6) }); }
-    else if (load) { const en = entries.find(x => x.id === load.dataset.load); if (en) loadPlayer(en, load); }
-  });
-  // Save form
-  $('formRoles').innerHTML = U.ROLES.map(r => `<button type="button" class="pill pill--tog" data-m="sm" data-hov data-on="false" aria-pressed="false" data-role="${r}">${L_FACE}<span>${r}</span></button>`).join('');
-  const roleTogs = [...$('formRoles').children];
-  roleTogs.forEach(b => b.addEventListener('click', () => {
-    const r = b.dataset.role, roles = S.form.roles.includes(r) ? S.form.roles.filter(x => x !== r) : [...S.form.roles, r];
-    set({ form: { ...S.form, roles } });
-  }));
-  $('formArch').innerHTML = [['Attacker archetypes', U.ARCH_ATT], ['Defender archetypes', U.ARCH_DEF]].map(([label, list]) =>
-    `<div class="toggles" role="group" aria-label="${label}">${list.map(a => `<button type="button" class="pill pill--tog" data-m="sm" data-hov data-on="false" aria-pressed="false" data-arch="${a}">${L_FACE}<span>${a}</span><span class="rank mute"></span></button>`).join('')}</div>`).join('');
-  const archTogs = [...$('formArch').querySelectorAll('[data-arch]')];
-  archTogs.forEach(b => b.addEventListener('click', () => {
-    const a = b.dataset.arch; let ar = S.form.arch;
-    ar = ar.includes(a) ? ar.filter(x => x !== a) : ar.length < 2 ? [...ar, a] : [ar[0], a];
-    set({ form: { ...S.form, arch: ar } });
-  }));
-  $('nameInput').addEventListener('input', e => { set({ name: e.target.value }); saveDraft(); });
-  $('folderSel').addEventListener('change', e => set({ form: { ...S.form, folder: e.target.value } }));
-  $('newFolderInput').addEventListener('input', e => { S.form = { ...S.form, newFolder: e.target.value }; });
-  $('saveForm').addEventListener('submit', onSave);
-  $('exportBtn').addEventListener('click', onExport);
-  $('importBtn').addEventListener('click', () => $('fileInput').click());
-  $('fileInput').addEventListener('change', onFile);
+  function renderPick() {
+    pickKinds();
+    const find = S.pick.find.trim().toLowerCase(), full = S.cmp.length >= CMP_MAX;
+    const all = S.pick.kind === 'ideal' ? IDEAL_NAMES.map(n => ({ id: 'ideal:' + n, name: n, meta: U.ARCH_ATT.includes(n) ? 'Attacker' : 'Defender' }))
+      : [{ id: 'current', name: S.name, meta: 'Editing now' }, ...entries.map(e => ({ id: e.id, name: e.name, meta: String(overall(entryRes(e))) }))];
+    const list = all.filter(x => x.name.toLowerCase().includes(find)), box = $('pickList'), key = S.pick.kind + find + list.map(x => x.id + x.name).join('|');
+    if (key !== pickKey) {
+      pickKey = key;
+      box.querySelectorAll('li').forEach(li => li.remove());
+      box.insertAdjacentHTML('beforeend', list.length ? list.map(x => `<li><button type="button" class="pk" data-pk="${esc(x.id)}" tabindex="-1"><span class="pk-n">${esc(x.name)}</span><span class="pk-m">${esc(x.meta)}</span><span data-i></span></button></li>`).join('')
+        : `<li class="empty"><h3>No match for “${esc(S.pick.find.trim())}”</h3><p>Check the spelling, or look under ${S.pick.kind === 'ideal' ? 'Saved players' : 'Ideal profiles'}.</p><button type="button" class="btn btn--alt" data-clear>Clear search</button></li>`);
+      box.scrollTop = 0;
+    }
+    if (!list.some(x => x.id === pkLit)) pkLit = list.length ? list[0].id : null;
+    box.querySelectorAll('.pk').forEach(b => {
+      const on = S.cmp.includes(b.dataset.pk), at = b.dataset.pk === pkLit;
+      attr(b, 'aria-pressed', on); attr(b, 'aria-disabled', !on && full); attr(b, 'tabindex', at ? 0 : -1); b.classList.toggle('is-lit', at);
+      markup(b.lastChild, I.use(on ? 'ui-check' : 'ui-plus'));
+      if (at) platePk.to(b);
+    });
+    if (!pkLit) platePk.to(null);
+    text($('pickCount'), full ? `${CMP_MAX} of ${CMP_MAX} selected. Remove one to add another.` : `${S.cmp.length} of ${CMP_MAX} selected`);
+  }
+  function openPick() { S.pick = { kind: 'saved', find: '' }; $('pickFind').value = ''; pkLit = null; pickKey = ''; openScene($('pickScene')); renderPick(); if (mouse.matches) $('pickFind').focus(); else $('pickList').focus(); }
 
-  let sqSig = null, folderSig = null;
+  /* ───────── Squad ───────── */
+  let roleFilter, plateQ, sqLit = null, sqKey = '';
+  const filterSquad = (all, f) => all.filter(e => {
+    if (f.role && !e.roles.includes(f.role)) return false;
+    if (!f.arch) return true;
+    if (f.primaryOnly) return e.arch1 === f.arch && !e.arch2;
+    if (f.exclSecondary) return e.arch1 === f.arch;
+    return e.arch1 === f.arch || e.arch2 === f.arch;
+  });
+  const clearFilters = () => { set({ filt: { role: '', arch: '', primaryOnly: false, exclSecondary: false } }); };
+  function buildSquad() {
+    roleFilter = picks($('roleFilter'), [{ key: '', label: 'All' }, ...U.ROLES.map(r => ({ key: r, label: r }))], () => S.filt.role, k => set({ filt: { ...S.filt, role: k } }));
+    $('archFilter').innerHTML = '<option value="">All archetypes</option>' + [['Attackers', U.ARCH_ATT], ['Defenders', U.ARCH_DEF]].map(([l, a]) => `<optgroup label="${l}">${a.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
+    $('archFilter').addEventListener('change', e => set({ filt: { ...S.filt, arch: e.target.value } }));
+    document.querySelectorAll('[data-filt]').forEach(b => b.addEventListener('click', () => set({ filt: { ...S.filt, [b.dataset.filt]: !S.filt[b.dataset.filt] } })));
+    $('sqHead').innerHTML = `<span>Overall</span><span>Name</span><span>Position</span><span>Archetype</span>${U.LAYERS.map(l => `<span>${l.title}</span>`).join('')}<span></span>`;
+    $('exportBtn').innerHTML = I.use('ui-export') + 'Export'; $('importBtn').innerHTML = I.use('ui-import') + 'Import';
+    $('exportBtn').addEventListener('click', onExport);
+    $('importBtn').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', onFile);
+    plateQ = L.plate($('cards'));
+    follow(plateQ, $('cards'), '.sq', el => { sqLit = el.dataset.sq; plateQ.to(el); });
+    $('cards').addEventListener('click', e => {
+      const c = e.target.closest('[data-cmpid]'), l = e.target.closest('[data-load]');
+      if (c) {
+        const en = entries.find(x => x.id === c.dataset.cmpid), was = S.cmp.includes(en.id);
+        if (toggleCmp(en.id)) say(`${was ? 'Removed from' : 'Added to'} compare: ${en.name}`); else say('Compare is full. Remove one first.');
+      } else if (l) { const en = entries.find(x => x.id === l.dataset.load); if (en) loadPlayer(en); }
+    });
+    $('sqEmpty').addEventListener('click', e => {
+      if (e.target.closest('[data-clear]')) { clearFilters(); $('roleFilter').firstChild.focus(); }
+      if (e.target.closest('[data-import]')) $('fileInput').click();
+    });
+    $('ioError').addEventListener('click', e => { if (e.target.closest('[data-import]')) $('fileInput').click(); });
+  }
   function renderSquad() {
-    const filtered = filterSquad(entries, S.filt);
-    setText($('squadCount'), entries.length);
-    renderRoleSeg();
-    filterSws.forEach(w => setAttr(w.b, 'aria-checked', !!S.filt[w.key]));
-    if ($('archFilter').value !== S.filt.arch) $('archFilter').value = S.filt.arch;
-    const rows = filtered.map(e => {
-      const res = entryRes(e), o = overall(res), inCmp = S.cmp.includes(e.id);
-      return { e, o, inCmp, cur: S.fromId === e.id, meta: [(e.roles || []).join(' · '), [e.arch1, e.arch2].filter(Boolean).join(' / ')].filter(Boolean).join(' — ') || e.group };
-    });
-    const sig = rows.map(r => [r.e.id, r.e.name, r.meta, r.o, r.inCmp, r.cur].join(':')).join('|') + '|' + (S.cmp.length >= 6);
-    if (sig !== sqSig) {
-      sqSig = sig;
-      const refocus = focusKey($('cards'), ['cmpid', 'load']);
-      $('cards').innerHTML = rows.map(r => {
-        const dis = !r.inCmp && S.cmp.length >= 6;
-        return `<li><button type="button" class="card" data-m="sm" data-on="${r.cur}" data-load="${esc(r.e.id)}" aria-label="${esc(`Load ${r.e.name}, overall ${r.o}`)}">${L_FACE}<span class="card-name" data-name>${esc(r.e.name)}</span><span class="card-meta mute">${esc(r.meta)}</span><span class="card-ovr-row"><span class="card-ovr" data-ovr>${r.o}</span><span class="card-heat mute">${heat(r.o).word}</span></span></button>` +
-          `<button type="button" class="card-cmp" data-m="sm" data-hov data-on="${r.inCmp}" aria-pressed="${r.inCmp}" aria-label="${esc((r.inCmp ? 'Remove ' : 'Add ') + r.e.name + (r.inCmp ? ' from compare' : ' to compare'))}" data-cmpid="${esc(r.e.id)}" title="Compare"${dis ? ' disabled' : ''}>${L_FACE}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${r.inCmp ? CHECK : PLUS}"></path></svg></button></li>`;
-      }).join('');
-      refocus();
+    const f = S.filt, list = filterSquad(entries, f), n = entries.length, full = S.cmp.length >= CMP_MAX, box = $('cards'), edited = !sameState(S.p, S.ref);
+    roleFilter();
+    if ($('archFilter').value !== f.arch) $('archFilter').value = f.arch;
+    document.querySelectorAll('[data-filt]').forEach(b => attr(b, 'aria-checked', f[b.dataset.filt]));
+    text($('sqHint'), (f.primaryOnly || f.exclSecondary) && !f.arch ? 'Pick an archetype to use this.' : '');
+    text($('squadCount'), list.length); text($('squadWord'), list.length === n ? (n === 1 ? 'player' : 'players') : `of ${n} players`);
+    $('sqHead').hidden = box.hidden = !list.length;
+    $('sqEmpty').hidden = !!list.length;
+    if (!list.length) markup($('sqEmpty'), n ? '<h3>No players match these filters</h3><p>Try another position, or clear the filters to see everyone.</p><button type="button" class="btn btn--go" data-clear>Clear all filters</button>'
+      : '<h3>No players saved yet</h3><p>Save the player you\'re building and they\'ll be here next time, or bring in a saves file you exported earlier.</p><div class="empty-acts"><button type="button" class="btn btn--go" data-save>Save player</button><button type="button" class="btn btn--alt" data-import>Import a file</button></div>');
+    const key = list.map(e => e.id + e.name + e.roles + e.arch1 + e.arch2 + overall(entryRes(e)) + S.cmp.includes(e.id)).join('|') + S.srcId + edited + full;
+    if (key !== sqKey) {
+      sqKey = key;
+      const a = keepFocus(box, 'cmpid'), b = keepFocus(box, 'load');
+      box.querySelectorAll('li').forEach(li => li.remove());
+      box.insertAdjacentHTML('beforeend', list.map(e => {
+        const res = entryRes(e), o = overall(res), on = S.cmp.includes(e.id), cur = e.id === S.srcId, arch = [e.arch1, e.arch2].filter(Boolean).join(', ');
+        return `<li class="sq" data-sq="${esc(e.id)}"><button type="button" class="sq-load" data-load="${esc(e.id)}" aria-label="${esc(`Load ${e.name}, overall ${o}${cur ? edited ? ', loaded and edited' : ', loaded now' : ''}`)}"></button>` +
+          `<span class="sq-ovr">${o}</span><span class="sq-n" title="${esc(e.name)}"><b>${esc(e.name)}</b>${cur ? `<span class="sq-load-tag">${edited ? 'Edited' : 'Loaded'}</span>` : ''}</span>` +
+          `<span class="sq-meta sq-meta--r">${esc(e.roles.join(', ') || e.group)}${arch ? `<i>, ${esc(arch)}</i>` : ''}</span><span class="sq-meta sq-meta--a">${esc(arch) || 'None set'}</span>` +
+          layersOf(res).map(l => `<span class="sq-l">${l.avg}${pips(tier(l.avg)[0])}</span>`).join('') +
+          `<button type="button" class="icon-btn" data-cmpid="${esc(e.id)}" aria-pressed="${on}" aria-disabled="${!on && full}" aria-label="${esc(`${on ? 'Remove' : 'Add'} ${e.name} ${on ? 'from' : 'to'} compare`)}" title="${on ? 'Remove from compare' : full ? 'Compare is full' : 'Add to compare'}">${I.use(on ? 'ui-check' : 'ui-plus')}</button></li>`;
+      }).join(''));
+      a(); b();
+      if (!list.some(e => e.id === sqLit)) sqLit = list.some(e => e.id === S.srcId) ? S.srcId : list.length ? list[0].id : null;
+      plateQ.to(sqLit ? [...box.querySelectorAll('.sq')].find(li => li.dataset.sq === sqLit) : null, true);
     }
-    setText($('sqCount'), filtered.length ? `${filtered.length} shown · select a card to load it` : 'No saved players match these filters.');
-    // Form
-    const ni = $('nameInput');
-    if (document.activeElement !== ni && ni.value !== S.name) ni.value = S.name;
-    const folders = [...new Set(['My saves', ...userFolders.map(f => f.name), ...seedFolders.map(f => f.name)].filter(Boolean))];
-    if (S.form.folder !== '__new' && !folders.includes(S.form.folder)) folders.push(S.form.folder);
-    const fsig = folders.join('|');
-    if (fsig !== folderSig) { folderSig = fsig; $('folderSel').innerHTML = folders.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('') + '<option value="__new">New folder…</option>'; }
-    if ($('folderSel').value !== S.form.folder) $('folderSel').value = S.form.folder;
-    $('newFolderField').hidden = S.form.folder !== '__new';
-    roleTogs.forEach(b => { const on = S.form.roles.includes(b.dataset.role); setAttr(b, 'data-on', on); setAttr(b, 'aria-pressed', on); });
-    archTogs.forEach(b => {
-      const a = b.dataset.arch, i = S.form.arch.indexOf(a);
-      setAttr(b, 'data-on', i >= 0); setAttr(b, 'aria-pressed', i >= 0);
-      setAttr(b, 'aria-label', a + (i === 0 ? ', primary' : i === 1 ? ', secondary' : ''));
-      setText(b.querySelector('.rank'), i === 0 ? '1st' : i === 1 ? '2nd' : '');
-    });
-    setText($('flash'), S.flash);
   }
-  let flashT = 0;
-  function flashMsg(m) { clearTimeout(flashT); set({ flash: m }); flashT = setTimeout(() => set({ flash: '' }), 3200); }
-  const pickState = p => { const s = {}; Object.keys(E.DEFAULTS).forEach(k => { s[k] = p[k]; }); s.activePS = [...(p.activePS || [])]; return s; };
-  function onSave(e) {
-    e.preventDefault();
-    const name = (S.name || '').trim() || 'Untitled';
-    const folderName = S.form.folder === '__new' ? (S.form.newFolder.trim() || 'My saves') : S.form.folder;
-    // Re-saving the loaded player (same name, same top folder) updates it where it lives, subfolders included.
-    const src = entries.find(x => x.id === S.srcId);
-    const path = src && src.group === folderName && src.name.toLowerCase() === name.toLowerCase() ? src.path : [folderName];
-    let folder = null, list = userFolders;
-    path.forEach(n => {
-      folder = list.find(f => f.name === n);
-      if (!folder) { folder = { id: genId(), name: n, open: true, players: [], subfolders: [] }; list.push(folder); }
-      list = folder.subfolders;
-    });
-    const state = pickState(S.p), i = folder.players.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
-    const entry = {
-      name, roles: [...S.form.roles], archetypePrimary: S.form.arch[0] || '', archetypeSecondary: S.form.arch[1] || '',
-      state, ...E.computeFeel(state).flat, colorTags: i >= 0 ? (folder.players[i].colorTags || []) : [],
-    };
-    if (i >= 0) folder.players[i] = entry; else folder.players.push(entry);
-    persistUser(); rebuildEntries();
-    set({ name, fromId: 'e:' + (path.join('/') + '/' + name).toLowerCase(), srcId: 'e:' + (path.join('/') + '/' + name).toLowerCase(), form: { ...S.form, folder: folderName, newFolder: '' } });
-    $('newFolderInput').value = '';
-    flashMsg('Saved to ' + folderName);
+  const formFrom = e => ({ folder: e.group, newFolder: '', roles: [...e.roles], arch: [e.arch1, e.arch2].filter(Boolean) });
+  function loadPlayer(e) {
+    const p = fullState(e.state);
+    set({ p, ref: p, name: e.name, srcId: e.id, raw: {}, pre: null, form: formFrom(e) });
+    sqLit = e.id; saveDraft(); say(`Loaded ${e.name}`);
   }
+
   function onExport() {
-    const folders = sanitize(clone(seedFolders));
+    const folders = clone(seedFolders);
     mergeFolders(folders, clone(userFolders));
     const stamp = fs => fs.forEach(f => { f.players.forEach(p => Object.assign(p, E.computeFeel(p.state || {}).flat)); stamp(f.subfolders); });
     stamp(folders);
-    const text = '// FC26 Calculator — Squad saves. Re-import via the "Import Saves" button.\nwindow.SQUAD_SAVES = ' + JSON.stringify({ folders }, null, 2) + ';\n';
+    const body = '// EA FC27 True Player Physics: squad saves. Bring them back with Import on the Squad view.\nwindow.SQUAD_SAVES = ' + JSON.stringify({ folders }, null, 2) + ';\n';
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+    a.href = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }));
     a.download = 'Squad_saves.js'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say(`Exported ${plural(countPlayers(folders), 'player')}`);
   }
   async function onFile(e) {
     const f = e.target.files && e.target.files[0]; if (!f) return;
+    const err = $('ioError');
     try {
-      const text = await f.text(), a = text.indexOf('{'), b = text.lastIndexOf('}');
-      if (a < 0 || b < a) throw new Error('No saves found in file');
-      const data = JSON.parse(text.slice(a, b + 1));
-      if (!Array.isArray(data.folders)) throw new Error('No folders');
+      const t = await f.text(), a = t.indexOf('{'), b = t.lastIndexOf('}');
+      if (a < 0 || b < a) throw new Error('no data');
+      const data = JSON.parse(t.slice(a, b + 1));
+      if (!Array.isArray(data.folders)) throw new Error('no folders');
       const next = clone(userFolders), n = mergeFolders(next, sanitize(data.folders));
-      userFolders = next; persistUser(); rebuildEntries(); set({});
-      flashMsg(`Imported ${n} players`);
-    } catch (err) { flashMsg('Could not read that file'); }
+      userFolders = next; rebuildEntries(); err.hidden = true;
+      const kept = store.set(KEY_SAVES, { folders: userFolders });
+      say(!n ? 'That file has no players in it' : kept ? `Imported ${plural(n, 'player')}` : `Imported ${plural(n, 'player')} for this visit only`);
+    } catch (x) {
+      err.innerHTML = `${I.use('ui-alert')}<p><b>${esc(f.name)} couldn't be read.</b> Choose a Squad_saves.js file exported from this app. Your saved players haven't changed.</p><button type="button" class="text-btn" data-import>Choose another file</button>`;
+      err.hidden = false;
+    }
     e.target.value = '';
   }
-  function loadPlayer(entry, tile) {
-    const nm = tile.querySelector('[data-name]'), ov = tile.querySelector('[data-ovr]');
-    const vis = sel => [...document.querySelectorAll(sel)].find(el => el.offsetParent), pk = vis('[data-puck-name]'), po = vis('[data-puck-ovr]');
-    const nameT = (el, n) => { if (el) el.style.viewTransitionName = n; };
-    const can = !RM && !!document.startViewTransition;
-    if (can) { nameT(nm, pk ? 'pk-name' : ''); nameT(ov, po ? 'pk-ovr' : ''); }
-    const p = { ...E.DEFAULTS, ...entry.state, activePS: [...(entry.state.activePS || [])] };
-    const apply = () => {
-      commit({ p, name: entry.name, fromId: entry.id, srcId: entry.id, raw: {}, ignite: false, form: { ...S.form, folder: entry.group, roles: [...(entry.roles || [])], arch: [entry.arch1, entry.arch2].filter(Boolean) } });
-      if (can) { nameT(nm, ''); nameT(ov, ''); nameT(pk, 'pk-name'); nameT(po, 'pk-ovr'); }
-    };
-    const fin = () => { nameT(pk, ''); nameT(po, ''); nameT(nm, ''); nameT(ov, ''); saveDraft(); setTimeout(() => set({ ignite: true }), 60); };
-    const t = can ? vt(apply) : (apply(), null);
-    if (t) t.finished.then(fin, fin); else fin();
+
+  /* ───────── Save ───────── */
+  let formBuilt = false;
+  const folderNames = () => [...new Set(['My saves', ...userFolders.map(f => f.name), ...seedFolders.map(f => f.name)])];
+  function buildForm() {
+    formBuilt = true;
+    const tog = (k, v) => `<button type="button" class="tog" aria-pressed="false" data-${k}="${v}">${v}<small></small></button>`;
+    $('formRoles').innerHTML = U.ROLES.map(r => tog('role', r)).join('');
+    $('formArch').innerHTML = [['Attacker archetypes', U.ARCH_ATT], ['Defender archetypes', U.ARCH_DEF]].map(([l, a]) => `<div class="toggles" role="group" aria-label="${l}">${a.map(x => tog('arch', x)).join('')}</div>`).join('');
+    $('saveForm').addEventListener('click', e => {
+      const r = e.target.closest('[data-role]'), a = e.target.closest('[data-arch]'), f = S.form;
+      if (r) { const v = r.dataset.role; f.roles = f.roles.includes(v) ? f.roles.filter(x => x !== v) : [...f.roles, v]; renderForm(); }
+      if (a) { const v = a.dataset.arch; f.arch = f.arch.includes(v) ? f.arch.filter(x => x !== v) : f.arch.length < 2 ? [...f.arch, v] : [f.arch[0], v]; renderForm(); }
+    });
+    $('nameInput').addEventListener('input', () => { nameError(''); renderForm(); });
+    $('nameInput').addEventListener('blur', e => { if (!$('nameInput').value.trim() && e.relatedTarget && !e.relatedTarget.closest('[data-close]')) nameError('Add a name so you can find this player again.'); });
+    $('folderSel').addEventListener('change', e => { S.form.folder = e.target.value; renderForm(); if (e.target.value === '__new') $('newFolderInput').focus(); });
+    $('newFolderInput').addEventListener('input', e => { S.form.newFolder = e.target.value; renderForm(); });
+    $('saveForm').addEventListener('submit', onSave);
+  }
+  function nameError(m) { const el = $('nameErr'); el.hidden = !m; text(el, m); attr($('nameInput'), 'aria-invalid', !!m); }
+  // Saving a loaded player under the same name and folder updates it where it lives, subfolders included.
+  function savePlan() {
+    const name = $('nameInput').value.trim(), folder = S.form.folder === '__new' ? (S.form.newFolder.trim() || 'My saves') : S.form.folder;
+    const src = entries.find(x => x.id === S.srcId), path = src && src.group === folder && src.name.toLowerCase() === name.toLowerCase() ? src.path : [folder];
+    return { name, folder, path, old: entries.find(x => x.id === entryId(path, name)) };
+  }
+  function renderForm() {
+    const names = folderNames(), f = S.form;
+    if (f.folder !== '__new' && !names.includes(f.folder)) names.push(f.folder);
+    markup($('folderSel'), names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + '<option value="__new">New folder…</option>');
+    $('folderSel').value = f.folder;
+    $('newFolderField').hidden = f.folder !== '__new';
+    $('formRoles').querySelectorAll('.tog').forEach(b => attr(b, 'aria-pressed', f.roles.includes(b.dataset.role)));
+    $('formArch').querySelectorAll('.tog').forEach(b => { const i = f.arch.indexOf(b.dataset.arch); attr(b, 'aria-pressed', i >= 0); text(b.lastChild, i < 0 ? '' : i ? '2nd' : '1st'); });
+    const { name, folder, old } = savePlan();
+    text($('saveNote'), !name ? '' : old ? `Replaces ${old.name} in ${old.path.join(' / ')}.` : `Saves as a new player in ${folder}.`);
+  }
+  let formKeep = null;
+  function openSave() {
+    if (!formBuilt) buildForm();
+    formKeep = clone(S.form);
+    $('nameInput').value = S.name === 'New player' ? '' : S.name; $('newFolderInput').value = '';
+    nameError(''); openScene($('saveScene')); renderForm();
+    $('nameInput').focus(); if (mouse.matches) $('nameInput').select();
+  }
+  function onSave(e) {
+    e.preventDefault();
+    const { name, folder, path } = savePlan();
+    if (!name) { nameError('Add a name so you can find this player again.'); $('nameInput').focus(); return; }
+    let at = null, list = userFolders;
+    path.forEach(n => { at = list.find(f => f.name === n); if (!at) { at = { id: genId(), name: n, open: true, players: [], subfolders: [] }; list.push(at); } list = at.subfolders; });
+    const state = pickState(S.p), i = at.players.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+    const entry = { name, roles: [...S.form.roles], archetypePrimary: S.form.arch[0] || '', archetypeSecondary: S.form.arch[1] || '', state, ...E.computeFeel(state).flat, colorTags: i >= 0 ? (at.players[i].colorTags || []) : [] };
+    if (i >= 0) at.players[i] = entry; else at.players.push(entry);
+    const kept = store.set(KEY_SAVES, { folders: userFolders });
+    rebuildEntries(); formKeep = null; sqLit = entryId(path, name);
+    set({ name, srcId: entryId(path, name), ref: S.p, form: { ...S.form, folder, newFolder: '' } });
+    flushDraft(); $('saveScene').close();
+    say(kept ? `Saved to ${folder}` : 'Saved for this visit only. Export to keep it.');
   }
 
-  /* ═════════ Readout ═════════ */
-  $('gauges').innerHTML = U.LAYERS.map(L => `<button type="button" class="gauge" data-m="sm" data-hov data-layer="${L.key}">${L_FACE}<span class="gauge-title">${L.title}</span><span class="gauge-avg"></span><span class="gauge-track" aria-hidden="true" data-deb="sm"><span class="gauge-glowclip"><i></i></span><span class="gauge-fillclip"><i></i></span></span></button>`).join('');
-  const gauges = [...$('gauges').children].map(b => {
-    b.addEventListener('click', () => go(3, () => toggleLayer(b.dataset.layer, true)));
-    return { b, avg: b.querySelector('.gauge-avg'), glow: b.querySelector('.gauge-glowclip > i'), fill: b.querySelector('.gauge-fillclip > i') };
+  /* ───────── Full-screen scenes ───────── */
+  const viewPlate = () => [plateB, plateS, plateC, plateF, plateM, plateQ][S.view];
+  function openScene(d) {
+    set({ pre: null, chem: undefined });
+    seam.mute(true); const p = viewPlate(); if (p) p.mute(true);
+    d.showModal();
+    if (!L.reduced()) d.firstElementChild.animate([{ opacity: .35, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
+  }
+  [$('saveScene'), $('pickScene')].forEach(d => {
+    d.addEventListener('close', () => { seam.mute(false); const p = viewPlate(); if (p) p.mute(false); if (formKeep) { S.form = formKeep; formKeep = null; } });
+    d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); });
   });
-  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
-  $('roSave').addEventListener('click', () => go(5, () => $('nameInput').focus({ preventScroll: true })));
-  function renderReadout(res, ovr, sweep) {
-    const H = heat(ovr);
-    document.querySelectorAll('[data-puck-ovr]').forEach(el => setText(el, ovr));
-    setText($('roName'), S.name); setText($('roHeat'), `${H.word} · ${H.range}`);
-    document.querySelectorAll('.ring-glow, .ring-arc').forEach(el => setStyle(el, '--sweep', sweep));
-    layersOf(res).forEach((L, i) => {
-      const g = gauges[i], v = S.ignite ? L.avg : 0, h = heat(v), x = `translate3d(${(barPct(v) - 100).toFixed(2)}%,0,0)`;
-      setText(g.avg, L.avg); setAttr(g.b, 'aria-label', `${L.title}, average ${L.avg}. Open details`);
-      setStyle(g.fill, 'background', barFill(h)); setStyle(g.glow, 'box-shadow', barGlow(h));
-      setStyle(g.fill, 'transform', x); setStyle(g.glow, 'transform', x);
+  document.addEventListener('click', e => { if (e.target.closest('[data-save]')) openSave(); });
+
+  /* ═════════ Readout ═════════ */
+  const seam = L.seam($('seam'));
+  $('layers').innerHTML = U.LAYERS.map((l, i) => `<button type="button" class="layer" data-l="${i}"><span class="layer-h"><span class="layer-t">${l.title}</span><span class="layer-n"></span><span class="d"></span></span><span class="led" data-t="1"><b></b></span><span class="cells">${l.stats.map(st =>
+    `<span class="cell"><span class="cell-l" title="${st.label}">${st.short}</span><span class="cell-n"></span>${pips(1)}<span class="d"></span></span>`).join('')}</span></button>`).join('');
+  const layerEls = [...$('layers').children].map(el => ({
+    el, n: el.querySelector('.layer-n'), d: el.querySelector('.layer-h .d'), led: el.querySelector('.led'),
+    cells: [...el.querySelectorAll('.cell')].map(c => ({ n: c.querySelector('.cell-n'), p: c.querySelector('.pips'), d: c.querySelector('.d') })),
+  }));
+  layerEls.forEach((x, i) => x.el.addEventListener('click', () => { if (S.view === 3) showLayer(i); else { S.layer = i; go(3); } }));
+  $('whoTier').innerHTML = pips(1) + '<span></span><span class="d"></span>';
+  $('undo').addEventListener('click', () => { const from = S.p; set({ p: { ...S.ref, activePS: [...S.ref.activePS] }, raw: {}, pre: null }); saveDraft(); say('Changes undone'); if (from) $('undo').blur(); });
+  function renderFloor(res, from) {
+    const o = overall(res), t = tier(o), was = layersOf(from), ch = changes(from, res);
+    num($('ovr'), o); [$('whoName'), $('heroName')].forEach(el => { text(el, S.name); el.style.setProperty('--n', Math.max(1, S.name.length)); }); attr($('whoName'), 'title', S.name);
+    const wt = $('whoTier'); attr(wt.children[0], 'data-t', t[0]); text(wt.children[1], t[1]); delta(wt.children[2], o - overall(from));
+    layersOf(res).forEach((l, i) => {
+      const x = layerEls[i], d = l.avg - was[i].avg;
+      num(x.n, l.avg); delta(x.d, d); attr(x.led, 'data-t', tier(l.avg)[0]); lit(x.led.firstChild, l.avg / E.BAR_VISUAL_MAX);
+      l.stats.forEach((st, j) => { const c = x.cells[j]; num(c.n, st.value); attr(c.p, 'data-t', tier(st.value)[0]); delta(c.d, st.value - was[i].stats[j].value); });
+      attr(x.el, 'aria-label', `${l.title} ${l.avg}, ${tier(l.avg)[1]}${spoken(d)}. See what makes it up`);
     });
-    const chem = U.CHEMS.find(c => c.key === S.p.chemStyle);
-    setText($('roChem'), chem ? chem.name : 'None'); setText($('roPs'), S.p.activePS.length);
+    const edited = !S.pre && !sameState(S.p, S.ref), chem = U.CHEMS.find(c => c.key === S.p.chemStyle), ps = S.p.activePS.length;
+    const topTwo = cs => cs.sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2).map(c => `${c.short} ${signed(c.d)}`).join(', ') + (cs.length > 2 && innerWidth >= 640 ? `, ${cs.length - 2} more` : '');
+    const top = topTwo(ch);
+    const at = phone.matches && S.view === 0 && !edited && document.activeElement;
+    const next = at && at.dataset && at.dataset.id ? nudge(at.dataset.id) : null;
+    const note = S.say || (S.pre ? `Previewing ${S.pre.label}` : next ? `${next.up ? '+' : '−'}${next.n}: ${topTwo(changes(res, next.res)) || 'no change'}` : edited ? phone.matches ? top || 'Edited, same feel' : ch.length ? 'Edited' : 'Edited, same feel' : [chem ? chem.name : 'No chemistry', plural(ps, 'playstyle')].join(', '));
+    text($('whoNote'), note); $('whoNote').classList.toggle('is-say', !!(S.say || S.pre)); $('whoNote').classList.toggle('is-live', !!(S.say || S.pre || edited || next));
+    $('undo').hidden = !edited;
   }
 
   /* ═════════ Render ═════════ */
-  const plane = $('plane'), camera = $('camera'), panels = [...document.querySelectorAll('[data-panel]')];
+  const VIEWS = [[buildBuild, renderBuild], [buildStyles, renderStyles], [buildChem, renderChem], [buildFeel, renderFeel], [buildCompare, renderCompare], [buildSquad, renderSquad]];
+  const built = VIEWS.map(() => false);
+  const ensure = i => { if (!built[i]) { built[i] = true; VIEWS[i][0](); } };
+  let lastP = null, pulseAt = 0, pulseDir = 0;
   function render() {
-    if (!S.ready) return;
-    const res = currentRes(), ovr = overall(res), sweep = S.ignite ? (barPct(ovr) / 100 * 270).toFixed(1) + 'deg' : '0deg';
-    const [vc, vr] = POS[S.view];
-    setStyle(plane, 'transform', `translate3d(${-vc * 33.3333}%,${-vr * 50}%,0)`);
-    renderRail(ovr, sweep);
-    renderBuild(); renderStyles(); renderChem(); renderFeel(res); renderCompare(res); renderSquad(); renderReadout(res, ovr, sweep);
-  }
-  const syncInert = (active, keep) => panels.forEach(el => { const i = +el.dataset.panel; el.inert = !(i === active || i === keep); });
-
-  /* ═════════ View change: spring slide + camera dip ═════════ */
-  let viewT = null, pA = null, cA = null;
-  function go(i, after) {
-    const prev = viewT ?? S.view;
-    if (i === prev || i < 0 || i > 5 || !S.ready) { if (after) after(); return; }
-    viewT = i;
-    if (RM) {
-      commit({ view: i }); syncInert(i);
-      plane.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 240 });
-      if (after) after();
-      return;
-    }
-    const cur = getComputedStyle(plane).transform, [c0, r0] = POS[prev], [c1, r1] = POS[i];
-    const dx = c1 - c0, dy = r1 - r0, d = Math.hypot(dx, dy), dur = 980 + d * 240;
-    syncInert(i, prev);
-    if (pA) pA.cancel(); if (cA) cA.cancel();
-    const a = pA = plane.animate([{ transform: cur === 'none' ? 'translate3d(0,0,0)' : cur }, { transform: `translate3d(${-c1 * 33.3333}%,${-r1 * 50}%,0)` }], { duration: dur, easing: SPRING_EASE });
-    cA = camera.animate([
-      { transform: 'scale(1)', easing: 'cubic-bezier(0.45,0,0.2,1)' },
-      { transform: `scale(${(0.9 - 0.035 * d).toFixed(3)}) rotateX(${(-dy * 6).toFixed(1)}deg) rotateY(${(dx * 6).toFixed(1)}deg)`, offset: 0.4, easing: SOFT },
-      { transform: 'none' }], { duration: dur });
-    // Slide first; commit the heavier state update two frames later.
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (S.view !== viewT) set({ view: viewT }); }));
-    a.finished.then(() => { if (viewT === i) syncInert(i); }, () => {});
-    if (after) setTimeout(after, dur * 0.62);
-  }
-
-  /* ═════════ Theme: diagonal clip-path reveal ═════════ */
-  function toggleTheme() {
-    const next = S.theme === 'dark' ? 'light' : 'dark';
-    const apply = () => {
-      html.dataset.theme = next;
-      $('themeColorMeta').setAttribute('content', next === 'dark' ? '#24272B' : '#E9E5DD');
-      try { localStorage.setItem(KEY_THEME, next); } catch (e) {}
-      commit({ theme: next });
-    };
-    const t = vt(apply);
-    if (t) t.ready.then(() => html.animate({ clipPath: ['polygon(0 0, 0 0, 0 0)', 'polygon(0 0, 260% 0, 0 260%)'] }, { duration: 1100, easing: SOFT, pseudoElement: '::view-transition-new(root)' })).catch(() => {});
-  }
-
-  /* ═════════ Intro: tabs spring in, stage fades, parts rise ═════════ */
-  const mechSet = m => { if (m) app.dataset.mech = m; else delete app.dataset.mech; };
-  const mechCur = (...ids) => panels.forEach(el => { if (ids.includes(+el.dataset.panel)) el.dataset.cur = '1'; else delete el.dataset.cur; });
-  // Stagger each part's rise by its distance across the panel.
-  function stagger(i, span) {
-    const panel = panels[i], pr = panel.getBoundingClientRect(), w = Math.max(1, pr.width), h = Math.max(1, Math.min(pr.height, innerHeight));
-    const SH = '[data-m],[data-deb],[data-ext]', LEAF = ['svg', 'img', 'input', 'select']; let n = 0;
-    panel.querySelectorAll('[data-fx]').forEach(el => el.removeAttribute('data-fx'));
-    const delayOf = el => { const r = el.getBoundingClientRect(); const t = cl(((r.left + r.width / 2 - pr.left) / w + (r.top + r.height / 2 - pr.top) / h) / 2); return Math.round(t * span + (n++ * 37 % 41)); };
-    const walk = (el, inh) => {
-      for (const c of el.children) {
-        const tag = c.tagName.toLowerCase(); if (tag === 'script' || tag === 'style' || c.hasAttribute('data-l')) continue;
-        const shape = c.matches(SH); let d = inh;
-        if (shape) { d = delayOf(c); c.style.setProperty('--d', d + 'ms'); }
-        const own = [...c.childNodes].some(x => x.nodeType === 3 && x.textContent.trim());
-        if (!shape && (LEAF.includes(tag) || !c.children.length || own)) { if (d == null) d = delayOf(c); c.dataset.fx = '1'; c.style.setProperty('--d', d + 'ms'); }
-        else if (shape && own && ![...c.children].some(x => !x.hasAttribute('data-l'))) c.dataset.fx = '1';
-        else if (c.children.length && !LEAF.includes(tag)) walk(c, shape ? d : inh);
+    const res = resOf(S.p);
+    if (S.pre) renderFloor(resOf(S.pre.p), res); else renderFloor(res, resOf(S.ref));
+    renderNav();
+    ensure(S.view); VIEWS[S.view][1](res);
+    if (lastP && lastP !== S.p) {
+      const was = resOf(lastP), d = changes(was, res).reduce((a, c) => a + c.d, 0), now = performance.now();
+      if (changes(was, res).length) {
+        // Repeats are thinned out; a change of direction always shows at once.
+        const dir = d < 0 ? -1 : 1;
+        if (now - pulseAt > 260 || dir !== pulseDir) { pulseAt = now; pulseDir = dir; seam.pulse(dir); }
+        if (!S.say) sayResult(res, was);
       }
-    };
-    walk(panel, null);
-  }
-  function intro() {
-    syncInert(S.view);
-    if (RM) { mechSet(null); mechCur(); set({ ignite: true }); return; }
-    tabBtns.forEach((el, i) => el.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 200 + i * 70, easing: SPRING_EASE, fill: 'backwards' }));
-    $('stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: SOFT, fill: 'backwards' });
-    $('readout').animate([{ opacity: 0, transform: 'translate3d(28px,0,0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 900, easing: SOFT, fill: 'backwards' });
-    mechCur(S.view); mechSet('flat'); stagger(S.view, 520 * 1);
-    setTimeout(() => { mechSet('rise'); setTimeout(() => { mechSet(null); mechCur(); }, 1900); }, 350);
-    setTimeout(() => set({ ignite: true }), 1100);
+    }
+    lastP = S.p;
   }
 
-  /* ═════════ Global keys + layout mode ═════════ */
-  window.addEventListener('keydown', e => {
+  /* ═════════ Changing view: the light travels, the content follows ═════════ */
+  const wall = $('wall'), room = document.querySelector('.room');
+  let enter = null, holdT = 0;
+  function go(i) {
+    if (i === S.view) return;
+    const old = panels[S.view], dir = Math.sign(i - S.view), hadFocus = old.contains(document.activeElement);
+    set({ view: i, pre: null, chem: undefined, axis: null });
+    cancelAnimationFrame(raf); raf = 0;
+    if (!holdT) L.hold(); clearTimeout(holdT); holdT = setTimeout(() => { holdT = 0; L.release(); }, 340);
+    old.hidden = true; panels[i].hidden = false;
+    render(); placeLed();
+    [room, $('saveScene'), $('pickScene')].forEach(el => el.style.setProperty('--pan', i));
+    if (!phone.matches) wall.scrollTop = 0; else if (scrollY > 0) scrollTo(0, Math.min(scrollY, document.querySelector('.top').offsetHeight));
+    if (hadFocus) tabs[i].focus({ preventScroll: true });
+    if (enter) enter.cancel();
+    enter = panels[i].animate(L.reduced() ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: .35, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: L.reduced() ? 120 : 300, easing: OUT });
+  }
+
+  /* ═════════ Keys, lights, layout ═════════ */
+  addEventListener('keydown', e => {
     const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+    if (document.querySelector('dialog[open]')) return;
     if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(+e.key - 1); }
-    if (e.key === 'Escape' && S.feelOpen) toggleLayer(S.feelOpen);
+    if (e.key === 'Escape' && S.pre) set({ pre: null, chem: undefined });
   });
-  function onResize() {
-    const w = innerWidth, mode = w < 760 ? 'narrow' : w < 1180 ? 'medium' : 'wide', short = innerHeight < 720;
-    const sw = mode === 'wide' ? w - 456 : mode === 'medium' ? w - 150 : w - 36, feelRow = sw - 2 * cl(w * 0.03, 22, 40) >= 800;
-    if (mode !== S.mode || short !== S.short || feelRow !== S.feelRow) set({ mode, short, feelRow });
-  }
-  window.addEventListener('resize', onResize);
-  // The stage clips its plane; never let focus scrolling shift it.
-  $('stage').addEventListener('scroll', e => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; });
+  const lights = $('lights'), renderLights = () => { lights.hidden = L.reduced(); text(lights, L.still ? 'Start moving lights' : 'Stop moving lights'); };
+  lights.addEventListener('click', () => { L.still = !L.still; renderLights(); });
+  let sizeRaf = 0;
+  function relayout() { cancelAnimationFrame(sizeRaf); sizeRaf = requestAnimationFrame(() => { tabsLed.classList.remove('is-live'); placeLed(); const p = viewPlate(); if (p) p.refresh(); if ($('pickScene').open) platePk.refresh(); render(); }); }
+  addEventListener('resize', relayout);
+  if (document.fonts) document.fonts.ready.then(relayout);
+  // Phones: keep the result strip in sight when the keyboard pushes the page up.
+  const vv = window.visualViewport;
+  if (vv) { const pin = () => { const y = phone.matches && vv.scale < 1.02 ? Math.round(vv.offsetTop) : 0; $('floor').style.transform = y > 0 ? `translateY(${y}px)` : ''; }; vv.addEventListener('scroll', pin); vv.addEventListener('resize', pin); }
 
-  /* ═════════ Boot ═════════ */
-  if (!RM) { mechCur(0); mechSet('flat'); }
+  /* ═════════ The opening: once a visit, about a second, never in the way ═════════ */
+  function opening() {
+    let seen = true; try { seen = sessionStorage.getItem(KEY_OPENED); sessionStorage.setItem(KEY_OPENED, '1'); } catch (e) {}
+    if (seen || L.reduced()) return;
+    const play = (el, frames, o) => el.animate(frames, { easing: OUT, fill: 'backwards', ...o });
+    const fade = [{ opacity: 0 }, { opacity: 1 }];
+    L.hold();
+    play(document.querySelector('.room-wall'), [{ opacity: .12 }, { opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.3, 0, .3, 1)' });
+    [$('seam'), $('stageLine')].forEach(el => play(el, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 620 }));
+    // The figure lights from the feet up: its frame rises while the drawing stays put.
+    const clip = $('figClip'); clip.style.overflow = 'hidden';
+    play(clip, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 760, delay: 180 });
+    play($('figure'), [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 760, delay: 180 }).finished.then(() => { clip.style.overflow = ''; }, () => {});
+    [['.build-head', 1], ['#bodyCtl > *', 1], ['#stageBeam', 2], ['#attrs', 2]].forEach(([q, i]) => document.querySelectorAll(q).forEach(el => play(el, fade, { duration: 380, delay: 260 + i * 90 })));
+    // Results count up from nothing.
+    document.querySelectorAll('#ovr, .layer-n, .cell-n').forEach(el => { const v = +el.textContent; shown.set(el, 0); text(el, 0); num(el, v); });
+    layerEls.forEach(x => play(x.led.firstChild, [{ transform: 'scaleX(0)' }, { transform: x.led.firstChild.style.transform }], { duration: 340, easing: 'cubic-bezier(.165, .84, .44, 1)' }));
+    setTimeout(() => L.release(), 1000);
+  }
+
+  /* ═════════ Start ═════════ */
   rebuildEntries();
-  const draft = store.get(KEY_DRAFT, null), start = entries.find(x => /mbapp/i.test(x.name)) || entries[0];
-  const p0 = draft && draft.p ? { ...E.DEFAULTS, ...draft.p } : start ? { ...E.DEFAULTS, ...start.state } : { ...E.DEFAULTS };
-  p0.activePS = [...(p0.activePS || [])];
-  Object.assign(S, { ready: true, p: p0, name: draft && draft.name ? draft.name : start ? start.name : 'New player', fromId: draft ? null : start ? start.id : null });
-  onResize();
-  render();
-  requestAnimationFrame(intro);
+  const draft = store.get(KEY_DRAFT, null), first = entries.find(x => /mbapp/i.test(x.name)) || entries[0];
+  if (draft && draft.p && typeof draft.p === 'object') {
+    const name = str(draft.name) || 'New player', src = entries.find(x => x.name === name), p = fullState(draft.p), ref = src ? fullState(src.state) : p;
+    Object.assign(S, { p, ref: sameState(p, ref) ? p : ref, name, srcId: src ? src.id : null }, src ? { form: formFrom(src) } : {});
+  } else if (first) { const p = fullState(first.state); Object.assign(S, { p, ref: p, name: first.name, srcId: first.id, form: formFrom(first) }); }
+  ready = true; document.documentElement.removeAttribute('data-boot');
+  renderLights(); render(); placeLed(); buildPick(); opening();
+  // Build and lay out the other views in spare moments, so the first visit to each is instant.
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
+  const prep = i => { if (i < VIEWS.length) idle(() => { if (i !== S.view) { ensure(i); VIEWS[i][1](resOf(S.p)); void panels[i].firstElementChild.offsetWidth; } prep(i + 1); }); };
+  setTimeout(() => prep(1), 1100);
 })();
