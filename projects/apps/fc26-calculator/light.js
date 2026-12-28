@@ -99,8 +99,8 @@
   function seam(el) {
     el.innerHTML = '<i class="seam-dot"></i>';
     const dot = el.firstChild;
-    // The point sits mid-strip, so ±52% takes it from just off one end to just off the other.
-    const path = [{ transform: 'translateX(-52%)' }, { transform: 'translateX(52%)' }];
+    // The point sits mid-strip, so ±60% takes it and its glow from just off one end to just off the other.
+    const OUT = 60, path = [{ transform: `translateX(${-OUT}%)` }, { transform: `translateX(${OUT}%)` }];
     const drift = dot.animate(path, { duration: 9000, iterations: Infinity }); drift.pause();
     let burst = null;
     const strip = {
@@ -115,10 +115,10 @@
         if (burst) burst.cancel();
         drift.pause();
         el.dataset.dir = dir < 0 ? 'down' : 'up';
-        const out = dir < 0 ? -52 : 52, left = Math.abs(out - at), x = v => `translateX(${v.toFixed(2)}%)`;
+        const out = dir < 0 ? -OUT : OUT, left = Math.abs(out - at), x = v => `translateX(${v.toFixed(2)}%)`;
         const run = 'cubic-bezier(.3,.1,.3,1)';
-        const b = burst = left > 26
-          ? dot.animate([{ transform: x(at) }, { transform: x(out) }], { duration: 260 + 360 * left / 104, easing: run })
+        const b = burst = left > OUT / 2
+          ? dot.animate([{ transform: x(at) }, { transform: x(out) }], { duration: 260 + 180 * left / OUT, easing: run })
           // Almost out already: let it fade there, then run the whole strip from the far end.
           : dot.animate([{ transform: x(at), opacity: 1 }, { transform: x(at), opacity: 0, offset: .12 }, { transform: x(-out), opacity: 0, offset: .12 }, { transform: x(-out), opacity: 1, offset: .13, easing: run }, { transform: x(out), opacity: 1 }], { duration: 700 });
         // Both ends finish off the strip, so the slow drift can begin again from the left.

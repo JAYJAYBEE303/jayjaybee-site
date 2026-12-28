@@ -935,7 +935,7 @@
     const fade = [{ opacity: 0 }, { opacity: 1 }];
     L.hold();
     play(document.querySelector('.room-wall'), [{ opacity: .12 }, { opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.3, 0, .3, 1)' });
-    play($('seam'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 620 });
+    [$('seam'), $('stageLine')].forEach(el => play(el, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 620 }));
     // The figure lights from the feet up: its frame rises while the drawing stays put.
     const clip = $('figClip'); clip.style.overflow = 'hidden';
     play(clip, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 760, delay: 180 });
