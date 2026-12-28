@@ -110,11 +110,19 @@
       // dir > 0 runs left to right in mint; dir < 0 runs back in coral.
       pulse(dir) {
         if (!allowed()) return;
+        // Start from wherever the point is now, so it speeds up or turns back instead of jumping.
+        const at = new DOMMatrixReadOnly(getComputedStyle(dot).transform).m41 / el.offsetWidth * 100 || 0;
         if (burst) burst.cancel();
         drift.pause();
         el.dataset.dir = dir < 0 ? 'down' : 'up';
-        const b = burst = dot.animate(dir < 0 ? [...path].reverse() : path, { duration: 620, easing: 'cubic-bezier(.3,.1,.3,1)' });
-        const end = () => { if (burst === b) { burst = null; delete el.dataset.dir; strip.sync(); } };
+        const out = dir < 0 ? -52 : 52, left = Math.abs(out - at), x = v => `translateX(${v.toFixed(2)}%)`;
+        const run = 'cubic-bezier(.3,.1,.3,1)';
+        const b = burst = left > 26
+          ? dot.animate([{ transform: x(at) }, { transform: x(out) }], { duration: 260 + 360 * left / 104, easing: run })
+          // Almost out already: let it fade there, then run the whole strip from the far end.
+          : dot.animate([{ transform: x(at), opacity: 1 }, { transform: x(at), opacity: 0, offset: .12 }, { transform: x(-out), opacity: 0, offset: .12 }, { transform: x(-out), opacity: 1, offset: .13, easing: run }, { transform: x(out), opacity: 1 }], { duration: 700 });
+        // Both ends finish off the strip, so the slow drift can begin again from the left.
+        const end = () => { if (burst === b) { burst = null; drift.currentTime = 0; delete el.dataset.dir; strip.sync(); } };
         b.finished.then(end, () => {});
       },
     };

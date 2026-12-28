@@ -216,6 +216,7 @@ input::placeholder { color: var(--mute); opacity: 1; }
 .body-picks .pick { font-size: .875rem; }
 .stage { position: relative; z-index: 0; pointer-events: none; }
 .body-ctl, .attrs { z-index: 1; }
+.stage-beam { display: none; }
 .fig-clip { position: relative; height: 100%; }
 .figure { display: block; width: 100%; height: 100%; }
 .fig-num { fill: var(--mute); font: 500 5px var(--text); }
@@ -381,7 +382,8 @@ input::placeholder { color: var(--mute); opacity: 1; }
 .io-error .ic { color: var(--warn); }
 
 /* ── Full-screen scenes: save, and pick for compare ────────────── */
-.scene { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: #0a2740 url("assets/studio/studio-tall.webp") center / 100% 100% no-repeat; overflow: hidden auto; overscroll-behavior: contain; }
+/* Same wall, same framing as the room, so opening a scene does not move it. */
+.scene { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: #0a2740 url("assets/studio/studio-tall.webp") calc(var(--pan, 0) * 17.04%) 0 / 118% 100% no-repeat; overflow: hidden auto; overscroll-behavior: contain; }
 @media (min-aspect-ratio: 1/1) { .scene { background-image: url("assets/studio/studio-wide.webp"); } }
 .scene::backdrop { background: var(--night); }
 .scene-in { max-width: 36rem; min-height: 100%; margin-inline: auto; padding: max(1.5rem, env(safe-area-inset-top)) var(--gut) max(1.5rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
@@ -487,6 +489,8 @@ input::placeholder { color: var(--mute); opacity: 1; }
   .body-ctl { display: contents; }
   .big-set { display: grid; align-content: space-between; gap: .5rem; padding-bottom: .5rem; }
   .stage { grid-column: 2; grid-row: 1; height: 19.5rem; border-bottom: 2px solid var(--led-dim); }
+  /* Small screens: text scrolls over the wall, so the hot beam lives behind the figure, where no text passes. */
+  .stage-beam { --p: 14.25rem; display: block; position: absolute; left: 0; right: calc(var(--gut) * -1); top: 0; bottom: 0; background: linear-gradient(var(--a, 137deg), rgb(23 140 106 / 0) calc(var(--p) - 6.5rem), rgb(23 140 106 / .14) calc(var(--p) - 3.5rem), rgb(23 140 106 / .6) calc(var(--p) - 2px), #74fac5 calc(var(--p) - 1.5px), #f2fffb calc(var(--p) - .75px) calc(var(--p) + .75px), #74fac5 calc(var(--p) + 1.5px), rgb(28 214 149 / .22) calc(var(--p) + 3px), rgb(28 214 149 / 0) calc(var(--p) + 12px)); -webkit-mask: linear-gradient(to right, transparent 4%, #000 62%); mask: linear-gradient(to right, transparent 4%, #000 62%); }
   .big-set { grid-column: 1; grid-row: 1; }
   .fig-num { font-size: 7px; }
   .body-picks { grid-column: 1 / -1; }
@@ -574,10 +578,11 @@ input::placeholder { color: var(--mute); opacity: 1; }
   .ovr-n { font-size: 3.5rem; }
   .layers { gap: 1.75rem; }
   .layer-t { font-size: .875rem; } .layer .d { font-size: .875rem; }
-  .who-name { font-size: 1rem; }
+  .who-name { font-size: 1.5rem; }
   .tab { font-size: .875rem; }
   .view-build { grid-template-columns: 15rem 1fr; gap: 0 2rem; }
   .stage { height: 27rem; }
+  .stage-beam { --a: 150deg; --p: 23.4rem; }
   .big-n { font-size: 5rem; }
   .big-set { padding-block: 1.5rem; }
   .body-picks .picks { justify-content: flex-start; gap: 0 1.5rem; } .body-picks .pick { font-size: 1rem; }
@@ -727,6 +732,13 @@ input::placeholder { color: var(--mute); opacity: 1; }
 
 /* No room above the figure: the title stays for screen readers. */
 @media (min-width: 1000px) and (max-height: 820px) { .body-ctl { padding-top: 0; } .build-head { width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); inset: 0 auto auto 0; } }
+
+/* Before the script has run: the room and header only, with the readout's height already held. */
+[data-boot] :is(.seam, .vhint, .ovr-n, .who-text p) { visibility: hidden; }
+[data-boot] .layers { min-height: 2.75rem; }
+@media (min-width: 1000px) { [data-boot] .layers { min-height: 7.715rem; } }
+@media (min-width: 1000px) and (max-height: 760px) { [data-boot] .layers { min-height: 7.475rem; } }
+@media (min-width: 1000px) and (max-width: 1199.98px) { [data-boot] .layers { min-height: 6.28rem; } }
 
 /* Entrance state: everything is laid out from the start, so nothing blocks input. */
 @media (prefers-reduced-motion: reduce) { .view { transition: none; } }

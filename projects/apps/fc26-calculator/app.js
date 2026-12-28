@@ -874,7 +874,7 @@
   const VIEWS = [[buildBuild, renderBuild], [buildStyles, renderStyles], [buildChem, renderChem], [buildFeel, renderFeel], [buildCompare, renderCompare], [buildSquad, renderSquad]];
   const built = VIEWS.map(() => false);
   const ensure = i => { if (!built[i]) { built[i] = true; VIEWS[i][0](); } };
-  let lastP = null, pulseAt = 0;
+  let lastP = null, pulseAt = 0, pulseDir = 0;
   function render() {
     const res = resOf(S.p);
     if (S.pre) renderFloor(resOf(S.pre.p), res); else renderFloor(res, resOf(S.ref));
@@ -883,7 +883,9 @@
     if (lastP && lastP !== S.p) {
       const was = resOf(lastP), d = changes(was, res).reduce((a, c) => a + c.d, 0), now = performance.now();
       if (changes(was, res).length) {
-        if (now - pulseAt > 260) { pulseAt = now; seam.pulse(d < 0 ? -1 : 1); }
+        // Repeats are thinned out; a change of direction always shows at once.
+        const dir = d < 0 ? -1 : 1;
+        if (now - pulseAt > 260 || dir !== pulseDir) { pulseAt = now; pulseDir = dir; seam.pulse(dir); }
         if (!S.say) sayResult(res, was);
       }
     }
@@ -901,7 +903,7 @@
     if (!holdT) L.hold(); clearTimeout(holdT); holdT = setTimeout(() => { holdT = 0; L.release(); }, 340);
     old.hidden = true; panels[i].hidden = false;
     render(); placeLed();
-    room.style.setProperty('--pan', i);
+    [room, $('saveScene'), $('pickScene')].forEach(el => el.style.setProperty('--pan', i));
     if (!phone.matches) wall.scrollTop = 0; else if (scrollY > 0) scrollTo(0, Math.min(scrollY, document.querySelector('.top').offsetHeight));
     if (hadFocus) tabs[i].focus({ preventScroll: true });
     if (enter) enter.cancel();
@@ -938,10 +940,10 @@
     const clip = $('figClip'); clip.style.overflow = 'hidden';
     play(clip, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 760, delay: 180 });
     play($('figure'), [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 760, delay: 180 }).finished.then(() => { clip.style.overflow = ''; }, () => {});
-    [['.top', 0], ['.build-head', 1], ['#bodyCtl', 1], ['#attrs', 2]].forEach(([q, i]) => play(document.querySelector(q), fade, { duration: 380, delay: 260 + i * 90 }));
+    [['.build-head', 1], ['#bodyCtl > *', 1], ['#stageBeam', 2], ['#attrs', 2]].forEach(([q, i]) => document.querySelectorAll(q).forEach(el => play(el, fade, { duration: 380, delay: 260 + i * 90 })));
     // Results count up from nothing.
     document.querySelectorAll('#ovr, .layer-n, .cell-n').forEach(el => { const v = +el.textContent; shown.set(el, 0); text(el, 0); num(el, v); });
-    layerEls.forEach(x => play(x.led.firstChild, [{ transform: 'scaleX(0)' }, { transform: x.led.firstChild.style.transform }], { duration: 700, delay: 120 }));
+    layerEls.forEach(x => play(x.led.firstChild, [{ transform: 'scaleX(0)' }, { transform: x.led.firstChild.style.transform }], { duration: 340, easing: 'cubic-bezier(.165, .84, .44, 1)' }));
     setTimeout(() => L.release(), 1000);
   }
 
@@ -952,7 +954,7 @@
     const name = str(draft.name) || 'New player', src = entries.find(x => x.name === name), p = fullState(draft.p), ref = src ? fullState(src.state) : p;
     Object.assign(S, { p, ref: sameState(p, ref) ? p : ref, name, srcId: src ? src.id : null }, src ? { form: formFrom(src) } : {});
   } else if (first) { const p = fullState(first.state); Object.assign(S, { p, ref: p, name: first.name, srcId: first.id, form: formFrom(first) }); }
-  ready = true;
+  ready = true; document.documentElement.removeAttribute('data-boot');
   renderLights(); render(); placeLed(); buildPick(); opening();
   // Build and lay out the other views in spare moments, so the first visit to each is instant.
   const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
