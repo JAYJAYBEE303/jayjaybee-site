@@ -1,6 +1,7 @@
 // Pure port of design-6e's renderVals(): Snapshot -> presentation values (CSS-var colours, aria labels, motion strings).
 // Key names are the reference's so components read what the template bound. Dead renderVals output is not ported.
 import type { Charts, Option, RcItem, Row, SectorCell, SectorClass, Snapshot, StandingRow, TabId, TelemetryCard, TyreLetter } from './snapshot.ts';
+import type { Gaps } from './tower.ts';
 
 export interface SectorVm { v: string; fg: string; mark: string; aria: string }
 export interface FocusVm {
@@ -21,6 +22,8 @@ export interface TileVm {
   age: string; compound: string; tyreColor: string; tyre: string; colour: string; last: string; fastest: boolean;
   gapText: string; intColor: string; intShow: string; sectors: { bar: string }[]; lastLap: string; secMarks: string;
 }
+/** `tag`: PIT beside a best lap, which still stands; in a race PIT is the gap column itself. */
+export interface TowerVm extends Gaps { d: number; pos: number; code: string; colour: string; name: string; tag: string; state: '' | 'pit' | 'out'; selected: boolean }
 export interface LeaderVm { d: number; pos: number; last: string; colour: string; val: string }
 export interface RcVm extends RcItem { chip: string; marker: string; markerText: string }
 export interface TabVm { id: TabId; label: string; selected: boolean; color: string; bg: string; bar: string }
@@ -46,7 +49,7 @@ export interface ViewModel {
   mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
   spreadNote: string; ribbonTicks: RibbonTickVm[]; ribbon: RibbonVm[]; ribbonMotion: string;
-  towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[]; leaders: LeaderVm[];
+  towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[]; leaders: LeaderVm[]; tower: TowerVm[];
   rcCount: number; rcAll: RcVm[]; tabs: TabVm[]; picker: PickerVm[]; showPicker: boolean; panelHidden: Record<TabId, boolean>;
   telemetryEmpty: boolean; telemetry: TelemetryVm[]; legend: LegendVm[]; legend2: LegendVm[];
   sectors: SectorsRowVm[]; tyres: TyresRowVm[];
@@ -196,6 +199,10 @@ export function toViewModel(s: Snapshot): ViewModel {
     })),
     leaders: s.rows.slice(0, 5).map((r) => ({
       d: r.d, pos: r.pos, last: r.last, colour: r.colour, val: (r.idx === 0 || !bests ? r.gap : r.int) || '–',
+    })),
+    tower: s.stable.map((r) => ({
+      ...s.tower[r.idx], d: r.d, pos: r.pos, code: r.code, colour: r.colour, name: `P${r.pos} ${r.name}, ${r.team}`,
+      tag: bests && r.pit ? 'PIT' : '', state: r.out ? 'out' as const : r.pit ? 'pit' as const : '' as const, selected: r.selected,
     })),
     rcCount: rcs.length, rcAll: rcs,
     tabs: s.tabs.map((t) => ({ ...t, ...tabStyle(t.selected) })),

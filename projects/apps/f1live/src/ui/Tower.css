@@ -1,0 +1,34 @@
+/* Race order tower. --tw-n (rows) comes from the component; the list is always --tw-n rows tall, loaded or not.
+   Stacked on a tablet it is wide, so rows and buttons use at most 380px: a gap stays near its driver. */
+.tw { --tw-row: 36px; --tw-head: 44px; align-self: start; min-width: 0; }
+.tw-modes { height: var(--tw-head); border-width: 0 0 1px; }
+.tw-mode { flex: 1; max-width: 190px; min-height: 0; }
+.tw-wait { display: grid; place-items: center; height: calc(var(--tw-n) * var(--tw-row)); margin: 0; font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); }
+
+/* Tab and screen readers follow the running order where reading-flow is supported, the fixed order elsewhere. */
+.tw-list { list-style: none; margin: 0; padding: 0; reading-flow: source-order; }
+.tw-item { position: relative; height: var(--tw-row); transform: translateY(calc(var(--tw-shift) * 100%)); transition: transform 450ms var(--ease-out); reading-order: var(--tw-pos); }
+.tw-item:has([aria-pressed="true"]) { z-index: 1; }
+.tw-item:focus-within { z-index: 2; }
+
+.tw-row { all: unset; box-sizing: border-box; width: 100%; height: 100%; display: grid; grid-template-columns: 34px 4px auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding-right: max(12px, 100% - 368px); background: var(--card-bg); border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.tw-pos { align-self: stretch; display: grid; place-items: center; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1; color: var(--text-tertiary); }
+.tw-code { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: .03em; line-height: 1; }
+.tw-tag { font-family: var(--font-mono); font-size: 11px; color: var(--status-sc); }
+.tw-gap { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.tw-row.pit:not(:has(.tw-tag:not(:empty))) .tw-gap { color: var(--status-sc); }
+.tw-row.out { color: var(--text-tertiary); }
+.tw-row.out .swatch { opacity: .45; }
+.tw-row.out .tw-gap { color: var(--accent-text); }
+.tw-row:hover, .tw-row[aria-pressed="true"] { background: var(--row-sel); }
+.tw-row[aria-pressed="true"] .tw-pos { background: var(--accent); color: var(--text-on-accent); }
+
+@media (prefers-reduced-motion: reduce) { .tw-item { transition: none; } }
+
+/* Beside the track: every row on the first screen. --tw-top is what sits above the tower; rows shrink to 24px at
+   the least, and grow until the tower is as tall as the leaders strip, map and playback bar next to it (682px). */
+@media (min-width: 1100px) and (orientation: landscape) {
+  .tw { --tw-top: 134px; --tw-row: round(down, clamp(24px, (100svh - var(--tw-top) - var(--tw-head) - 12px) / var(--tw-n), (682px - var(--tw-head)) / var(--tw-n)), 1px); }
+  .page:has(.bn) .tw { --tw-top: 187px; }
+}
+@media (min-width: 1100px) and (orientation: landscape) and (max-height: 800px) { .tw { --tw-head: 36px; } }

@@ -37,5 +37,5 @@ export const raceData = {
     { date: at(330), category: 'Flag', flag: 'CHEQUERED', message: 'CHEQUERED FLAG' },
   ],
   weather: [{ date: at(0), air_temperature: 25, track_temperature: 40, humidity: 50, wind_speed: 1.2, rainfall: 0 }],
-  pit: [{ driver_number: 11, date: at(240), pit_duration: 22 }],
+  pit: [{ driver_number: 11, date: at(262), pit_duration: 22 }],
 };

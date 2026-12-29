@@ -41,10 +41,13 @@
 .focus-more-val { font-size: 13px; }
 .focus-lap { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-mono); font-size: 13px; }
 
-/* beside the map the card is as tall as the map, so the name can use the room */
-@media (min-width: 996px) {
-  .focus-pos { font-size: clamp(120px, 14vw, 200px); }
-  .focus-last { font-size: clamp(48px, 6vw, 84px); }
+/* beside the map the card is narrow and as tall as the map: position over name, and gaps that fit a third of it */
+@media (min-width: 1100px) and (orientation: landscape) {
+  .focus-pos { font-size: 156px; }
+  .focus-last { font-size: 56px; }
+  .focus-cell { padding: 14px 12px; }
+  .focus-val { font-size: 17px; }
+  .focus-big { font-size: 48px; }
 }
 @media (max-width: 700px) {
   .focus-head { padding: 14px 18px; }

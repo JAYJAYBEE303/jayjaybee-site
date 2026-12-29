@@ -11,6 +11,7 @@ export type Lap = {
   duration_sector_1?: number | null;
   duration_sector_2?: number | null;
   duration_sector_3?: number | null;
+  deleted?: Period; // while race control has the time deleted
   t: number;
 };
 export type Stint = {
@@ -208,10 +209,11 @@ export const stintBars = (stints: readonly Stint[] | undefined, lap: number) => 
   .filter((s) => s.lap_start <= lap)
   .map((s) => ({ compound: s.compound ?? '', from: s.lap_start, to: Math.min(s.lap_end ?? lap, lap) }));
 
-// Fastest lap finished by t that started in [from, to), or undefined.
+// Fastest lap finished by t that started in [from, to) and whose time stands at t, or undefined.
 export function bestLap(laps: readonly Lap[] | undefined, t: number, from = -Infinity, to = Infinity) {
   let best: (Lap & { lap_duration: number }) | undefined;
   for (const l of lapsDone(laps, t)) {
+    if (l.deleted && t >= l.deleted.start && t < l.deleted.end) continue;
     if (l.t >= from && l.t < to && (!best || l.lap_duration < best.lap_duration)) best = l;
   }
   return best;

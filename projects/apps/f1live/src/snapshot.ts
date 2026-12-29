@@ -3,6 +3,7 @@
 import type { RefObject } from 'react';
 import type { Status } from './replay.ts';
 import type { Kind, Series } from './race.ts';
+import type { Gaps } from './tower.ts';
 import type { Prefs } from './useReplay.ts';
 
 export type Compound = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTERMEDIATE' | 'WET';
@@ -61,6 +62,7 @@ export interface Snapshot {
   mapNote: string; // map overlay text; '' = hidden
   rows: Row[]; // running order
   stable: Row[]; // fixed driver order (DOM-stable tiles + ribbon; CSS `order` sorts visually)
+  tower: Gaps[]; // race order tower's gap column, index-aligned with rows
   rc: RcItem[]; // newest first, ≤ 50
   events: EventBand[]; legend: LegendItem[];
   fastestText: string[]; // legend2 labels, index-aligned with legend; [] = use codes

@@ -4,10 +4,18 @@
 /* Page holder (template line 51) */
 .page { min-height: 100vh; background: var(--bg-base); color: var(--text-primary); font-family: var(--font-body); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; position: relative; overflow-x: clip; }
 
-/* main + two-column grid (template lines 116-118, 162) */
+/* main (template lines 116-118), and the first screen: leaders, track, race order and the followed driver.
+   Stacked in that order; beside each other on wide landscape screens, with the race order full height on the right. */
 .page-main { max-width: 1440px; margin: 0 auto; padding: 16px clamp(12px, 3vw, 32px) clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: clamp(36px, 5vw, 72px); }
-.page-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: stretch; }
-.page-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.page-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.page-track { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 1100px) and (orientation: landscape) {
+  .page-grid { grid-template: 'strip strip tower' auto 'focus track tower' 1fr / clamp(300px, 25vw, 360px) minmax(0, 1fr) 224px; reading-flow: grid-rows; }
+  .page-strip { grid-area: strip; }
+  .page-track { grid-area: track; }
+  .page-grid > .focus { grid-area: focus; }
+  .page-grid > .tw { grid-area: tower; }
+}
 
 /* Chart hover tooltip (F1) */
 .tip { position: fixed; z-index: 30; pointer-events: none; padding: 6px 8px; background: var(--bg-surface-2); border: 1px solid var(--border-hairline); color: var(--text-primary); font: 11px/1.4 var(--font-mono); white-space: pre; }

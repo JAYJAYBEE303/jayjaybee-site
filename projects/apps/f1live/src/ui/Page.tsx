@@ -9,6 +9,7 @@ import { Banner, Footer, Header, NoSession, SessionBar } from './Chrome.tsx';
 import { Focus } from './Focus.tsx';
 import { TrackPanel } from './TrackPanel.tsx';
 import { RunningOrder } from './Timing.tsx';
+import { Tower } from './Tower.tsx';
 import { Analysis } from './Analysis.tsx';
 import { HelpDialog, StandingsDialog } from './Dialogs.tsx';
 
@@ -35,12 +36,11 @@ export function Page({ source }: { source: Source }) {
       {vm.noSession && <NoSession vm={vm} actions={actions} />}
       {vm.hasSession && (
         <main className="page-main">
-          <div className="page-col">
-            <RunningOrder vm={vm} actions={actions} />
-            <div className="page-grid">
-              <Focus vm={vm} />
-              <div className="page-col"><TrackPanel vm={vm} actions={actions} mapRef={mapRef} /></div>
-            </div>
+          <div className="page-grid">
+            <div className="page-strip"><RunningOrder vm={vm} actions={actions} /></div>
+            <div className="page-track"><TrackPanel vm={vm} actions={actions} mapRef={mapRef} /></div>
+            <Tower vm={vm} actions={actions} />
+            <Focus vm={vm} />
           </div>
           <Analysis vm={vm} actions={actions} tipRef={tipRef} onStandings={() => showStandings(vm.isTeams ? 'teams' : 'drivers')} />
         </main>
