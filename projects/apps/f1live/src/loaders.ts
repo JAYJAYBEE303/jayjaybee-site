@@ -3,17 +3,21 @@
 import { api } from './openf1.ts';
 import { byDriver, lapOutline, cumulative, toMs, drsRuns, timed, lapTrace, lastAt, bestLap } from './replay.ts';
 import type { Sample, CarRow, Lap } from './replay.ts';
-import { chunkIndex, windowQuery } from './race.ts';
+import { chunkIndex, PAD, windowQuery } from './race.ts';
 import { sectorEnds } from './trackMarks.ts';
 import type { Race, Session } from './race.ts';
+import { ersAt, ersRuns, hasErs, typicalLap } from './ers.ts';
 
 type Current = () => Race | null;
 type Loc = { driver_number: number; date: string; x: number; y: number };
 
 // Fetch location windows, always preferring the one at (or just after) the playhead.
 export async function loadChunks(R: Race, current: Current, onError: (msg: string) => void) {
+  let zones = hasErs(R.session) && !R.drs ? typicalLap(R) : undefined;
   for (;;) {
-    let i = R.chunks.findIndex((c, j) => !c && j >= chunkIndex(R, R.t));
+    const now = chunkIndex(R, R.t), forZones = zones ? chunkIndex(R, zones.t) : -1;
+    // Next to the playhead first, then the window the ERS zones need, then onwards.
+    let i = !R.chunks[now] ? now : forZones >= 0 && !R.chunks[forZones] ? forZones : R.chunks.findIndex((c, j) => !c && j >= now);
     if (i < 0) i = R.chunks.findIndex((c) => !c);
     if (i < 0) return;
     R.chunks[i] = 'loading';
@@ -33,6 +37,23 @@ export async function loadChunks(R: Race, current: Current, onError: (msg: strin
     }
     // One window of a race settles it; a quiet practice window may need the next one.
     if (R.outline && !R.sectorEnds) R.sectorEnds = sectorEnds(R.laps, R.chunks, R.outline, R.cum!);
+    const at = zones && R.chunks[chunkIndex(R, zones.t)];
+    if (zones && R.outline && at instanceof Map) { loadErsZones(R, current, zones, at); zones = undefined; }
+  }
+}
+
+// ERS zones (2026 on) from one lap's car data: the whole field's in a race, the driver's own elsewhere. Optional, like DRS.
+async function loadErsZones(R: Race, current: Current, lap: Lap & { lap_duration: number }, loc: Map<number, Sample[]>) {
+  const to = lap.t + lap.lap_duration * 1000;
+  try {
+    const rows = await api<CarRow & { driver_number: number; date: string }>(`car_data?session_key=${R.session.session_key}`
+      + (R.isRace ? '' : `&driver_number=${lap.driver_number}`)
+      + `&date>${new Date(lap.t - PAD).toISOString()}&date<${new Date(to + PAD).toISOString()}`);
+    if (current() !== R) return;
+    const zones = ersRuns(loc, byDriver(rows) as unknown as Map<number, CarRow[]>, R.outline!, R.cum!, lap.t, to);
+    R.drs = zones.on; R.ersOff = zones.off;
+  } catch {
+    // no ERS layer
   }
 }
 
@@ -59,6 +80,12 @@ export async function loadDrs(R: Race, current: Current, session: Session) {
 export function carSample(R: Race, d: number) {
   const rows = R.car.get(`${d}:${chunkIndex(R, R.t)}`);
   return Array.isArray(rows) ? lastAt(rows, R.t) ?? null : null;
+}
+
+/** The driver's ERS state at the playhead (an estimate), from what's loaded. */
+export function ersSample(R: Race, d: number) {
+  const rows = R.car.get(`${d}:${chunkIndex(R, R.t)}`);
+  return ersAt(Array.isArray(rows) ? rows : [], R.t);
 }
 
 // Fetch car_data for driver d in the playhead's window on first ask.

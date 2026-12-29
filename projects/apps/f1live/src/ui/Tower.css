@@ -17,6 +17,7 @@
 .tw-tag { font-family: var(--font-mono); font-size: 11px; color: var(--status-sc); }
 .tw-gap { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 .tw-row.pit:not(:has(.tw-tag:not(:empty))) .tw-gap { color: var(--status-sc); }
+.tw-row.ot .tw-tag { color: var(--status-green); font-size: 10px; white-space: nowrap; }
 .tw-row.out { color: var(--text-tertiary); }
 .tw-row.out .swatch { opacity: .45; }
 .tw-row.out .tw-gap { color: var(--accent-text); }

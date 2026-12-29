@@ -109,13 +109,13 @@ export function trackStatusTimeline(rc: readonly RaceControl[], leaderLapStarts:
     const msg = (r.message ?? '').toUpperCase();
     let status: Status | null = null, t = r.t;
     if (r.category === 'SafetyCar') {
-      if (msg.includes('VIRTUAL')) status = msg.includes('DEPLOYED') ? 'vsc' : msg.includes('ENDING') ? 'green' : null;
+      if (/VIRTUAL|VSC/.test(msg)) status = msg.includes('DEPLOYED') ? 'vsc' : msg.includes('ENDING') ? 'green' : null;
       else if (msg.includes('DEPLOYED')) status = 'sc';
       else if (msg.includes('IN THIS LAP')) {
         status = 'green';
         t = leaderLapStarts.find((s) => s > r.t) ?? r.t;
       }
-    } else if (r.flag === 'RED') status = 'red';
+    } else if (r.flag === 'RED' || /^RED FLAG\b.*SUSPENDED/.test(msg)) status = 'red'; // 2026 sends only the message
     else if ((r.flag === 'GREEN' || r.flag === 'CLEAR') && r.scope === 'Track') status = 'green';
     if (status) out.push({ t, status });
   }

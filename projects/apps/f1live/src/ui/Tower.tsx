@@ -30,7 +30,7 @@ export function Tower({ vm, actions }: { vm: ViewModel; actions: Actions }) {
                   className={`tw-row ${r.state}`}
                   onClick={(e) => actions.select(r.d, e.shiftKey || e.metaKey)}
                   aria-pressed={r.selected}
-                  aria-label={[r.name, r.tag, r[mode] === '–' ? 'no gap yet' : r[mode]].filter(Boolean).join(', ')}
+                  aria-label={[r.name, r.state === 'ot' ? 'probably has Overtake' : r.tag, r[mode] === '–' ? 'no gap yet' : r[mode]].filter(Boolean).join(', ')}
                 >
                   <span className="tw-pos">{r.pos}</span>
                   <span className="swatch" style={{ background: r.colour }} />

@@ -5,6 +5,7 @@ import {
   tyreAge, bestLap, formatLap, liveStandings,
 } from './replay.ts';
 import { bestLapGaps, raceGaps } from './tower.ts';
+import { hasErs, overtakeLaps, overtakePeriods } from './ers.ts';
 import type { Gaps } from './tower.ts';
 import type { Corner } from './trackMarks.ts';
 import type { Lap, Stint, RaceControl, Sample, Pt, Period, Status, CarRow, TracePoint } from './replay.ts';
@@ -76,7 +77,9 @@ export type Race = {
   corners?: Corner[]; // undefined while loading; [] when there is no data for the circuit
   sectorEnds?: [number, number] | null; // shares of the lap where sectors 1 and 2 end
   view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; turn: boolean; map: (p: Pt) => [number, number] };
-  drs: Sample[][] | null;
+  drs: Sample[][] | null; // DRS zones; from 2026, where most cars deploy ERS (an estimate, see ers.ts)
+  ersOff: Sample[][]; // from 2026: where most cars are flat out without it
+  overtake: { on: Period[]; has: Map<number, Period[]> } | null; // from 2026, races only: when Overtake is enabled, and who probably has it
   selected: Set<number>;
   car: Map<string, CarRow[] | 'loading'>; // `${driver}:${window}` -> car_data rows
   traces: Map<string, TracePoint[] | 'loading'>; // `${driver}:${lap}` -> lapTrace points
@@ -125,6 +128,8 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
   const rc = timed(raceControl as RaceControl[]);
   if (!isRace) markDeleted(lapsBy, rc);
   const status = trackStatusTimeline(rc, [...leaderStarts.values()].sort((a, b) => a - b));
+  const stops = { sc: periods(status, 'sc', t1), vsc: periods(status, 'vsc', t1), red: periods(status, 'red', t1) };
+  const enabled = hasErs(session) && isRace ? overtakePeriods(rc, stops, t1) : null;
 
   return {
     session, t0, t1, t: t0, playing: false, speed,
@@ -155,11 +160,13 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
     weather: timed(weather),
     rc,
     status,
-    periods: { sc: periods(status, 'sc', t1), vsc: periods(status, 'vsc', t1), red: periods(status, 'red', t1) },
+    periods: stops,
     chunks: Array.from({ length: Math.max(1, Math.ceil((t1 - t0) / CHUNK)) }),
     outline: null,
     cum: null,
     drs: null,
+    ersOff: [],
+    overtake: enabled && { on: enabled, has: overtakeLaps(lapsBy, enabled) },
     selected: new Set(),
     car: new Map(),
     traces: new Map(),

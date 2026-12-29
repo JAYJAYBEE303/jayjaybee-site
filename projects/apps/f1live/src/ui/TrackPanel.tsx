@@ -8,7 +8,7 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
 }) {
   const layers = [
     { label: 'Names', key: false, on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
-    { label: 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
+    { label: vm.ers ? 'ERS' : 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
     { label: 'Events', key: false, on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
   ];
   // Off unless asked for: the map starts simple.
@@ -62,7 +62,7 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
           <div role="group" aria-label="Map layers" className="tp-layers">
             {layers.map((l) => (
               <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
-                {l.key && <span aria-hidden="true" className="tp-drs-key" />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
+                {l.key && <span aria-hidden="true" className={vm.ers ? 'tp-drs-key tp-ers-key' : 'tp-drs-key'} />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
               </button>
             ))}
           </div>
