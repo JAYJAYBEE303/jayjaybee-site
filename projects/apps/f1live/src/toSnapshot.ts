@@ -11,6 +11,7 @@ import {
 } from './race.ts';
 import type { Race, Series } from './race.ts';
 import { carSample, ersSample, fastestTrace } from './loaders.ts';
+import { aeroZones, lowGrip } from './aero.ts';
 import { during, hasErs } from './ers.ts';
 import type {
   Banner, Charts, EventBand, LegendItem, Row, SectorCell, SectorClass, Sectors3, SectorRow, SourceUi, StandingRow,
@@ -159,11 +160,13 @@ function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[
 }
 
 /** What the ERS colours mean, and why a layer that is switched on isn't on the map. Nothing while its data may still arrive. */
-function layerNote(R: Race, { corners, sectors, circle, drs }: SourceUi['prefs']) {
+function layerNote(R: Race, { corners, sectors, circle, drs, aero }: SourceUi['prefs']) {
   const notes: string[] = [];
   if (drs && hasErs(R.session) && R.drs) {
     notes.push(R.drs.length + R.ersOff.length ? 'ERS est.: green deploying, blue dashes flat out without it.' : 'No ERS zones: too little car data.');
   }
+  const zones = aero && hasErs(R.session) ? aeroZones(R) : undefined;
+  if (zones !== undefined) notes.push(zones?.length ? `Active aero: purple edges, the FIA's ${lowGrip(R) ? 'low grip ' : ''}zones.` : zones ? 'This circuit has no active aero zones.' : 'No active aero zones known for this circuit.');
   if (corners && circle) notes.push('Corner numbers show on the circuit view.');
   else if (corners && R.corners?.length === 0) notes.push('No corner numbers for this circuit.');
   if (sectors && R.sectorEnds === null && !R.chunks.some((c) => !c || c === 'loading')) notes.push('No sector lines: too few sector times.');
@@ -177,7 +180,7 @@ function fromUi(ui: SourceUi) {
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })),
     speedValue: String(SPEEDS.indexOf(ui.prefs.speed)), speedLabel: `${ui.prefs.speed}×`,
     labels: ui.prefs.names, drs: ui.prefs.drs, eventsOn: ui.prefs.events, mph: ui.prefs.mph, circle: ui.prefs.circle,
-    layers: { corners: ui.prefs.corners, sectors: ui.prefs.sectors, gaps: ui.prefs.gaps },
+    layers: { corners: ui.prefs.corners, sectors: ui.prefs.sectors, gaps: ui.prefs.gaps, aero: ui.prefs.aero },
     years: ui.years.map((y) => ({ value: String(y), label: String(y) })), yearValue: String(ui.year),
     sessions: ui.sessions, sessionValue: ui.sessionValue, standKind: ui.standKind,
     nextSession: { title: '', name: '', when: '', countdown: '' },

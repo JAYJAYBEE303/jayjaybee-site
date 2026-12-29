@@ -48,8 +48,8 @@ export interface Banner { kind: 'feed' | 'red' | 'sc' | 'vsc' | 'chequered'; tit
 export interface Tab { id: TabId; label: string; selected: boolean }
 export interface PickerItem { d: number; code: string; colour: string; selected: boolean }
 
-/** Map layers that start off, for a simpler or a more detailed map. */
-export interface MapLayers { corners: boolean; sectors: boolean; gaps: boolean }
+/** The map's further layers. All but aero (2026 on) start off, for a simpler or a more detailed map. */
+export interface MapLayers { corners: boolean; sectors: boolean; gaps: boolean; aero: boolean }
 
 export interface Charts {
   laps: Series[]; lapsY: [number, number] | null;

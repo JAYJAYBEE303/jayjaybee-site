@@ -102,6 +102,7 @@ export function morphScene(map: MapScene, ring: MapScene, k: number, w: number, 
     }),
     drs: ring.drs.map((run, i) => run.map((p, j) => mid(map.drs[i]?.[j] ?? p, p))),
     ersOff: ring.ersOff?.map((run, i) => run.map((p, j) => mid(map.ersOff?.[i]?.[j] ?? p, p))),
+    aero: ring.aero?.map((run, i) => run.map((p, j) => mid(map.aero?.[i]?.[j] ?? p, p))),
     cars: ring.cars.map((c) => {
       const m = onMap.get(c.code) ?? c, [x, y] = mid([m.x, m.y], [c.x, c.y]);
       return { ...c, x, y };

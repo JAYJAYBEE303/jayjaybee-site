@@ -7,9 +7,13 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
   vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null>; big: boolean; onExpand: () => void;
 }) {
   const layers = [
-    { label: 'Names', key: false, on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
-    { label: vm.ers ? 'ERS' : 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
-    { label: 'Events', key: false, on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
+    { label: 'Names', key: '', on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
+    { label: vm.ers ? 'ERS' : 'DRS', key: vm.ers ? 'tp-drs-key tp-ers-key' : 'tp-drs-key', on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
+    ...(vm.ers ? [{
+      label: 'Aero', key: 'tp-drs-key tp-aero-key', on: vm.layers.aero, fg: vm.layers.aero ? 'var(--text-primary)' : 'var(--text-tertiary)',
+      bar: vm.layers.aero ? 'var(--accent)' : 'transparent', toggle: () => actions.toggleLayer('aero'),
+    }] : []),
+    { label: 'Events', key: '', on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
   ];
   // Off unless asked for: the map starts simple.
   const extras = [['Corners', 'corners'], ['Sectors', 'sectors'], ['Gaps', 'gaps']] as const;
@@ -62,7 +66,7 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
           <div role="group" aria-label="Map layers" className="tp-layers">
             {layers.map((l) => (
               <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
-                {l.key && <span aria-hidden="true" className={vm.ers ? 'tp-drs-key tp-ers-key' : 'tp-drs-key'} />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
+                {l.key && <span aria-hidden="true" className={l.key} />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
               </button>
             ))}
           </div>

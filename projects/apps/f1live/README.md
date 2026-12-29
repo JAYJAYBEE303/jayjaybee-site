@@ -1,7 +1,7 @@
 # F1 Race Replay
 
 Browser replay of any F1 race or sprint from 2023 on: cars moving on the
-track map with DRS zones (ERS from 2026), track colour that follows SC, VSC and red flags,
+track map with DRS zones (ERS and active aero from 2026), track colour that follows SC, VSC and red flags,
 and a simulated safety car. A strip at the top shows the leaders and their gaps,
 and opens to a tile for every driver with interval, tyre and age, plus PIT and OUT.
 Beside the map, a race order tower lists every driver with the gap to the leader or to the car
@@ -52,6 +52,7 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/useReplay.ts`: replay engine hook: season and race loading, load errors and retry, frame loop, playback, preferences
 - `src/openf1.ts`: OpenF1 fetching (spacing, `429` backoff, Cache API) and map rotation
 - `src/ers.ts`: the 2026 rules, Overtake and the ERS estimate (see below)
+- `src/aero.ts`: the FIA's active aero zones for each 2026 circuit (see below)
 - `src/loaders.ts`: background loaders (car positions, DRS and ERS zones, telemetry, fastest-lap traces)
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/tower.ts`: what the race order tower prints in its gap column (gap, interval, +1 LAP, PIT, OUT, or a dash)
@@ -143,5 +144,9 @@ be known, and marks what it works out as "est.":
 - **ERS** comes from how hard a flat-out car accelerates. Power per kg falls in two groups, engine only and engine plus
   battery (checked on eight 2026 races). Below 180 km/h, near top speed and between the groups it says "unclear".
 - **ERS zones** are where most cars do one or the other on an ordinary mid-race lap; in other sessions, the fastest lap.
+- **Active aero zones** (purple edges, own switch) are where the rules let drivers open their wings, not who did. They were
+  read off the coloured lines in the "Circuit Map" PDF the FIA publishes for each event, laid over a real lap; the
+  document's own distances agree to a few metres at most circuits. While race control has declared low grip, the FIA's low
+  grip zones show instead. A new circuit, or a changed one, needs new entries in `src/aero.ts`. Monaco has none.
 
 Up to 2025 nothing changes.
