@@ -68,7 +68,7 @@ export function circleScene(w: number, h: number, pad: number, race: {
   dir: Dir;
   status: TrackStatus;
   cars: RingCar[]; // paint order, leader last
-  drs: number[][]; ersOff?: number[][]; // each zone as lap fractions
+  drs: number[][]; ersOff?: number[][]; aero?: number[][]; // each zone as lap fractions
   sc: { frac: number; alpha: number } | null;
   pair: [string, string] | null; // driver codes: [subject, reference]
 }): MapScene {
@@ -92,7 +92,7 @@ export function circleScene(w: number, h: number, pad: number, race: {
   }
   return {
     outline: Array.from({ length: 181 }, (_, i) => at(i / 180)),
-    drs: race.drs.map((zone) => zone.map(at)), ersOff: race.ersOff?.map((zone) => zone.map(at)),
+    drs: race.drs.map((zone) => zone.map(at)), ersOff: race.ersOff?.map((zone) => zone.map(at)), aero: race.aero?.map((zone) => zone.map(at)),
     status: race.status,
     cars: race.cars.map(({ frac, ...car }) => { const [x, y] = at(frac); return { ...car, x, y, frac }; }),
     sc: sc ? { x: at(sc.frac)[0], y: at(sc.frac)[1], alpha: sc.alpha } : null,

@@ -198,12 +198,12 @@ test('each layer switches on its own and starts off', () => {
   let snap = {} as ReturnType<typeof toSnapshot>;
   const c = createMockController({ onTick: (s) => { snap = s; } });
   c.setScenario('live');
-  assert.deepEqual(snap.layers, { corners: false, sectors: false, gaps: false });
+  assert.deepEqual(snap.layers, { corners: false, sectors: false, gaps: false, aero: false });
   c.actions.toggleLayer('sectors');
-  assert.deepEqual(snap.layers, { corners: false, sectors: true, gaps: false });
+  assert.deepEqual(snap.layers, { corners: false, sectors: true, gaps: false, aero: false });
   c.actions.toggleLayer('gaps');
   c.actions.toggleLayer('sectors');
-  assert.deepEqual(snap.layers, { corners: false, sectors: false, gaps: true });
+  assert.deepEqual(snap.layers, { corners: false, sectors: false, gaps: true, aero: false });
   const scene = mockScene(c.state)(700, 460, 30);
   assert.ok(scene.corners!.length && scene.sectors!.length === 3 && scene.cars.every((x) => x.tag));
 });

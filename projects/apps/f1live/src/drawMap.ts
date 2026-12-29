@@ -4,6 +4,7 @@ import { circleScene, comparePair, lapDirection } from './circle.ts';
 import type { Dir, RingCar } from './circle.ts';
 import { morphScene } from './morph.ts';
 import type { Pt } from './replay.ts';
+import { aeroZones } from './aero.ts';
 import { cornerMarks, ringSectorMarks, sectorMarks } from './trackMarks.ts';
 import { chunkIndex, gapTags, inPit, order } from './race.ts';
 import type { Race } from './race.ts';
@@ -87,7 +88,7 @@ export function realRing(R: Race, w: number, h: number, pad: number): MapScene |
   }
   const scene = circleScene(w, h, pad, {
     dir: directionOf(R, w, h, pad), status: lastAt(R.status, R.t)?.status ?? 'green', cars,
-    drs: (R.drs ?? []).map((run) => run.map(frac)), ersOff: R.ersOff.map((run) => run.map(frac)),
+    drs: (R.drs ?? []).map((run) => run.map(frac)), ersOff: R.ersOff.map((run) => run.map(frac)), aero: aeroZones(R)?.map((run) => run.map(frac)),
     sc: leader ? { frac: (frac(leader) + SC_LEAD) % 1, alpha: Math.max(0, Math.min(1, (R.t - sc.start) / FADE, (sc.end - R.t) / FADE)) } : null,
     pair: pair && [R.drivers.get(pair[0])?.code ?? '', R.drivers.get(pair[1])?.code ?? ''],
   });
@@ -118,13 +119,13 @@ export function realScene(R: Race, w: number, h: number, pad: number, turn = fal
     });
   }
   return {
-    outline: R.outline.map(view), drs: R.drs ? R.drs.map((run) => run.map(view)) : [], ersOff: R.ersOff.map((run) => run.map(view)),
+    outline: R.outline.map(view), drs: R.drs ? R.drs.map((run) => run.map(view)) : [], ersOff: R.ersOff.map((run) => run.map(view)), aero: aeroZones(R)?.map((run) => run.map(view)),
     status: lastAt(R.status, R.t)?.status ?? 'green', cars, sc: safety, ...marksOf(R, view),
   };
 }
 
 /** `k`: 0 the circuit map, 1 the circle, in between on the way from one to the other. */
-export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean; corners: boolean; sectors: boolean; gaps: boolean }, k: number) =>
+export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean; corners: boolean; sectors: boolean; gaps: boolean; aero: boolean }, k: number) =>
   paintMap(canvas, (w, h, pad) => {
     if (!R) return null;
     const map = k < 1 ? realScene(R, w, h, pad, cssVar(canvas, '--map-turn', '0') === '1') : null, ring = k > 0 ? realRing(R, w, h, pad) : null;

@@ -26,7 +26,7 @@ export type MockState = {
 };
 export const newMockState = (selected: number[]): MockState => ({
   t: 0, playing: true, speedIdx: 3, labels: true, drs: true, events: true, selected: new Set(selected), tab: 'telemetry', mph: false, circle: false,
-  layers: { corners: false, sectors: false, gaps: false },
+  layers: { corners: false, sectors: false, gaps: false, aero: false },
   standKind: 'drivers', scenario: 'live', forcedRed: false, feedLost: false, loading: false, noSession: false, quali: false,
   prevPos: new Map(), changedAt: new Map(),
 });

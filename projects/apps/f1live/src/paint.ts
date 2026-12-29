@@ -12,6 +12,7 @@ export interface MapCar { code: string; colour: string; x: number; y: number; se
 export interface MapScene {
   outline: [number, number][]; drs: [number, number][][]; status: TrackStatus;
   ersOff?: [number, number][][]; // drawn dashed, with the drs layer
+  aero?: [number, number][][]; // drawn as the track's edges, so ERS inside it stays readable
   cars: MapCar[]; // paint order, last on top
   sc: { x: number; y: number; alpha: number } | null;
   corners?: CornerMark[]; sectors?: SectorMark[]; // absent while there is no data for them
@@ -57,7 +58,7 @@ const TRACK_VAR: Record<TrackStatus, string> = {
 export function paintMap(
   canvas: HTMLCanvasElement,
   build: (w: number, h: number, pad: number) => MapScene | null,
-  layers: { labels: boolean; drs: boolean; corners?: boolean; sectors?: boolean; gaps?: boolean },
+  layers: { labels: boolean; drs: boolean; corners?: boolean; sectors?: boolean; gaps?: boolean; aero?: boolean },
 ) {
   const g = fit(canvas);
   if (!g) return;
@@ -74,7 +75,15 @@ export function paintMap(
     ctx.beginPath();
     pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   };
-  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (layers.aero && scene.aero) {
+    ctx.strokeStyle = v('--map-aero', 'currentColor'); ctx.lineWidth = tw + 9; ctx.lineCap = 'butt';
+    for (const run of scene.aero) { trace(run); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = tw + 4; // leave the edges only
+    for (const run of scene.aero) { trace(run); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.lineCap = 'round';
   trace(scene.outline);
   ctx.strokeStyle = v('--map-edge', 'currentColor'); ctx.lineWidth = tw + 4; ctx.stroke();
   ctx.strokeStyle = v(TRACK_VAR[scene.status], 'currentColor'); ctx.lineWidth = tw; ctx.stroke();
