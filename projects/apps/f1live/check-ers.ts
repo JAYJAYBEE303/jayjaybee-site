@@ -1,7 +1,11 @@
 // Self-check for the 2026 rules: Overtake instead of DRS, and the ERS estimate (`npm test`, node's own test runner).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ersAt, ersRuns, typicalLap } from './src/ers.ts';
+import { ersAt, ersRuns, OT_DETECTION, typicalLap } from './src/ers.ts';
+import { AERO_ZONES } from './src/aero.ts';
+import { realRing, realScene } from './src/drawMap.ts';
+import { morphScene } from './src/morph.ts';
+import { paintMap } from './src/paint.ts';
 import { cumulative, lapFraction } from './src/replay.ts';
 import type { CarRow, Sample } from './src/replay.ts';
 import { buildRace, chunkIndex } from './src/race.ts';
@@ -138,4 +142,49 @@ test('practice and qualifying in 2026 have no Overtake state', () => {
   const R = race({ laps: many }, { ...s26, session_type: 'Qualifying', session_name: 'Qualifying' });
   R.t = ms(300);
   assert.deepEqual([view(R).ers, view(R).overtake], [true, null]);
+});
+
+// ---- where Overtake is decided ----
+const CIRCUIT = 987654;
+OT_DETECTION[CIRCUIT] = [0, -1000]; // three quarters round ringTrack
+const onTrack = (session = { ...s26, circuit_key: CIRCUIT }) => {
+  const R = race({}, session);
+  R.outline = ringTrack; R.cum = cumulative(ringTrack);
+  return R;
+};
+const size = [600, 400, 30] as const;
+const share = (outline: readonly [number, number][], m: { a: readonly number[]; b: readonly number[] }) => {
+  const line = outline.map(([x, y]) => ({ x, y }));
+  return lapFraction(line, cumulative(line), { x: (m.a[0] + m.b[0]) / 2, y: (m.a[1] + m.b[1]) / 2 });
+};
+test('the detection line crosses the track where the FIA has it, on the circuit, the circle and in between', () => {
+  const map = realScene(onTrack(), ...size)!, circle = realRing(onTrack(), ...size)!;
+  for (const scene of [map, circle, morphScene(map, circle, 0.5, ...size)]) {
+    assert.equal(scene.detect?.text, 'OT');
+    assert.ok(Math.abs(share(scene.outline, scene.detect!) - 0.75) < 0.01, `${share(scene.outline, scene.detect!)}`);
+  }
+});
+test('no detection line where Overtake does not apply or its place is unknown', () => {
+  for (const session of [{ ...s26, circuit_key: CIRCUIT + 1 }, { ...s26, circuit_key: CIRCUIT, year: 2025 }, { ...s26, circuit_key: CIRCUIT, session_type: 'Practice', session_name: 'Practice 1' }]) {
+    assert.equal(realScene(onTrack(session), ...size)!.detect, undefined);
+    assert.equal(realRing(onTrack(session), ...size)!.detect, undefined);
+    assert.doesNotMatch(view(onTrack(session)).layerNote, /OT/);
+  }
+});
+test('the detection line is part of the ERS layer, and the note says what it is', () => {
+  const R = onTrack();
+  assert.match(view(R).layerNote, /^OT line: Overtake detection\.$/, 'also before the ERS zones have loaded');
+  assert.equal(view(R, { drs: false }).layerNote, '');
+  (globalThis as unknown as { getComputedStyle: unknown }).getComputedStyle = () => ({ getPropertyValue: () => '' });
+  (globalThis as unknown as { devicePixelRatio: number }).devicePixelRatio = 1;
+  const texts = (drs: boolean) => {
+    const out: string[] = [], ctx: Record<string, unknown> = { fillText: (t: string) => out.push(t), measureText: () => ({ width: 10 }) };
+    const canvas = { clientWidth: 600, clientHeight: 400, width: 0, height: 0, getContext: () => new Proxy(ctx, { get: (t, k) => t[k as string] ?? (() => {}), set: (t, k, v) => { t[k as string] = v; return true; } }) };
+    paintMap(canvas as unknown as HTMLCanvasElement, (w, h, pad) => realScene(R, w, h, pad), { labels: false, drs });
+    return out;
+  };
+  assert.ok(texts(true).includes('OT') && !texts(false).includes('OT'));
+});
+test('every 2026 circuit has a detection point', () => {
+  assert.deepEqual(Object.keys(OT_DETECTION).filter((k) => Number(k) !== CIRCUIT), Object.keys(AERO_ZONES));
 });

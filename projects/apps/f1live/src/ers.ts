@@ -101,6 +101,19 @@ export function ersRuns(
 }
 
 // ---- Overtake ----
+/** The FIA's Overtake detection points in the feed's coordinates, by OpenF1 circuit_key. Read off its 2026 circuit maps (README). */
+export const OT_DETECTION: Record<number, readonly [x: number, y: number]> = {
+  10: [3285, -3764], 49: [3051, -964], 46: [-1222, 398], 151: [-2406, 513], 23: [2583, 5441], 15: [554, 4123],
+  19: [4234, 311], 2: [-1856, -1031], 7: [497, -478], 4: [881, -436], 55: [1596, -806], 39: [837, -5123],
+  153: [7184, -683], 144: [-13156, -10276], 12: [4775, -949], 61: [-2451, -2020], 9: [-2424, 401], 65: [-1634, -141],
+  14: [-55, 1645], 152: [-6409, -1703], 150: [768, -4339], 70: [-1111, 1672], 22: [-6651, -8864],
+};
+/** Where it's decided who may use Overtake, as a share of the lap; null when Overtake doesn't apply or the place isn't known. */
+export function detectionAt(R: Race): number | null {
+  const p = R.overtake && OT_DETECTION[R.session.circuit_key];
+  return p && R.outline && R.cum ? lapFraction(R.outline, R.cum, { x: p[0], y: p[1] }) : null;
+}
+
 const WITHIN_MS = 1000; // the real gap is set for each event; about a second, measured a little before the line
 
 /**

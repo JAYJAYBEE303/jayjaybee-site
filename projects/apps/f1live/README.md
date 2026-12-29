@@ -141,6 +141,8 @@ be known, and marks what it works out as "est.":
   safety car it comes back without one.
 - **OT** beside a driver: they crossed the line less than a second after the car before them, with Overtake on. The real
   gap and detection point are set for each event. At Monza this agreed with the feed's own gaps 96 % of the time.
+- **The OT line** on the map (races, with the ERS switch) is the FIA's detection point, read off its circuit maps like the
+  active aero zones. The estimate above still uses the start line, so near one second it can differ from the real decision.
 - **ERS** comes from how hard a flat-out car accelerates. Power per kg falls in two groups, engine only and engine plus
   battery (checked on eight 2026 races). Below 180 km/h, near top speed and between the groups it says "unclear".
 - **ERS zones** are where most cars do one or the other on an ordinary mid-race lap; in other sessions, the fastest lap.

@@ -12,7 +12,7 @@ import {
 import type { Race, Series } from './race.ts';
 import { carSample, ersSample, fastestTrace } from './loaders.ts';
 import { aeroZones, lowGrip } from './aero.ts';
-import { during, hasErs } from './ers.ts';
+import { detectionAt, during, hasErs } from './ers.ts';
 import type {
   Banner, Charts, EventBand, LegendItem, Row, SectorCell, SectorClass, Sectors3, SectorRow, SourceUi, StandingRow,
   Snapshot, Tab, TabId, TelemetryCard, TrackStatus, TyreLetter, TyreRow,
@@ -165,6 +165,7 @@ function layerNote(R: Race, { corners, sectors, circle, drs, aero }: SourceUi['p
   if (drs && hasErs(R.session) && R.drs) {
     notes.push(R.drs.length + R.ersOff.length ? 'ERS est.: green deploying, blue dashes flat out without it.' : 'No ERS zones: too little car data.');
   }
+  if (drs && detectionAt(R) !== null) notes.push('OT line: Overtake detection.');
   const zones = aero && hasErs(R.session) ? aeroZones(R) : undefined;
   if (zones !== undefined) notes.push(zones?.length ? `Active aero: purple edges, the FIA's ${lowGrip(R) ? 'low grip ' : ''}zones.` : zones ? 'This circuit has no active aero zones.' : 'No active aero zones known for this circuit.');
   if (corners && circle) notes.push('Corner numbers show on the circuit view.');

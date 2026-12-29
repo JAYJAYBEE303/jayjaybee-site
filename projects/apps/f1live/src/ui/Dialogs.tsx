@@ -21,7 +21,7 @@ export function HelpDialog({ vm, actions, dialogRef, onClose }: DialogProps) {
       </dl>
       {vm.ers && (
         <p className="dlg-help-note">
-          OT and ERS are estimates. OT: within about a second of the car ahead at the line while race control has Overtake on, so probably available for that lap. ERS: read from how hard a car accelerates flat out. Active aero: the FIA’s zones for the circuit, where wings may open. The feed has no battery, Boost or wing data, so not who opened them.
+          OT and ERS are estimates. OT beside a driver: within about a second of the car ahead at the start line while race control has Overtake on, so probably available for that lap. The OT line on the map is where the FIA really measures it. ERS: read from how hard a car accelerates flat out. Active aero: the FIA’s zones for the circuit, where wings may open. The feed has no battery, Boost or wing data, so not who opened them.
         </p>
       )}
       <p className="dlg-help-note">Speed and display choices are remembered. Opened races reload instantly from this browser.</p>

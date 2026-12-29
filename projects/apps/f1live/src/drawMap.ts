@@ -5,7 +5,8 @@ import type { Dir, RingCar } from './circle.ts';
 import { morphScene } from './morph.ts';
 import type { Pt } from './replay.ts';
 import { aeroZones } from './aero.ts';
-import { cornerMarks, ringSectorMarks, sectorMarks } from './trackMarks.ts';
+import { detectionAt } from './ers.ts';
+import { cornerMarks, detectMark, ringDetectMark, ringSectorMarks, sectorMarks } from './trackMarks.ts';
 import { chunkIndex, gapTags, inPit, order } from './race.ts';
 import type { Race } from './race.ts';
 import { cssVar, paintMap } from './paint.ts';
@@ -58,14 +59,15 @@ function directionOf(R: Race, w: number, h: number, pad: number) {
   return dir;
 }
 
-// Corner numbers and sector lines only move with the map itself, not with the cars.
-const marks = new WeakMap<object, { corners?: unknown; ends?: unknown; out: Pick<MapScene, 'corners' | 'sectors'> }>();
+// Corner numbers, sector lines and the detection line only move with the map itself, not with the cars.
+const marks = new WeakMap<object, { corners?: unknown; ends?: unknown; out: Pick<MapScene, 'corners' | 'sectors' | 'detect'> }>();
 function marksOf(R: Race, view: (p: Pt) => [number, number]) {
   const known = marks.get(view);
   if (known && known.corners === R.corners && known.ends === R.sectorEnds) return known.out;
   const line = R.outline!.map(view), at = (c: Pt & { text: string }) => { const [x, y] = view(c); return { text: c.text, x, y }; };
   const corners = R.corners && cornerMarks(line, R.corners.map(at));
-  const out = { ...(corners && { corners }), ...(R.sectorEnds && { sectors: sectorMarks(line, R.sectorEnds, corners) }) };
+  const sectors = R.sectorEnds && sectorMarks(line, R.sectorEnds, corners), ot = detectionAt(R);
+  const out = { ...(corners && { corners }), ...(sectors && { sectors }), ...(ot !== null && { detect: detectMark(line, ot, [...(corners ?? []), ...(sectors ?? [])]) }) };
   marks.set(view, { corners: R.corners, ends: R.sectorEnds, out });
   return out;
 }
@@ -93,6 +95,8 @@ export function realRing(R: Race, w: number, h: number, pad: number): MapScene |
     pair: pair && [R.drivers.get(pair[0])?.code ?? '', R.drivers.get(pair[1])?.code ?? ''],
   });
   if (R.sectorEnds) scene.sectors = ringSectorMarks(scene.ring!, R.sectorEnds);
+  const ot = detectionAt(R);
+  if (ot !== null) scene.detect = ringDetectMark(scene.ring!, ot);
   return scene;
 }
 
