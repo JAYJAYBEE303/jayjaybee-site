@@ -2,15 +2,27 @@
 
 Browser replay of any F1 race or sprint from 2023 on: cars moving on the
 track map with DRS zones, track colour that follows SC, VSC and red flags,
-and a simulated safety car. A leaderboard shows gap, interval, tyre and age,
-plus PIT and OUT. There's also weather, the race-control feed, an event bar
+and a simulated safety car. A strip at the top shows the leaders and their gaps,
+and opens to a tile for every driver with interval, tyre and age, plus PIT and OUT.
+There's also weather, the race-control feed, an event bar
 under the scrubber, and play/pause, scrubbing and 0.1×–256× speed. Press H
 for shortcuts. Below the map, insight tabs show live telemetry for the
-drivers you pick, lap-time and position charts, sector times, and tyre
+drivers you pick, lap-time and position charts, gaps, sector times, and tyre
 stints, all limited to what has happened so far in the replay.
+
+The first screen keeps to who is ahead, by how much and what just happened. Detail sits
+one tap away in four expanders, whose closed line shows the headline value: race control
+(latest message), the leaders strip, Car data (speed and tyre) and Display (map layers and
+units). Don't nest them, and don't set `open` from React: the browser keeps it through the
+4 Hz re-render.
+
 Practice, qualifying, sprint qualifying and sprint sessions replay the same
 way. Qualifying shows Q1/Q2/Q3 best times, and a Fastest lap tab compares
-drivers' speed, throttle, brake and gear over their best lap. C and A
+drivers' speed, throttle, brake and gear over their best lap; each graph,
+or all four, expands to a large window. The map can switch from the circuit to a
+circle, to show how far round the lap cars are from each other; the track reshapes from
+one to the other, and the circle runs the same way round as the circuit. Speeds read in
+km/h or mph. C and A
 open live championship standings. The Telemetry tab also shows measured
 tyre wear (seconds per lap, and time lost against new tyres). The map is rotated to match TV
 graphics where the circuit data allows. Playback preferences are
@@ -31,7 +43,7 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/snapshot.ts`: the view contract (`Snapshot`, `Actions`, `Source`; types only)
 - `src/toSnapshot.ts`: pure adapter from the race model to a `Snapshot`
 - `src/viewModel.ts`: pure `Snapshot` to view model (colours, labels, layout values the components bind)
-- `src/ui/`: page components (header, session bar, focus card, track panel, timing, analysis tabs, line chart, dialogs) and their CSS
+- `src/ui/`: page components (header, session bar with race control, focus card, track panel, leaders strip and driver tiles, analysis tabs, line chart, dialogs) and their CSS
 - `src/tokens.css`, `src/app.css`: design tokens and shared classes
 - `src/useShortcuts.ts`, `src/useDialogs.ts`: keyboard shortcuts and the help/standings dialogs, shared by both sources
 - `src/paint.ts`: token-themed canvas painters for the track map and charts
@@ -41,9 +53,11 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/replay.ts`: pure helpers (binary search, interpolation, track outline)
 - `src/drawMap.ts`: real race to map scene for the painter
+- `src/circle.ts`: the circle view (lap direction, lap share to ring position, the gap between two drivers)
+- `src/morph.ts`: the animated switch between circuit and circle (clock, in-between geometry)
 - `src/mock/`: dev-only mock source (simulation, controller, `MockApp`); never in the production build
 - `check.ts`, `check-design.ts`: `npm test` asserts the race model, adapter, mock, view model, shortcuts and map scenes (plain node, no test framework)
-- `test/`: shared race fixture and the design reference's golden output
+- `test/`: shared race fixture, real circuit outlines and the design reference's golden output
 - `vercel.json`: Vercel builds with `npm run build` and serves `dist/`
 
 ## Swapping the data source

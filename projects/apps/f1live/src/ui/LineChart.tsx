@@ -46,6 +46,7 @@ export function LineChart({ series, tipRef, className, style, label, discrete = 
   return (
     <canvas
       ref={ref} className={className} style={style} role="img" aria-label={label}
+      onPointerDown={(e) => setHover({ x: e.nativeEvent.offsetX, cx: e.clientX, cy: e.clientY })}
       onPointerMove={(e) => setHover({ x: e.nativeEvent.offsetX, cx: e.clientX, cy: e.clientY })}
       onPointerLeave={() => { setHover(null); tipRef.current!.hidden = true; }}
     />

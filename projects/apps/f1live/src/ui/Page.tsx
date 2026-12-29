@@ -8,7 +8,7 @@ import { toViewModel } from '../viewModel.ts';
 import { Banner, Footer, Header, NoSession, SessionBar } from './Chrome.tsx';
 import { Focus } from './Focus.tsx';
 import { TrackPanel } from './TrackPanel.tsx';
-import { Timing } from './Timing.tsx';
+import { RunningOrder } from './Timing.tsx';
 import { Analysis } from './Analysis.tsx';
 import { HelpDialog, StandingsDialog } from './Dialogs.tsx';
 
@@ -35,21 +35,17 @@ export function Page({ source }: { source: Source }) {
       {vm.noSession && <NoSession vm={vm} actions={actions} />}
       {vm.hasSession && (
         <main className="page-main">
-          <div className="page-grid">
-            <Focus vm={vm} />
-            <div className="page-col">
-              <TrackPanel
-                vm={vm} actions={actions} mapRef={mapRef}
-                onStandings={() => showStandings(vm.isTeams ? 'teams' : 'drivers')}
-                onHelp={() => dlg.open('help')}
-              />
+          <div className="page-col">
+            <RunningOrder vm={vm} actions={actions} />
+            <div className="page-grid">
+              <Focus vm={vm} />
+              <div className="page-col"><TrackPanel vm={vm} actions={actions} mapRef={mapRef} /></div>
             </div>
           </div>
-          <Timing vm={vm} actions={actions} />
-          <Analysis vm={vm} actions={actions} tipRef={tipRef} />
+          <Analysis vm={vm} actions={actions} tipRef={tipRef} onStandings={() => showStandings(vm.isTeams ? 'teams' : 'drivers')} />
         </main>
       )}
-      <Footer vm={vm} />
+      <Footer vm={vm} onHelp={() => dlg.open('help')} />
       <HelpDialog vm={vm} actions={actions} dialogRef={dlg.helpRef} onClose={() => dlg.close('help')} />
       <StandingsDialog vm={vm} actions={actions} dialogRef={dlg.standingsRef} onClose={() => dlg.close('standings')} />
       <div className="tip" ref={tipRef} hidden />

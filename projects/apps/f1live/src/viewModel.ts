@@ -21,6 +21,7 @@ export interface TileVm {
   age: string; compound: string; tyreColor: string; tyre: string; colour: string; last: string; fastest: boolean;
   gapText: string; intColor: string; intShow: string; sectors: { bar: string }[]; lastLap: string; secMarks: string;
 }
+export interface LeaderVm { d: number; pos: number; last: string; colour: string; val: string }
 export interface RcVm extends RcItem { chip: string; marker: string; markerText: string }
 export interface TabVm { id: TabId; label: string; selected: boolean; color: string; bg: string; bar: string }
 export interface PickerVm { d: number; code: string; colour: string; selected: boolean; fg: string; bg: string; border: string }
@@ -32,20 +33,21 @@ export interface TyresRowVm { d: number; code: string; bars: TyreBarVm[] }
 export interface Shortcut { k: string; v: string }
 
 export interface ViewModel {
-  chipDot: string; chipText: string; progress: number; heroA: string; heroB: string;
+  progress: number; waiting: boolean; showStatus: boolean; heroA: string; heroB: string;
   lights: { bg: string }[]; statusColor: string; statusLabel: string; clock: string;
   weather: { air: string; track: string };
   rcTime: string; rcChip: string; rcLatest: string; rcMarker: string;
   hasBanner: boolean; banner: { title: string; detail: string }; bannerBg: string; bannerFg: string;
   stale: boolean; noSession: boolean; nextSession: Snapshot['nextSession']; hasSession: boolean; loading: boolean; ready: boolean;
   focus: FocusVm; hasAhead: boolean; noAhead: boolean; ahead: NeighbourVm; hasBehind: boolean; noBehind: boolean; behind: NeighbourVm;
-  hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; focusStints: StintVm[];
-  session: Snapshot['session']; sessionLine: string; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
+  hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; carLine: string; focusStints: StintVm[];
+  session: Snapshot['session']; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
   eventsOn: boolean; events: EventVm[]; speeds: Option[]; speedValue: string;
+  mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
   spreadNote: string; ribbonTicks: RibbonTickVm[]; ribbon: RibbonVm[]; ribbonMotion: string;
-  towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[];
-  rcCount: number; rcAll: RcVm[]; tabs: TabVm[]; picker: PickerVm[]; panelHidden: Record<TabId, boolean>;
+  towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[]; leaders: LeaderVm[];
+  rcCount: number; rcAll: RcVm[]; tabs: TabVm[]; picker: PickerVm[]; showPicker: boolean; panelHidden: Record<TabId, boolean>;
   telemetryEmpty: boolean; telemetry: TelemetryVm[]; legend: LegendVm[]; legend2: LegendVm[];
   sectors: SectorsRowVm[]; tyres: TyresRowVm[];
   years: Option[]; yearValue: string; sessions: Option[]; sessionValue: string;
@@ -136,10 +138,16 @@ export function toViewModel(s: Snapshot): ViewModel {
     tyre: fr.tyre, tyreColor: tyreColor(fr.tyre), compound: fr.compound, age: fr.age, lastLap: fr.lastLap, sectors: sectorVm(fr.sectors),
   } : EMPTY_FOCUS;
 
+  // The closed Car data expander: speed while a driver is followed, and the tyre.
+  const carLine = [
+    ft && `${ft.speed} ${s.mph ? 'mph' : 'km/h'}`,
+    fr?.compound && `${fr.compound[0]}${fr.compound.slice(1).toLowerCase()}, ${fr.age} ${fr.age === '1' ? 'lap' : 'laps'}`,
+  ].filter(Boolean).join(' · ');
+
   return {
-    chipDot: s.stale || !s.playing ? 'var(--text-tertiary)' : 'var(--status-live)',
-    chipText: s.stale ? 'Feed lost' : `${s.playing ? (s.buffering ? 'Buffering' : 'Replaying') : 'Paused'} · ${s.speedLabel}`,
     progress: s.progress,
+    waiting: s.playing && s.buffering && !s.stale, // pressed play, car positions still on their way
+    showStatus: !s.banner || s.banner.kind === 'feed', // the other banners are the track status
     heroA: s.practice ? s.session.name : s.quali ? 'Segment' : `Lap ${s.lap}`,
     heroB: s.practice ? '' : s.quali ? s.segment : `/ ${s.totalLaps}`,
     lights: LIGHTS[status], statusColor: STATUS_COLOR[status], statusLabel: s.statusLabel, clock: s.clock,
@@ -150,18 +158,19 @@ export function toViewModel(s: Snapshot): ViewModel {
     focus,
     hasAhead: !!ah, noAhead: !ah, ahead: ah ? { last: ah.last, colour: ah.colour, val: fr?.int || '–' } : { last: '', colour: '', val: '' },
     hasBehind: !!bh, noBehind: !bh, behind: bh ? { last: bh.last, colour: bh.colour, val: bh.out ? 'OUT' : bh.int || '–' } : { last: '', colour: '', val: '' },
-    hasFocusTele: !!ft, noFocusTele: !ft,
+    hasFocusTele: !!ft, noFocusTele: !ft, carLine: carLine || 'No data yet',
     ft: ft
       ? { speed: ft.speed, gear: ft.gear, throttle: ft.throttle, brake: ft.brake, wearText: ft.wearText, drsText: ft.drs ? 'DRS open' : 'DRS shut', drsColor: ft.drs ? 'var(--status-green)' : 'var(--text-tertiary)' }
       : { speed: '', gear: '', throttle: 0, brake: 0, wearText: '', drsText: '', drsColor: '' },
     focusStints: (fty?.bars ?? []).map((b) => ({ compound: b.compound, from: b.from, to: b.to, left: b.left, width: b.width, bg: tyreColor(b.tyre), tyre: b.tyre })),
-    session: s.session, sessionLine: [s.session.short, s.session.circuit, s.session.name].filter(Boolean).join(' · '), playText: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause' : 'Play',
+    session: s.session, playText: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause' : 'Play',
     scrubMax: s.scrubMax, scrubVal: s.scrubVal, eventsOn: s.eventsOn,
     events: s.events.map((e) => ({
       label: e.label, left: e.left, width: e.width,
       bg: e.kind === 'sc' ? 'var(--status-sc)' : e.kind === 'red' ? 'var(--status-red)' : 'repeating-linear-gradient(90deg,var(--status-sc) 0 3px,transparent 3px 6px)',
     })),
     speeds: s.speeds, speedValue: s.speedValue, labels: s.labels, drs: s.drs,
+    mph: s.mph, circle: s.circle, speedUnit: s.mph ? 'mph' : 'km/h',
     labelsFg: lf, labelsBar: lbar, drsFg: df, drsBar: dbar, eventsFg: ef, eventsBar: ebar,
     spreadNote: `Front to back on the lead lap: ${spread.toFixed(1)} s · scale 0–${maxGap} s · lapped cars parked at the right edge`,
     ribbonTicks: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ left: f * 90, label: f ? `+${(maxGap * f).toFixed(maxGap < 5 ? 1 : 0)} s` : (s.quali ? 'Pole' : 'Leader') })),
@@ -185,12 +194,16 @@ export function toViewModel(s: Snapshot): ViewModel {
       sectors: r.sectors.map((c) => ({ bar: c.c === 'none' ? 'var(--bg-surface-3)' : SEC[c.c][0] })), lastLap: r.lastLap,
       secMarks: r.sectors.map((c) => MARK[c.c]).join(' '),
     })),
+    leaders: s.rows.slice(0, 5).map((r) => ({
+      d: r.d, pos: r.pos, last: r.last, colour: r.colour, val: (r.idx === 0 || !bests ? r.gap : r.int) || '–',
+    })),
     rcCount: rcs.length, rcAll: rcs,
     tabs: s.tabs.map((t) => ({ ...t, ...tabStyle(t.selected) })),
     picker: s.picker.map((p) => ({
       ...p, fg: p.selected ? 'var(--text-primary)' : 'var(--text-tertiary)', bg: p.selected ? 'var(--bg-surface-2)' : 'transparent',
       border: p.selected ? 'var(--accent)' : 'var(--border-hairline)',
     })),
+    showPicker: s.panelHidden.sectors && s.panelHidden.tyres, // those two always list every driver
     panelHidden: s.panelHidden,
     telemetryEmpty: s.telemetry.length === 0,
     telemetry: s.telemetry.map((t) => ({

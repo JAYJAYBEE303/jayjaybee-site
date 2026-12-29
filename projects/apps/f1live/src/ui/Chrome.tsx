@@ -9,24 +9,21 @@ export function Header({ vm, actions }: { vm: ViewModel; actions: Actions }) {
         <div className="hd-brand">
           <span aria-hidden="true" className="hd-logo"><span className="hd-logo-a" /><span className="hd-logo-b" /></span>
           <h1 className="hd-title">Race Replay</h1>
-          <span className="mono-label hd-tag">{vm.sourceLabel}</span>
         </div>
         <div className="hd-pickers">
-          <label className="mono-label hd-field">Season
-            <select className="hd-select" value={vm.yearValue} onChange={(e) => actions.setYear(e.target.value)}>
+          <div className="hd-field">
+            <select aria-label="Season" className="hd-select" value={vm.yearValue} onChange={(e) => actions.setYear(e.target.value)}>
               {vm.years.map((y) => <option key={y.value} value={y.value}>{y.label}</option>)}
             </select>
-          </label>
-          <label className="mono-label hd-field">Session
-            <select className="hd-select hd-select-session" value={vm.sessionValue} onChange={(e) => actions.setSession(e.target.value)}>
+          </div>
+          <div className="hd-field">
+            <select aria-label="Session" className="hd-select hd-select-session" value={vm.sessionValue} onChange={(e) => actions.setSession(e.target.value)}>
               {vm.sessions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-          </label>
+          </div>
         </div>
-        <div className="hd-chip">
-          <span aria-hidden="true" className="hd-chip-dot" style={{ background: vm.chipDot }} />
-          <span>{vm.chipText}</span>
-        </div>
+        {/* only where the playback bar sits below the first screen (see Chrome.css) */}
+        {vm.hasSession && <button type="button" onClick={actions.togglePlay} aria-label={vm.playLabel} className="btn-primary hd-play">{vm.playText}</button>}
       </div>
       <div aria-hidden="true" className="hd-progress" style={{ width: `${vm.progress}%` }} />
     </header>
@@ -39,20 +36,41 @@ export function SessionBar({ vm }: { vm: ViewModel }) {
       <div className="wrap sb-in">
         <div className="sb-hero">
           <span className="sb-hero-main">{vm.heroA} <span className="sb-hero-b">{vm.heroB}</span></span>
-          <span className="mono-label">{vm.sessionLine}</span>
         </div>
         <div role="status" className="sb-status">
-          <span aria-hidden="true" className="sb-lights">
-            {vm.lights.map((l, i) => <span key={i} className="sb-light" style={{ background: l.bg }} />)}
-          </span>
-          <span className="mono-label sb-status-label" style={{ color: vm.statusColor }}>{vm.statusLabel}</span>
+          {vm.waiting && <span className="mono-label">Buffering</span>}
+          {!vm.waiting && vm.showStatus && (
+            <>
+              <span aria-hidden="true" className="sb-lights">
+                {vm.lights.map((l, i) => <span key={i} className="sb-light" style={{ background: l.bg }} />)}
+              </span>
+              <span className="mono-label sb-status-label" style={{ color: vm.statusColor }}>{vm.statusLabel}</span>
+            </>
+          )}
         </div>
-        <span className="sb-clock">{vm.clock}</span>
-        <span className="sb-weather">Air {vm.weather.air} · Track {vm.weather.track}</span>
-        <div aria-live="polite" className="sb-rc" style={{ borderLeftColor: vm.rcMarker }}>
-          <span className="mono-label">Race control {vm.rcTime} · {vm.rcChip}</span>
-          <span className="sb-rc-latest">{vm.rcLatest}</span>
-        </div>
+        <details className="xp sb-rc" style={{ borderLeftColor: vm.rcMarker }}>
+          <summary className="xp-sum">
+            <span className="sr-only">Race control</span>
+            {vm.rcTime && <span className="mono-label">{vm.rcTime}</span>}
+            <span aria-live="polite" className="sb-rc-latest">{vm.rcLatest}</span>
+          </summary>
+          <div className="rc">
+            <div className="rc-head">
+              <h3 className="section-title rc-title">Race control</h3>
+              <span className="rc-note">{vm.rcCount} {vm.rcCount === 1 ? 'message' : 'messages'}</span>
+            </div>
+            <ol className="rc-list">
+              {vm.rcAll.map((m) => (
+                <li key={m.n} className="rc-item">
+                  <span aria-hidden="true" className="rc-marker" style={{ background: m.marker }} />
+                  <span className="rc-time">{m.time}</span>
+                  <span className="rc-chip" style={{ color: m.markerText }}>{m.chip}</span>
+                  <span className="rc-msg">{m.message}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </details>
       </div>
     </section>
   );
@@ -88,13 +106,14 @@ export function NoSession({ vm, actions }: { vm: ViewModel; actions: Actions }) 
   );
 }
 
-export function Footer({ vm }: { vm: ViewModel }) {
+export function Footer({ vm, onHelp }: { vm: ViewModel; onHelp: () => void }) {
   return (
     <footer className="ft">
       <div className="wrap ft-in">
         {vm.sourceLabel === 'Mock data'
-          ? <p className="ft-text">Press H for shortcuts · OpenF1 data shape, mock values · Unofficial, not associated with Formula 1</p>
-          : <p className="ft-text">Press H for shortcuts · Data from <a href="https://openf1.org">OpenF1</a> · Unofficial, not associated with Formula 1</p>}
+          ? <p className="ft-text">OpenF1 data shape, mock values · Unofficial, not associated with Formula 1</p>
+          : <p className="ft-text">Data from <a href="https://openf1.org">OpenF1</a> · Unofficial, not associated with Formula 1</p>}
+        <button type="button" onClick={onHelp} className="btn-ghost ft-help">Shortcuts and saved races</button>
       </div>
     </footer>
   );

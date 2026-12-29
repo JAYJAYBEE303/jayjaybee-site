@@ -7,6 +7,7 @@ import { buildRace, chunkReady, order, sessionLabel, shortMeeting, SPEEDS } from
 import type { Race, Row, Session } from './race.ts';
 import { loadChunks, loadDrs } from './loaders.ts';
 import { color, drawMap } from './drawMap.ts';
+import { morphFrame, newMorph } from './morph.ts';
 import type { Option } from './snapshot.ts';
 
 const FIRST_SEASON = 2023; // OpenF1 history starts here
@@ -17,18 +18,20 @@ const PREFS = 'f1live.prefs';
 export const thisYear = new Date().getFullYear();
 export const YEARS = Array.from({ length: thisYear - FIRST_SEASON + 1 }, (_, i) => thisYear - i);
 
-export type Prefs = { speed: number; names: boolean; drs: boolean; events: boolean };
+export type Prefs = { speed: number; names: boolean; drs: boolean; events: boolean; mph: boolean; circle: boolean };
 type Meeting = { meeting_key: number; meeting_name: string };
 const msg = (err: unknown) => (err as Error).message;
 
 function loadPrefs(): Prefs {
-  const p: Prefs = { speed: 1, names: true, drs: true, events: true };
+  const p: Prefs = { speed: 1, names: true, drs: true, events: true, mph: false, circle: false };
   try {
     const s = JSON.parse(localStorage.getItem(PREFS) ?? '{}') ?? {};
     if (SPEEDS.includes(s.speed)) p.speed = s.speed;
     if (typeof s.names === 'boolean') p.names = s.names;
     if (typeof s.drs === 'boolean') p.drs = s.drs;
     if (typeof s.events === 'boolean') p.events = s.events;
+    if (typeof s.mph === 'boolean') p.mph = s.mph;
+    if (typeof s.circle === 'boolean') p.circle = s.circle;
   } catch {
     // corrupt or blocked storage: keep defaults
   }
@@ -45,6 +48,7 @@ export function useReplay() {
   const [prefs, setPrefs] = useState(loadPrefs);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  const morph = useRef(newMorph(prefs.circle)); // starts in the saved view: nothing animates on load
   const [year, setYear] = useState(thisYear);
   const [raceKey, setRaceKey] = useState('');
   const [sessionOptions, setSessionOptions] = useState<Option[]>([]); // flat session select: 'Italian GP · Race'
@@ -183,7 +187,7 @@ export function useReplay() {
         if (now - lastBoard > 250) { bump(); lastBoard = now; }
       }
       last = now;
-      if (mapRef.current) drawMap(mapRef.current, R, prefsRef.current);
+      if (mapRef.current) drawMap(mapRef.current, R, prefsRef.current, morphFrame(mapRef.current, morph.current, prefsRef.current.circle, now));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

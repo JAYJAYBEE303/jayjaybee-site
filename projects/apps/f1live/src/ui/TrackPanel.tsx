@@ -1,29 +1,32 @@
+import { useState } from 'react';
 import type { RefObject } from 'react';
 import type { Actions } from '../snapshot.ts';
 import type { ViewModel } from '../viewModel.ts';
 import './TrackPanel.css';
 
-export function TrackPanel({ vm, actions, mapRef, onStandings, onHelp }: {
-  vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null>; onStandings: () => void; onHelp: () => void;
-}) {
+export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null> }) {
+  const [display, setDisplay] = useState(false); // the Display settings row, open or closed
   const layers = [
-    { label: 'Names', on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
-    { label: 'DRS', on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
-    { label: 'Events', on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
+    { label: 'Names', key: false, on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
+    { label: 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
+    { label: 'Events', key: false, on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
   ];
   return (
     <>
       <section aria-label="Track map" className="tp-map">
         <div className="tp-map-head mono-label">
           <span>{vm.session.circuit}</span>
-          <span className="tp-legend">
-            <span className="tp-legend-drs">━ DRS</span>
-            <span className="tp-legend-sc">■ SC</span>
-            <span className="tp-legend-ring">○ Selected</span>
-          </span>
+          <div role="group" aria-label="Map shape" className="tp-seg">
+            {([['Circuit', false], ['Circle', true]] as const).map(([label, on]) => (
+              <button key={label} type="button" onClick={() => actions.setCircle(on)} aria-pressed={vm.circle === on} className="seg-btn tp-shape">
+                {label}<span aria-hidden="true" className="seg-bar" />
+              </button>
+            ))}
+          </div>
+          <span>Air {vm.weather.air} · Track {vm.weather.track}</span>
         </div>
-        <div className="tp-map-body">
-          <canvas ref={mapRef} role="img" aria-label="Track map showing each car's position" className="tp-canvas" />
+        <div className={vm.circle ? 'tp-map-body tp-map-body-circle' : 'tp-map-body'}>
+          <canvas ref={mapRef} role="img" aria-label={vm.circle ? "Lap drawn as a circle, showing how far round each car is" : "Track map showing each car's position"} className="tp-canvas" />
           {vm.mapNote !== '' && <p role="status" className="tp-loading mono-label">{vm.mapNote}</p>}
         </div>
       </section>
@@ -41,18 +44,29 @@ export function TrackPanel({ vm, actions, mapRef, onStandings, onHelp }: {
             </div>
           )}
         </div>
+        <span className="tp-clock">{vm.clock}</span>
         <select value={vm.speedValue} onChange={(e) => actions.setSpeed(Number(e.target.value))} aria-label="Playback speed" className="tp-speed">
           {vm.speeds.map((sp) => <option key={sp.value} value={sp.value}>{sp.label}</option>)}
         </select>
-        <div role="group" aria-label="Map layers" className="tp-layers">
-          {layers.map((l) => (
-            <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
-              {l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
-            </button>
-          ))}
+        <button type="button" onClick={() => setDisplay(!display)} aria-expanded={display} aria-controls="tp-display" className="btn-ghost xp-btn">
+          <span>Display · <span className="tp-unit">{vm.speedUnit}</span></span>
+        </button>
+        <div id="tp-display" className="tp-display" hidden={!display}>
+          <div role="group" aria-label="Map layers" className="tp-layers">
+            {layers.map((l) => (
+              <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
+                {l.key && <span aria-hidden="true" className="tp-drs-key" />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Speed units" className="tp-seg">
+            {([['km/h', false], ['mph', true]] as const).map(([label, on]) => (
+              <button key={label} type="button" onClick={() => actions.setMph(on)} aria-pressed={vm.mph === on} className="seg-btn tp-unit">
+                {label}<span aria-hidden="true" className="seg-bar" />
+              </button>
+            ))}
+          </div>
         </div>
-        <button type="button" onClick={onStandings} className="btn-ghost tp-standings"><span>Standings</span></button>
-        <button type="button" onClick={onHelp} aria-label="Keyboard shortcuts" className="tp-help">?</button>
       </section>
     </>
   );
