@@ -7,11 +7,15 @@ import { toViewModel } from './src/viewModel.ts';
 import { createMockController } from './src/mock/controller.ts';
 import { mockCharts, mockScene, SCENARIOS, T1 } from './src/mock/data.ts';
 import { realRing, realScene } from './src/drawMap.ts';
-import { comparePair, trackGap } from './src/circle.ts';
+import { circleScene, comparePair, lapDirection, trackGap } from './src/circle.ts';
+import { MORPH_MS, morphScene, newMorph, stepMorph } from './src/morph.ts';
+import { paintMap } from './src/paint.ts';
+import type { MapScene } from './src/paint.ts';
 import { cumulative, lapFraction } from './src/replay.ts';
 import type { SourceUi, Snapshot } from './src/snapshot.ts';
 import { shortcutFor } from './src/useShortcuts.ts';
 import { raceSession, lap, raceData, at, ms } from './test/race-fixture.ts';
+import { INTERLAGOS, SILVERSTONE, SUZUKA, SUZUKA_RED_FLAG } from './test/outlines.ts';
 
 const ui = (extra: Partial<SourceUi> = {}): SourceUi => ({
   tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false }, reduced: false,
@@ -437,4 +441,173 @@ console.log('viewModel ok');
   assert.equal(ring.cars.length, 20);
   for (const car of ring.cars) assert.ok(Math.abs(Math.hypot(car.x - 400, car.y - 250) - ring.ring!.r) < 1e-6, car.code);
   console.log('circle ok');
+}
+
+const near = (got: readonly number[], want: readonly number[], tol: number, what: string) =>
+  got.forEach((g, i) => assert.ok(Math.abs(g - want[i]) <= tol, `${what}: ${got} is not ${want}`));
+
+// direction of travel: read off the outline as drawn (canvas pixels, y down)
+{
+  const clockwise: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]]; // along the top, then down the right
+  assert.equal(lapDirection(clockwise), 1);
+  assert.equal(lapDirection([...clockwise].reverse()), -1);
+  assert.equal(lapDirection([]), 1); // nothing to go on
+  // Figure of eight, start line in the small clockwise loop: the big anticlockwise loop must not win.
+  const eight: [number, number][] = [[80, 0], [120, 0], [120, 50], [80, 50], [40, -50], [-20, -50], [-20, 110], [40, 100]];
+  assert.equal(lapDirection(eight), 1);
+  assert.equal(lapDirection(eight.map(([x, y]) => [-x, y])), -1); // mirrored
+  // A trace of more than one lap crosses itself all over; it still has one direction.
+  assert.equal(lapDirection(SUZUKA_RED_FLAG.map(([x, y]) => [x, -y])), 1);
+
+  // Real circuits, through the same path as the app: y flipped for the screen, any map rotation.
+  for (const [name, pts, dir] of [['Silverstone', SILVERSTONE, 1], ['Interlagos', INTERLAGOS, -1], ['Suzuka', SUZUKA, 1]] as const) {
+    for (const rot of [0, 92, 230]) {
+      const race = buildRace(raceSession, raceData, '#dim', 1);
+      race.outline = pts.map(([x, y], i) => ({ x, y, t: ms(i) }));
+      race.cum = cumulative(race.outline);
+      race.rot = rot;
+      assert.equal(realRing(race, 800, 500, 30)!.ring!.dir, dir, `${name} rotated ${rot}`);
+    }
+  }
+  console.log('direction ok');
+}
+
+/** Paints `scene` and returns the arcs and text drawn, as [what, x, y, ...] rows. */
+function recordPaint(scene: MapScene, w: number, h: number) {
+  const arcs: { x: number; y: number; r: number; from: number; to: number; ccw: boolean }[] = [];
+  const texts = new Map<string, [number, number]>();
+  const ctx = new Proxy({
+    arc: (x: number, y: number, r: number, from: number, to: number, ccw = false) => { arcs.push({ x, y, r, from, to, ccw }); },
+    fillText: (s: string, x: number, y: number) => { texts.set(s, [x, y]); },
+    measureText: () => ({ width: 20 }),
+  } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => {}), set: () => true });
+  const g = globalThis as Record<string, unknown>;
+  const before = [g.getComputedStyle, g.devicePixelRatio];
+  g.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  g.devicePixelRatio = 1;
+  paintMap({ clientWidth: w, clientHeight: h, width: w, height: h, getContext: () => ctx } as unknown as HTMLCanvasElement, () => scene, { labels: true, drs: true });
+  [g.getComputedStyle, g.devicePixelRatio] = before;
+  return { arcs, texts };
+}
+
+// everything on the circle follows the direction; the start line stays at 12 o'clock
+for (const dir of [1, -1] as const) {
+  const car = (code: string, frac: number) => ({ code, frac, colour: '#fff', selected: true, inPit: false });
+  const scene = circleScene(500, 500, 30, {
+    dir, status: 'sc', cars: [car('AAA', 0.25), car('BBB', 0.125), car('CCC', 0)],
+    drs: [[0.25, 0.5]], sc: { frac: 0.75, alpha: 1 }, pair: ['AAA', 'BBB'],
+  });
+  const { r, compare } = scene.ring!;
+  const by = (code: string) => { const c = scene.cars.find((x) => x.code === code)!; return [c.x, c.y]; };
+  near(by('CCC'), [250, 250 - r], 1e-9, 'start line at the top');
+  near(by('AAA'), [250 + dir * r, 250], 1e-9, 'a quarter of a lap: right if clockwise, left if not');
+  near(scene.outline[0], [250, 250 - r], 1e-9, 'outline starts at the top');
+  near(scene.outline[45], [250 + dir * r, 250], 1e-9, 'outline runs with the cars');
+  near(scene.drs[0][0], [250 + dir * r, 250], 1e-9, 'DRS start');
+  near(scene.drs[0][1], [250, 250 + r], 1e-9, 'DRS end');
+  near([scene.sc!.x, scene.sc!.y], [250 - dir * r, 250], 1e-9, 'safety car');
+  // The readout is about the road, not the screen: same words and number either way round.
+  assert.deepEqual([compare!.title, compare!.share], ['AAA ahead of BBB', '13%']);
+
+  const { arcs, texts } = recordPaint(scene, 500, 500);
+  assert.equal(Math.sign(texts.get('¼')![0] - 250), dir);
+  assert.equal(Math.sign(texts.get('¾')![0] - 250), -dir);
+  near([texts.get('½')![0]], [250], 1e-9, 'half-lap mark at the bottom');
+  // The arc runs from the car behind to the car ahead, the way they are driving.
+  const arc = arcs.find((a) => a.r === r - 9)!;
+  const end = (a: number) => [Math.cos(a), Math.sin(a)];
+  near(end(arc.from), [dir * Math.SQRT1_2, -Math.SQRT1_2], 1e-9, 'arc starts at the car behind');
+  near(end(arc.to), [dir, 0], 1e-9, 'arc ends at the car ahead');
+  assert.equal(arc.ccw, dir === -1);
+
+  // Across the line, and with the pair the other way round.
+  const gap = (a: number, b: number) => circleScene(500, 500, 30, {
+    dir, status: 'green', cars: [car('AAA', a), car('BBB', b)], drs: [], sc: null, pair: ['AAA', 'BBB'],
+  }).ring!.compare!;
+  assert.deepEqual([gap(0.05, 0.95).title, gap(0.05, 0.95).share], ['AAA ahead of BBB', '10%']);
+  assert.deepEqual([gap(0.95, 0.05).title, gap(0.95, 0.05).share, gap(0.95, 0.05).arc!.from], ['AAA behind BBB', '10%', 0.95]);
+}
+console.log('ring direction ok');
+
+// morph clock: ~900 ms, slow - fast - slow, reversible part-way, instant when asked
+{
+  const run = (m: ReturnType<typeof newMorph>, circle: boolean, from: number, to: number) => {
+    const ks: number[] = [];
+    for (let t = from; t <= to; t += 10) ks.push(stepMorph(m, circle, t, false));
+    return ks;
+  };
+  assert.equal(stepMorph(newMorph(true), true, 0, false), 1); // page load: already there, either view
+  assert.equal(stepMorph(newMorph(false), false, 0, false), 0);
+  assert.equal(stepMorph(newMorph(false), true, 0, true), 1); // reduced motion
+
+  const m = newMorph(false);
+  stepMorph(m, false, 0, false);
+  const ks = run(m, true, 0, MORPH_MS);
+  assert.deepEqual([ks[0], ks.at(-1)], [0, 1]);
+  const steps = ks.slice(1).map((k, i) => k - ks[i]);
+  assert.ok(steps.every((d) => d > 0), 'never stalls or backs up');
+  assert.ok(steps[0] < steps[44] / 5 && steps.at(-1)! < steps[44] / 5, 'eases in and out');
+  assert.ok(MORPH_MS >= 800 && MORPH_MS <= 1000);
+
+  const half = newMorph(false);
+  stepMorph(half, false, 0, false);
+  const out = run(half, true, 0, 400), back = run(half, false, 410, 1000);
+  assert.ok(back[0] < out.at(-1)! && out.at(-1)! - back[0] < 0.03, 'reverses from where it was');
+  assert.equal(back[39], 0); // 400 ms out, 400 ms back
+  console.log('morph clock ok');
+}
+
+// morph geometry: exactly the map at 0, exactly the circle at 1, continuous in between
+{
+  const box = [900, 460, 30] as const;
+  for (const [name, pts] of [['Silverstone', SILVERSTONE], ['Interlagos', INTERLAGOS], ['Suzuka', SUZUKA]] as const) {
+    const race = buildRace(raceSession, raceData, '#dim', 1);
+    race.t = ms(100.5); // safety car out
+    race.outline = pts.map(([x, y], i) => ({ x, y, t: ms(i) }));
+    race.cum = cumulative(race.outline);
+    race.drs = [race.outline.slice(2, 6)];
+    race.selected = new Set([1, 11]);
+    const still = (i: number) => [{ ...race.outline![i], t: ms(60) }, { ...race.outline![i], t: ms(200) }];
+    race.chunks[0] = new Map([[1, still(20)], [11, still(12)], [44, still(4)]]);
+    const map = realScene(race, ...box)!, ring = realRing(race, ...box)!;
+    const spots = (s: MapScene) => [...s.cars.map((c) => [c.x, c.y]), ...s.drs[0], [s.sc!.x, s.sc!.y]];
+    const same = (a: MapScene, b: MapScene, tol: number, what: string) =>
+      spots(a).forEach((p, i) => near(p, spots(b)[i], tol, `${name} ${what} ${i}`));
+    assert.ok(map.sc && ring.sc);
+
+    const start = morphScene(map, ring, 0, ...box), end = morphScene(map, ring, 1, ...box);
+    same(start, map, 1e-6, 'starts on the map');
+    same(end, ring, 1e-6, 'ends on the circle');
+    map.outline.forEach((p, i) => near(start.outline[i], p, 1e-6, `${name} outline ${i}`));
+    const { cx, cy, r } = ring.ring!;
+    for (const [x, y] of end.outline) near([Math.hypot(x - cx, y - cy)], [r], 1e-6, `${name} track on the circle`);
+    near(end.outline[0], [cx, cy - r], 1e-6, 'start line at 12 o\'clock');
+    near(end.outline.at(-1)!, [cx, cy - r], 1e-6, 'circle closed');
+
+    // Small steps in, small moves out - and the track never leaves the panel or collapses.
+    let prev = start;
+    for (let k = 0.01; k < 1; k += 0.01) {
+      const now = morphScene(map, ring, k, ...box);
+      same(now, prev, 25, `moves smoothly at ${k.toFixed(2)}`);
+      const xs = now.outline.map((p) => p[0]), ys = now.outline.map((p) => p[1]);
+      assert.ok(Math.min(...xs) >= 30 - 1e-6 && Math.max(...xs) <= 870 + 1e-6 && Math.min(...ys) >= 30 - 1e-6 && Math.max(...ys) <= 430 + 1e-6, `${name} in the panel at ${k}`);
+      assert.ok(Math.max(...ys) - Math.min(...ys) > 100, `${name} keeps its size at ${k}`);
+      // Quarter marks and the gap arc ride the moving track instead of waiting at their final spot.
+      const { arcs, texts } = recordPaint(now, 900, 460);
+      const off = (p: readonly [number, number]) => Math.min(...now.outline.map(([x, y]) => Math.hypot(x - p[0], y - p[1])));
+      for (const mark of ['¼', '½', '¾']) assert.ok(off(texts.get(mark)!) < 40, `${name} ${mark} is ${off(texts.get(mark)!)} px off the track at ${k}`);
+      assert.ok(!arcs.some((a) => a.r === r - 9), 'no arc of the finished circle while the track is still moving');
+      prev = now;
+    }
+  }
+
+  // The mock lists its cars in a different order in each view; they must still be matched up.
+  const { c } = mockRun('safety-car', [4, 81]);
+  const [map, ring] = [mockScene(c.state, 0)(...box), mockScene(c.state, 1)(...box)];
+  for (const [k, want] of [[1e-6, map], [1 - 1e-6, ring]] as const) {
+    const got = mockScene(c.state, k)(...box);
+    for (const car of got.cars) { const w = want.cars.find((x) => x.code === car.code)!; near([car.x, car.y], [w.x, w.y], 0.01, car.code); }
+  }
+  assert.equal(ring.ring!.dir, -1); // the mock circuit runs anticlockwise on screen
+  console.log('morph ok');
 }

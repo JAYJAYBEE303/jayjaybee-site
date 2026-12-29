@@ -12,7 +12,8 @@ Practice, qualifying, sprint qualifying and sprint sessions replay the same
 way. Qualifying shows Q1/Q2/Q3 best times, and a Fastest lap tab compares
 drivers' speed, throttle, brake and gear over their best lap; each graph,
 or all four, expands to a large window. The map can switch from the circuit to a
-circle, to show how far round the lap cars are from each other. Speeds read in
+circle, to show how far round the lap cars are from each other; the track reshapes from
+one to the other, and the circle runs the same way round as the circuit. Speeds read in
 km/h or mph. C and A
 open live championship standings. The Telemetry tab also shows measured
 tyre wear (seconds per lap, and time lost against new tyres). The map is rotated to match TV
@@ -44,10 +45,11 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/replay.ts`: pure helpers (binary search, interpolation, track outline)
 - `src/drawMap.ts`: real race to map scene for the painter
-- `src/circle.ts`: the circle view (lap share to ring position, the gap between two drivers)
+- `src/circle.ts`: the circle view (lap direction, lap share to ring position, the gap between two drivers)
+- `src/morph.ts`: the animated switch between circuit and circle (clock, in-between geometry)
 - `src/mock/`: dev-only mock source (simulation, controller, `MockApp`); never in the production build
 - `check.ts`, `check-design.ts`: `npm test` asserts the race model, adapter, mock, view model, shortcuts and map scenes (plain node, no test framework)
-- `test/`: shared race fixture and the design reference's golden output
+- `test/`: shared race fixture, real circuit outlines and the design reference's golden output
 - `vercel.json`: Vercel builds with `npm run build` and serves `dist/`
 
 ## Swapping the data source

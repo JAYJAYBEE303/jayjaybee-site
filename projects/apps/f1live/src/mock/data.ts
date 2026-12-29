@@ -3,7 +3,8 @@
 // prevPos/changedAt bookkeeping on the state object passed to mockSnapshot. Never import this outside import.meta.env.DEV.
 import { SPEEDS } from '../race.ts';
 import { speedIn } from '../replay.ts';
-import { circleScene, comparePair } from '../circle.ts';
+import { circleScene, comparePair, lapDirection } from '../circle.ts';
+import { morphScene } from '../morph.ts';
 import type { Series } from '../race.ts';
 import type { MapScene } from '../paint.ts';
 import type {
@@ -214,6 +215,7 @@ for (let k = 0; k < CTRL.length; k++) {
 }
 const CUM = [0];
 for (let k = 1; k <= OUTLINE.length; k++) { const a = OUTLINE[k - 1], b = OUTLINE[k % OUTLINE.length]; CUM.push(CUM[k - 1] + Math.hypot(b.x - a.x, b.y - a.y)); }
+const DIR = lapDirection(OUTLINE.map((p) => [p.x, p.y])); // the mock's y already points down
 /** point at lap fraction f along the outline */
 function pointAt(f: number): XY {
   const d = (((f % 1) + 1) % 1) * CUM[CUM.length - 1];
@@ -429,13 +431,14 @@ export function mockSnapshot(rp: MockState): Snapshot {
   };
 }
 
-/** Map geometry in canvas pixels for the painter: the square track box centred in w x h, `pad` inside the edge. */
-export function mockScene(rp: MockState): (w: number, h: number, pad: number) => MapScene {
+/** Map geometry in canvas pixels for the painter: the square track box centred in w x h, `pad` inside the edge. `k` as in drawMap. */
+export function mockScene(rp: MockState, k = rp.circle ? 1 : 0): (w: number, h: number, pad: number) => MapScene {
   return (w, h, pad) => {
+    if (k > 0 && k < 1) return morphScene(mockScene(rp, 0)(w, h, pad), mockScene(rp, 1)(w, h, pad), k, w, h, pad);
     const t = rp.t, status: TrackStatus = rp.forcedRed ? 'red' : statusAt(t);
     const side = Math.min(w - pad * 2, h - pad * 2), ox = (w - side) / 2, oy = (h - side) / 2;
     const P = (p: XY): [number, number] => [ox + p.x * side, oy + p.y * side];
-    if (rp.circle) return mockRing(rp, status, w, h, pad);
+    if (k) return mockRing(rp, status, w, h, pad);
     const scene: MapScene = {
       outline: [...OUTLINE, OUTLINE[0]].map(P), status, cars: [], sc: null,
       drs: DRS_ZONES.map(([a, b]) => { const span = (b - a + 1) % 1; return Array.from({ length: 31 }, (_, k) => P(pointAt(a + (span * k) / 30))); }),
@@ -474,7 +477,7 @@ function mockRing(rp: MockState, status: TrackStatus, w: number, h: number, pad:
   const pair = comparePair([...rp.selected], running);
   const lead = status === 'sc' ? cars.at(-1) : undefined;
   return circleScene(w, h, pad, {
-    status, cars,
+    dir: DIR, status, cars,
     drs: DRS_ZONES.map(([a, b]) => Array.from({ length: 31 }, (_, k) => (a + (((b - a + 1) % 1) * k) / 30) % 1)),
     sc: lead ? { frac: (lead.frac + 0.1) % 1, alpha: Math.min(1, (t - SC_START) / 3, (SC_END - t) / 3) } : null,
     pair: pair && [drivers[idxOf(pair[0])].name_acronym, drivers[idxOf(pair[1])].name_acronym],

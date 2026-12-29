@@ -1,6 +1,7 @@
 // Dev-only (see main.tsx): the mock controller feeding <Page>, driven by one rAF loop.
 import { useEffect, useRef, useState } from 'react';
 import type { Actions, Snapshot, Source } from '../snapshot.ts';
+import { morphFrame, newMorph } from '../morph.ts';
 import { paintMap } from '../paint.ts';
 import { Page } from '../ui/Page.tsx';
 import { createMockController } from './controller.ts';
@@ -24,12 +25,12 @@ function guard(a: Actions, alive: () => boolean): Actions {
 }
 
 /** Paint the mock map. Reference condition (f1mock.js frame): drawn only when `!loading && !noSession`, else the canvas is left untouched. */
-const paintMock = (c: Controller, canvas: HTMLCanvasElement | null) => {
-  if (canvas) paintMap(canvas, mockScene(c.state), { labels: c.state.labels, drs: c.state.drs });
+const paintMock = (c: Controller, canvas: HTMLCanvasElement | null, k: number) => {
+  if (canvas) paintMap(canvas, mockScene(c.state, k), { labels: c.state.labels, drs: c.state.drs });
 };
 
 /** `null` until the controller's first tick. `drawMap` is called each frame (default: paint the mock map). */
-function useMockSource(scenario: string, drawMap: (c: Controller, canvas: HTMLCanvasElement | null) => void = paintMock): Source | null {
+function useMockSource(scenario: string, drawMap: (c: Controller, canvas: HTMLCanvasElement | null, k: number) => void = paintMock): Source | null {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [actions, setActions] = useState<Actions | null>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
@@ -52,6 +53,7 @@ function useMockSource(scenario: string, drawMap: (c: Controller, canvas: HTMLCa
       },
     });
     ctl.current = c;
+    const morph = newMorph(c.state.circle);
     setActions(guard(c.actions, () => alive));
     let last = performance.now();
     const frame = (now: number) => {
@@ -61,7 +63,8 @@ function useMockSource(scenario: string, drawMap: (c: Controller, canvas: HTMLCa
       c.tick(dt);
       ticking = false;
       // Reference parity: no map paint while loading or between sessions (the canvas keeps its last frame).
-      if (!c.state.loading && !c.state.noSession) draw.current(c, mapRef.current);
+      const canvas = mapRef.current;
+      if (canvas && !c.state.loading && !c.state.noSession) draw.current(c, canvas, morphFrame(canvas, morph, c.state.circle, now));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

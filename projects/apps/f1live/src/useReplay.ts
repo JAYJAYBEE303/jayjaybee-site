@@ -7,6 +7,7 @@ import { buildRace, chunkReady, order, sessionLabel, shortMeeting, SPEEDS } from
 import type { Race, Row, Session } from './race.ts';
 import { loadChunks, loadDrs } from './loaders.ts';
 import { color, drawMap } from './drawMap.ts';
+import { morphFrame, newMorph } from './morph.ts';
 import type { Option } from './snapshot.ts';
 
 const FIRST_SEASON = 2023; // OpenF1 history starts here
@@ -47,6 +48,7 @@ export function useReplay() {
   const [prefs, setPrefs] = useState(loadPrefs);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  const morph = useRef(newMorph(prefs.circle)); // starts in the saved view: nothing animates on load
   const [year, setYear] = useState(thisYear);
   const [raceKey, setRaceKey] = useState('');
   const [sessionOptions, setSessionOptions] = useState<Option[]>([]); // flat session select: 'Italian GP · Race'
@@ -185,7 +187,7 @@ export function useReplay() {
         if (now - lastBoard > 250) { bump(); lastBoard = now; }
       }
       last = now;
-      if (mapRef.current) drawMap(mapRef.current, R, prefsRef.current);
+      if (mapRef.current) drawMap(mapRef.current, R, prefsRef.current, morphFrame(mapRef.current, morph.current, prefsRef.current.circle, now));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

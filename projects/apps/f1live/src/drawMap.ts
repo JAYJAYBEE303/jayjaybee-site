@@ -1,7 +1,8 @@
 // Track map: circuit outline (coloured by track status), DRS zones, simulated safety car, cars.
 import { lapFraction, lastAt, pointAhead, rotator, sampleAt } from './replay.ts';
-import { circleScene, comparePair } from './circle.ts';
-import type { RingCar } from './circle.ts';
+import { circleScene, comparePair, lapDirection } from './circle.ts';
+import type { Dir, RingCar } from './circle.ts';
+import { morphScene } from './morph.ts';
 import type { Pt } from './replay.ts';
 import { chunkIndex, inPit, order } from './race.ts';
 import type { Race } from './race.ts';
@@ -39,6 +40,16 @@ function carAt(R: Race, d: number) {
   return chunk instanceof Map ? sampleAt(chunk.get(d), R.t) : null;
 }
 
+// Read once per outline: resizing or rotating the map never changes which way round it runs.
+const directions = new WeakMap<object, Dir>();
+function directionOf(R: Race, w: number, h: number, pad: number) {
+  const known = directions.get(R.outline!);
+  if (known) return known;
+  const dir = lapDirection(R.outline!.map(viewOf(R, w, h, pad)));
+  directions.set(R.outline!, dir);
+  return dir;
+}
+
 /** The same moment as realScene, with every position expressed as a share of the lap. */
 export function realRing(R: Race, w: number, h: number, pad: number): MapScene | null {
   const outline = R.outline;
@@ -56,7 +67,7 @@ export function realRing(R: Race, w: number, h: number, pad: number): MapScene |
     cars.push({ code, colour, frac: frac(p), selected: R.selected.has(d), inPit: inPit(R, d) });
   }
   return circleScene(w, h, pad, {
-    status: lastAt(R.status, R.t)?.status ?? 'green', cars,
+    dir: directionOf(R, w, h, pad), status: lastAt(R.status, R.t)?.status ?? 'green', cars,
     drs: (R.drs ?? []).map((run) => run.map(frac)),
     sc: leader ? { frac: (frac(leader) + SC_LEAD) % 1, alpha: Math.max(0, Math.min(1, (R.t - sc.start) / FADE, (sc.end - R.t) / FADE)) } : null,
     pair: pair && [R.drivers.get(pair[0])?.code ?? '', R.drivers.get(pair[1])?.code ?? ''],
@@ -91,5 +102,10 @@ export function realScene(R: Race, w: number, h: number, pad: number): MapScene 
   };
 }
 
-export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean; circle: boolean }) =>
-  paintMap(canvas, (w, h, pad) => R && (prefs.circle ? realRing : realScene)(R, w, h, pad), { labels: prefs.names, drs: prefs.drs });
+/** `k`: 0 the circuit map, 1 the circle, in between on the way from one to the other. */
+export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean }, k: number) =>
+  paintMap(canvas, (w, h, pad) => {
+    if (!R) return null;
+    const map = k < 1 ? realScene(R, w, h, pad) : null, ring = k > 0 ? realRing(R, w, h, pad) : null;
+    return map && ring ? morphScene(map, ring, k, w, h, pad) : map ?? ring;
+  }, { labels: prefs.names, drs: prefs.drs });

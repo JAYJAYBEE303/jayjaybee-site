@@ -3,7 +3,8 @@
 // Nothing here touches the DOM at import time.
 import type { Series } from './race.ts';
 import type { TrackStatus } from './snapshot.ts';
-import { ringPoint } from './circle.ts';
+import { ringAngle, ringPoint } from './circle.ts';
+import type { Dir } from './circle.ts';
 
 export interface MapCar { code: string; colour: string; x: number; y: number; selected: boolean; inPit: boolean; frac?: number }
 export interface MapScene {
@@ -12,9 +13,11 @@ export interface MapScene {
   sc: { x: number; y: number; alpha: number } | null;
   /** Present in the circle view: the ring's geometry and the gap shown in its centre. */
   ring?: {
-    cx: number; cy: number; r: number;
+    cx: number; cy: number; r: number; dir: Dir;
     compare: { title: string; share: string; arc: { from: number; share: number; colour: string } | null } | null;
   };
+  /** Set while the map reshapes into the circle: how far along it is (0 map, 1 circle), and where the spot at a lap share and distance from the circle's centre is by now. */
+  morph?: { k: number; at: (frac: number, r: number) => [number, number] };
 }
 
 /** Computed value of custom property `name` on `el`, or `fallback` when unset. */
@@ -82,7 +85,12 @@ export function paintMap(
 
   const ring_ = scene.ring;
   const places = ring_ && layers.labels ? ringLabels(ring_, scene.cars) : null;
-  if (ring_) paintRing(ctx, ring_, v);
+  const k = scene.morph?.k ?? 1;
+  if (ring_) {
+    ctx.globalAlpha = Math.max(0, k * 2 - 1); // the centre fades in once the track has cleared it
+    paintRing(ctx, ring_, v, scene.morph?.at);
+    ctx.globalAlpha = 1;
+  }
 
   const shape = v('--map-car', 'circle'), r = Number(v('--map-car-size', '5')), glow = v('--map-glow', '0') === '1';
   ctx.font = v('--map-font', '600 11px monospace'); ctx.textBaseline = 'middle';
@@ -95,12 +103,17 @@ export function paintMap(
     ctx.shadowBlur = 0;
     if (c.selected) { carShape(ctx, 'circle', c.x, c.y, r + 5); ctx.strokeStyle = ring; ctx.lineWidth = 1.5; ctx.stroke(); }
     const place = places?.get(c.code);
-    if (place) {
-      const [lx, ly] = place;
+    if (place && ring_) {
+      // Labels sit beside the car on the map and in stacked lanes on the circle; slide between the two.
+      const [hx, hy] = ringPoint(c.frac ?? 0, ring_, ring_.r), beside = k < 1 ? r + 5 + ctx.measureText(c.code).width / 2 : 0;
+      const lx = c.x + beside * (1 - k) + (place[0] - hx) * k, ly = c.y + (place[1] - hy) * k;
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * k;
       ctx.strokeStyle = c.colour; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(lx, ly); ctx.stroke();
       ctx.fillStyle = v('--map-label-bg', 'black'); ctx.fillRect(lx - LABEL_W / 2, ly - LABEL_H / 2, LABEL_W, LABEL_H);
-      ctx.fillStyle = label; ctx.textAlign = 'center'; ctx.fillText(c.code, lx, ly + 1); ctx.textAlign = 'left';
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = label; ctx.textAlign = 'center'; ctx.fillText(c.code, lx, ly + k); ctx.textAlign = 'left';
     } else if (layers.labels) { ctx.fillStyle = label; ctx.fillText(c.code, c.x + r + 5, c.y); }
     ctx.globalAlpha = 1;
   }
@@ -115,13 +128,13 @@ const LABEL_W = 28, LABEL_H = 13;
 const LANES = [22, -20, 37, -35, 52]; // label distance from the ring, tried in order
 
 /** A label position per car: radially out from its dot, stepped to the next lane when cars bunch up. */
-export function ringLabels({ cx, cy, r }: NonNullable<MapScene['ring']>, cars: readonly MapCar[]) {
+export function ringLabels(ring: NonNullable<MapScene['ring']>, cars: readonly MapCar[]) {
   const taken: [number, number][] = [];
   const out = new Map<string, [number, number]>();
   // Selected cars claim the nearest lane first, then running order (cars arrive leader-last).
   const queue = [...cars].reverse().sort((a, b) => Number(b.selected) - Number(a.selected));
   for (const c of queue) {
-    const at = (lane: number) => ringPoint(c.frac ?? 0, cx, cy, r + lane);
+    const at = (lane: number) => ringPoint(c.frac ?? 0, ring, ring.r + lane);
     const free = LANES.map(at).find(([x, y]) => taken.every(([tx, ty]) => Math.abs(tx - x) >= LABEL_W || Math.abs(ty - y) >= LABEL_H));
     const spot = free ?? at(LANES[0]);
     taken.push(spot);
@@ -131,21 +144,25 @@ export function ringLabels({ cx, cy, r }: NonNullable<MapScene['ring']>, cars: r
 }
 
 /** Quarter marks, the selected pair's arc and the gap readout in the middle of the circle. */
-function paintRing(ctx: CanvasRenderingContext2D, ring: NonNullable<MapScene['ring']>, v: (name: string, fb: string) => string) {
-  const { cx, cy, r, compare } = ring;
+function paintRing(ctx: CanvasRenderingContext2D, ring: NonNullable<MapScene['ring']>, v: (name: string, fb: string) => string, moving?: NonNullable<MapScene['morph']>['at']) {
+  const { cx, cy, r, dir, compare } = ring;
+  const at = moving ?? ((frac: number, d: number) => ringPoint(frac, ring, d));
   const dim = v('--chart-text', 'gray'), text = v('--map-label', 'currentColor');
   ctx.textAlign = 'center';
   ctx.strokeStyle = dim; ctx.fillStyle = dim; ctx.lineWidth = 1;
   for (const [frac, name] of [[0.25, '¼'], [0.5, '½'], [0.75, '¾']] as const) {
-    const a = ringPoint(frac, cx, cy, r - 6), b = ringPoint(frac, cx, cy, r - 13), t = ringPoint(frac, cx, cy, r - 23);
+    const a = at(frac, r - 6), b = at(frac, r - 13), t = at(frac, r - 23);
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
     ctx.fillText(name, ...t);
   }
   if (compare) {
     if (compare.arc) {
-      const start = compare.arc.from * Math.PI * 2 - Math.PI / 2;
+      const { from, share } = compare.arc;
       ctx.strokeStyle = compare.arc.colour; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(cx, cy, r - 9, start, start + compare.arc.share * Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      if (moving) for (let i = 0; i <= 40; i++) ctx.lineTo(...moving(from + (share * i) / 40, r - 9));
+      else ctx.arc(cx, cy, r - 9, ringAngle(from, dir), ringAngle(from + share, dir), dir < 0);
+      ctx.stroke();
     }
     ctx.fillStyle = v('--map-gap', 'white'); ctx.font = v('--map-gap-font', '600 34px monospace');
     ctx.fillText(compare.share, cx, cy - 8);
