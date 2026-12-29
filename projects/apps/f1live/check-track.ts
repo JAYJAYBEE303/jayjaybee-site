@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cornerMarks, parseCircuit, sectorEnds, sectorMarks, spotAt } from './src/trackMarks.ts';
 import { cumulative, lapFraction } from './src/replay.ts';
 import type { Lap, Sample } from './src/replay.ts';
-import { buildRace, gapTags } from './src/race.ts';
+import { buildRace, driverLap, gapTags, lapMarks } from './src/race.ts';
 import { realRing, realScene } from './src/drawMap.ts';
 import { morphScene } from './src/morph.ts';
 import { toSnapshot } from './src/toSnapshot.ts';
@@ -13,7 +13,7 @@ import { mockScene } from './src/mock/data.ts';
 import { paintMap } from './src/paint.ts';
 import type { MapScene } from './src/paint.ts';
 import { INTERLAGOS, SILVERSTONE, SUZUKA } from './test/outlines.ts';
-import { ms, raceData, raceSession } from './test/race-fixture.ts';
+import { lap, ms, raceData, raceSession } from './test/race-fixture.ts';
 
 type XY = [number, number];
 const box: XY[] = [[100, 100], [300, 100], [300, 300], [100, 300]]; // px, clockwise, start top left
@@ -206,6 +206,19 @@ test('each layer switches on its own and starts off', () => {
   assert.deepEqual(snap.layers, { corners: false, sectors: false, gaps: true });
   const scene = mockScene(c.state)(700, 460, 30);
   assert.ok(scene.corners!.length && scene.sectors!.length === 3 && scene.cars.every((x) => x.tag));
+});
+
+// ---- lap markers under the timeline ----
+test('timeline: a mark at the start of every tenth lap, when the leader starts it', () => {
+  // Car 1 laps in 90 s from 0:60; car 11 is slower, so it starts each lap later and must not move the mark.
+  const long = { ...raceData, laps: [1, 11].flatMap((d) => Array.from({ length: 31 }, (_, i) => lap(d, i + 1, 60 + i * (d === 1 ? 90 : 93), d === 1 ? 90 : 93))) };
+  const R = buildRace(raceSession, long, '#dim', 1), span = R.t1 - R.t0;
+  const marks = lapMarks(R);
+  assert.deepEqual(marks.map((m) => m.lap), [10, 20, 30]);
+  marks.forEach((m) => assert.ok(Math.abs((m.left / 100) * span + R.t0 - ms(60 + (m.lap - 1) * 90)) < 1, `lap ${m.lap} at ${m.left}%`));
+  R.t = R.t0 + (marks[1].left / 100) * span + 1000;
+  assert.equal(driverLap(R, 1), 20, 'dragging to the mark shows that lap');
+  assert.deepEqual(lapMarks(buildRace({ ...raceSession, session_type: 'Practice', session_name: 'Practice 1' }, long, '#dim', 1)), [], 'races only');
 });
 
 // ---- expanded map ----

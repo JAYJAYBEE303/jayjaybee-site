@@ -7,6 +7,7 @@ import type { Lap } from './replay.ts';
 import {
   SPEEDS, boardRows, chunkReady, driverLap, lapsYDomain, order, rcItems, segLabel, segment,
   seriesFor, standingsNote, standingsRows, stintOf, towerGaps,
+  lapMarks,
 } from './race.ts';
 import type { Race, Series } from './race.ts';
 import { carSample, fastestTrace } from './loaders.ts';
@@ -190,7 +191,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
       session: { short: '', circuit: '', name: '' }, lap: '–', totalLaps: '–', segment: '', clock: formatClock(0),
       status: 'green', statusLabel: STATUS_LABEL.green,
       banner: ui.error ? { kind: 'feed', title: 'Feed lost', detail: `${ui.error} · showing data from ${formatClock(0)}` } : null,
-      weather: { air: '–', track: '–' }, rows: [], stable: [], tower: [], rc: [], events: [], legend: [], fastestText: [], telemetry: [],
+      weather: { air: '–', track: '–' }, rows: [], stable: [], tower: [], rc: [], events: [], lapMarks: [], legend: [], fastestText: [], telemetry: [],
       sectors: [], tyres: [], standings: [], standNote: ui.standingsMsg ?? '', tabs: tabsFor(false), picker: [],
       scrubMax: 0, scrubVal: 0, progress: 0, charts: emptyCharts(),
     };
@@ -268,7 +269,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
     weather: { air: temp(w?.air_temperature), track: temp(w?.track_temperature) },
     rows, stable, tower: towerGaps(R, board),
     rc: rcAll.map((r, i) => ({ n: rcTop - i, time: r.time, message: r.message, flag: r.flag || 'none' })),
-    events: eventBands(R), legend, fastestText, telemetry: telemetryCards(R, ui.prefs.mph), sectors, tyres,
+    events: eventBands(R), lapMarks: lapMarks(R), legend, fastestText, telemetry: telemetryCards(R, ui.prefs.mph), sectors, tyres,
     standings,
     standNote: standings.length ? 'Live: points before the race plus points for the running order now.'
       : R.isRace && !R.standings ? (ui.standingsMsg ?? '') : standingsNote(R, ui.standKind),

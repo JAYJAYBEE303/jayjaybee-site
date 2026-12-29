@@ -421,7 +421,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     clock: formatClock(rp.quali ? 2840 + t / 10 : t), status, statusLabel, banner,
     weather: { air: `${w.air_temperature}°`, track: `${w.track_temperature}°` },
     mapNote: rp.loading ? 'Loading timing data…' : '',
-    rows, stable, tower, rc, events: evs, legend, fastestText: [], telemetry, sectors, tyres,
+    rows, stable, tower, rc, events: evs, lapMarks: rp.quali ? [] : lapsBy[0].flatMap(({ lap_number: n }, i) => (n % 10 ? [] : [{ lap: n, left: (Math.min(...lapsBy.map((l) => l[i]?.t ?? Infinity)) / T1) * 100 }])), legend, fastestText: [], telemetry, sectors, tyres,
     standings: standOut(rp.standKind === 'drivers' ? sd : st), standKind: rp.standKind,
     standNote: rp.quali ? 'Standings change only in races and sprints. Showing points before this session.' : 'Live: points before the race plus points for the running order now.',
     tabs, panelHidden, picker,

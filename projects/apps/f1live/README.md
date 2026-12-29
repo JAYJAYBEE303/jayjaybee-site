@@ -24,7 +24,7 @@ graph, or all four, expands to a large window. The map can switch from the circu
 far round the lap cars are from each other; the track reshapes from one to the other, and the circle runs the
 same way round as the circuit. Three more map layers, under the playback bar, start off: corner numbers (circuit view),
 lines where each sector starts, and each driver's place and time to the car ahead in the race, whoever is
-nearby on the track. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
+nearby on the track. In races, the timeline marks every tenth lap. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
 the race order; Close, F or Esc goes back. Speeds read in km/h or mph. C and A open live championship
 standings. The Telemetry tab also shows measured tyre wear (seconds per lap, and time lost against new tyres).
 The map is rotated to match TV graphics where the circuit data allows. Playback preferences are remembered,

@@ -48,6 +48,11 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
               ))}
             </div>
           )}
+          {vm.lapMarks.length > 0 && (
+            <div aria-hidden="true" className="tp-laps">
+              {vm.lapMarks.map((m) => <span key={m.lap} title={`Lap ${m.lap}`} className="tp-lapmark" style={{ left: `${m.left}%` }}>{m.lap}</span>)}
+            </div>
+          )}
         </div>
         <span className="tp-clock">{vm.clock}</span>
         <div className="tp-display">

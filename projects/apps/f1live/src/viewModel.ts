@@ -45,7 +45,7 @@ export interface ViewModel {
   focus: FocusVm; hasAhead: boolean; noAhead: boolean; ahead: NeighbourVm; hasBehind: boolean; noBehind: boolean; behind: NeighbourVm;
   hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; carLine: string; focusStints: StintVm[];
   session: Snapshot['session']; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
-  eventsOn: boolean; events: EventVm[]; speeds: Option[]; speedValue: string;
+  eventsOn: boolean; events: EventVm[]; lapMarks: Snapshot['lapMarks']; speeds: Option[]; speedValue: string;
   mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   layers: Snapshot['layers']; layerNote: string;
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
@@ -168,7 +168,7 @@ export function toViewModel(s: Snapshot): ViewModel {
       : { speed: '', gear: '', throttle: 0, brake: 0, wearText: '', drsText: '', drsColor: '' },
     focusStints: (fty?.bars ?? []).map((b) => ({ compound: b.compound, from: b.from, to: b.to, left: b.left, width: b.width, bg: tyreColor(b.tyre), tyre: b.tyre })),
     session: s.session, playText: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause' : 'Play',
-    scrubMax: s.scrubMax, scrubVal: s.scrubVal, eventsOn: s.eventsOn,
+    scrubMax: s.scrubMax, scrubVal: s.scrubVal, eventsOn: s.eventsOn, lapMarks: s.lapMarks,
     events: s.events.map((e) => ({
       label: e.label, left: e.left, width: e.width,
       bg: e.kind === 'sc' ? 'var(--status-sc)' : e.kind === 'red' ? 'var(--status-red)' : 'repeating-linear-gradient(90deg,var(--status-sc) 0 3px,transparent 3px 6px)',
