@@ -68,13 +68,6 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Speed units" className="tp-seg">
-            {([['km/h', false], ['mph', true]] as const).map(([label, on]) => (
-              <button key={label} type="button" onClick={() => actions.setMph(on)} aria-pressed={vm.mph === on} className="seg-btn tp-unit">
-                {label}<span aria-hidden="true" className="seg-bar" />
-              </button>
-            ))}
-          </div>
           {vm.layerNote !== '' && <p role="status" className="tp-note">{vm.layerNote}</p>}
         </div>
       </section>

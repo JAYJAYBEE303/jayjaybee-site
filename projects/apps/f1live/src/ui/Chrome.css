@@ -14,7 +14,10 @@
 .hd-select { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0; color: var(--text-primary); background: transparent; border: 0; min-height: 38px; }
 .hd-select-session { max-width: 210px; }
 .hd-select option { background: var(--p-grey-925); }
-.hd-play { display: none; margin-left: auto; min-height: 44px; min-width: 84px; padding: 0 14px; }
+.hd-units { margin-left: auto; }
+.hd-unit { min-height: 38px; text-transform: none; }
+.hd-unit-one { display: none; }
+.hd-play { display: none; min-height: 44px; min-width: 84px; padding: 0 14px; }
 .hd-progress { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--accent); }
 
 /* session bar: items share a 44px line, so opening the race control list leaves the lap count where it is */
@@ -76,6 +79,8 @@
 @media (max-width: 700px) {
   .hd-in { flex-wrap: nowrap; gap: 8px; min-height: 56px; }
   .hd-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hd .hd-units { display: none; }
+  .hd-unit-one { display: block; flex: none; min-height: 44px; min-width: 52px; padding: 0 6px; }
   .hd-pickers { flex: 1; min-width: 0; flex-wrap: nowrap; }
   .hd-field { flex: none; padding: 0 6px; }
   .hd-field:last-child { flex: 0 1 auto; min-width: 0; } /* a long session name gives way, never the year */
@@ -88,4 +93,9 @@
   .sb-rc-latest { font-size: 12px; }
   .rc-item { grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
   .rc-msg { grid-column: 1 / -1; }
+}
+/* The narrowest phones: the race's name needs the room more than the logo does. */
+@media (max-width: 359px) {
+  .hd-logo { display: none; }
+  .hd-play { min-width: 64px; padding: 0 8px; }
 }

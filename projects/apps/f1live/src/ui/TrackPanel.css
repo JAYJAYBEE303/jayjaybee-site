@@ -24,7 +24,7 @@
 /* names the green stretches on the map */
 .tp-drs-key { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: 3px; background: var(--map-drs); }
 
-/* two-way switches: map shape and speed units */
+/* switches: map shape, map details; also the race order's and the header's */
 .tp-seg { display: flex; border: 1px solid var(--border-hairline); }
 .tp-seg .seg-btn { color: var(--text-tertiary); }
 .tp-seg .seg-btn[aria-pressed="true"] { color: var(--text-primary); }
@@ -34,7 +34,6 @@
 .tp-expand { min-height: 38px; padding: 0 12px; font-size: 11px; }
 .tp-expand:hover { background: var(--bg-surface-2); }
 .tp-lap { color: var(--text-primary); white-space: nowrap; }
-.tp-unit { text-transform: none; }
 .tp-map-body-circle { --tp-morph: 1; }
 
 /* Beside the race order: on a short window the map gives up some height so the switches stay on the first screen. */
