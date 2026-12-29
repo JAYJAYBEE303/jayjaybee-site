@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { RefObject } from 'react';
 import type { Actions } from '../snapshot.ts';
 import type { ViewModel } from '../viewModel.ts';
@@ -7,7 +6,6 @@ import './TrackPanel.css';
 export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
   vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null>; big: boolean; onExpand: () => void;
 }) {
-  const [display, setDisplay] = useState(false); // the Display settings row, open or closed
   const layers = [
     { label: 'Names', key: false, on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
     { label: 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
@@ -52,13 +50,10 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
           )}
         </div>
         <span className="tp-clock">{vm.clock}</span>
-        <select value={vm.speedValue} onChange={(e) => actions.setSpeed(Number(e.target.value))} aria-label="Playback speed" className="tp-speed">
-          {vm.speeds.map((sp) => <option key={sp.value} value={sp.value}>{sp.label}</option>)}
-        </select>
-        <button type="button" onClick={() => setDisplay(!display)} aria-expanded={display} aria-controls="tp-display" className="btn-ghost xp-btn">
-          <span>Display · <span className="tp-unit">{vm.speedUnit}</span></span>
-        </button>
-        <div id="tp-display" className="tp-display" hidden={!display}>
+        <div className="tp-display">
+          <select value={vm.speedValue} onChange={(e) => actions.setSpeed(Number(e.target.value))} aria-label="Playback speed" className="tp-speed">
+            {vm.speeds.map((sp) => <option key={sp.value} value={sp.value}>{sp.label}</option>)}
+          </select>
           <div role="group" aria-label="Map layers" className="tp-layers">
             {layers.map((l) => (
               <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>

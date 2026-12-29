@@ -40,7 +40,8 @@
   .page-big .page-main { padding: 6px; }
   .page-big .page-track { gap: 4px; }
   .page-big .tp-map-head { padding-block: 0; }
-  .page-big .tp-bar { padding-top: 4px; }
+  .page-big .tp-bar { padding-top: 4px; row-gap: 4px; }
+  .page-big .tp-bar :is(.tp-play, .tp-speed, .seg-btn) { height: 34px; min-height: 0; }
 }
 @media (min-width: 900px) and (min-height: 700px) { .page-big { --map-scale: 1.25; } }
 @media (min-width: 1700px) and (min-height: 850px) { .page-big { --map-scale: 1.5; } }
@@ -63,12 +64,10 @@
 .tyre-dot { flex: none; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; font-weight: 500; }
 
 /* Expanders: <details class="xp"> with a summary that shows the headline value. `open` is never set from React,
-   so the browser keeps it across the 4 Hz re-render. .xp-btn is the same chevron on a button with aria-expanded. */
+   so the browser keeps it across the 4 Hz re-render. */
 .xp-sum { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: var(--font-mono); }
 .xp-sum::-webkit-details-marker { display: none; }
 .xp-sum:hover { background: var(--bg-surface-2); }
-.xp-btn { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; }
-.xp-btn:hover { background: var(--bg-surface-2); }
-.xp-sum::after, .xp-btn::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.xp[open] > .xp-sum::after, .xp-btn[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.xp-sum::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.xp[open] > .xp-sum::after { transform: translateY(2px) rotate(225deg); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

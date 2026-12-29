@@ -12,7 +12,7 @@
 .tp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-top: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); }
 .tp-play { display: inline-flex; align-items: center; height: 46px; padding: 0 24px; font-size: 13px; }
 .tp-play-text { display: inline-block; min-width: 44px; text-align: center; }
-.tp-scrub { flex: 1 1 220px; min-width: 180px; display: flex; flex-direction: column; gap: 4px; }
+.tp-scrub { flex: 1 1 160px; min-width: 120px; display: flex; flex-direction: column; gap: 4px; }
 .tp-range { width: 100%; margin: 0; accent-color: var(--accent); }
 .tp-events { position: relative; height: 4px; background: var(--bg-surface-3); }
 .tp-event { position: absolute; top: 0; bottom: 0; }
@@ -21,7 +21,6 @@
 .tp-clock { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 .tp-display { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px 14px; }
 .tp-note { flex-basis: 100%; margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
-.tp-display[hidden] { display: none; }
 /* names the green stretches on the map */
 .tp-drs-key { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: 3px; background: var(--map-drs); }
 
@@ -37,3 +36,8 @@
 .tp-lap { color: var(--text-primary); white-space: nowrap; }
 .tp-unit { text-transform: none; }
 .tp-map-body-circle { --tp-morph: 1; }
+
+/* Beside the race order: on a short window the map gives up some height so the switches stay on the first screen. */
+@media (min-width: 1100px) and (orientation: landscape) {
+  .tp-map-body { --tp-circuit-h: clamp(406px, min(36vw, 100svh - 420px), 460px); --tp-circle-h: clamp(466px, min(40vw, 100svh - 420px), 520px); }
+}
