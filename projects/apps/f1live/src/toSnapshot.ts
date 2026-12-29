@@ -17,7 +17,7 @@ import type {
 
 const TABS: [TabId, string][] = [
   ['telemetry', 'Telemetry'], ['laps', 'Lap times'], ['positions', 'Positions'],
-  ['sectors', 'Sectors'], ['tyres', 'Tyres'], ['fastest', 'Fastest lap'],
+  ['gaps', 'Gaps'], ['sectors', 'Sectors'], ['tyres', 'Tyres'], ['fastest', 'Fastest lap'],
 ];
 const STATUS_LABEL: Record<TrackStatus, string> = {
   green: 'Track clear', sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag',

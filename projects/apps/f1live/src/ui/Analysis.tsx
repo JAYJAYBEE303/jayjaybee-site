@@ -4,6 +4,7 @@ import type { Actions } from '../snapshot.ts';
 import type { LegendVm, ViewModel } from '../viewModel.ts';
 import type { Series } from '../race.ts';
 import { formatLap } from '../replay.ts';
+import { Gaps } from './Timing.tsx';
 import { LineChart } from './LineChart.tsx';
 import { ChartDialog } from './ChartDialog.tsx';
 import type { Expanded } from './ChartDialog.tsx';
@@ -23,13 +24,18 @@ const Legend = ({ items }: { items: LegendVm[] }) => (
 const panel = (id: string) => ({ role: 'tabpanel', id: `panel-${id}`, 'aria-labelledby': `tab-${id}` }) as const;
 
 // tipRef is the shared chart tooltip owned by Page.
-export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Actions; tipRef: RefObject<HTMLDivElement | null> }) {
+export function Analysis({ vm, actions, tipRef, onStandings }: {
+  vm: ViewModel; actions: Actions; tipRef: RefObject<HTMLDivElement | null>; onStandings: () => void;
+}) {
   const [expanded, setExpanded] = useState<Expanded | null>(null);
   const charts = fastestCharts(vm.mph);
   return (
     <section aria-labelledby="hl-ins" className="an">
       <div className="an-head">
-        <div><h3 id="hl-ins" className="section-title">Analysis</h3></div>
+        <div className="an-title">
+          <h3 id="hl-ins" className="section-title">Analysis</h3>
+          <button type="button" onClick={onStandings} className="btn-ghost an-standings">Standings</button>
+        </div>
         <div role="tablist" aria-label="Insight views" className="an-tabs">
           {vm.tabs.map((tb) => (
             <button key={tb.id} type="button" role="tab" id={`tab-${tb.id}`} aria-controls={`panel-${tb.id}`} aria-selected={tb.selected}
@@ -40,7 +46,7 @@ export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Acti
           ))}
         </div>
       </div>
-      <fieldset className="an-picker">
+      <fieldset className="an-picker" hidden={!vm.showPicker}>
         <legend className="mono-label an-picker-legend">Drivers</legend>
         {vm.picker.map((p) => (
           <button key={p.d} type="button" onClick={() => actions.toggleDriver(p.d)} aria-pressed={p.selected} className="an-pick"
@@ -51,7 +57,7 @@ export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Acti
       </fieldset>
 
       <div {...panel('telemetry')} aria-label="Telemetry" hidden={vm.panelHidden.telemetry}>
-        {vm.telemetryEmpty && <p className="an-empty">No driver selected. Pick one on the timing board or under Drivers.</p>}
+        {vm.telemetryEmpty && <p className="an-empty">No driver selected. Pick one in the running order or under Drivers.</p>}
         <ul className="an-tele-list">
           {vm.telemetry.map((tm) => (
             <li key={tm.d} className="card an-tele">
@@ -80,6 +86,10 @@ export function Analysis({ vm, actions, tipRef }: { vm: ViewModel; actions: Acti
       <div {...panel('positions')} aria-label="Positions" hidden={vm.panelHidden.positions} className="card an-chart">
         <LineChart series={vm.charts.positions} tipRef={tipRef} invert yDomain={[1, vm.charts.posMax]} yFmt={(y) => `P${Math.round(y)}`}
           label="Race position by lap for every driver" className="an-canvas an-canvas-pos" />
+      </div>
+
+      <div {...panel('gaps')} aria-label="Gaps" hidden={vm.panelHidden.gaps}>
+        <Gaps vm={vm} actions={actions} />
       </div>
 
       <div {...panel('sectors')} aria-label="Sectors" hidden={vm.panelHidden.sectors} className="an-sectors">

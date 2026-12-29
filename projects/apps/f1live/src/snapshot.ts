@@ -9,7 +9,7 @@ export type Compound = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTERMEDIATE' | 'WET';
 export type TyreLetter = 'S' | 'M' | 'H' | 'I' | 'W' | '–';
 export type TrackStatus = Status;
 export type SectorClass = 'purple' | 'green' | 'yellow' | 'none';
-export type TabId = 'telemetry' | 'laps' | 'positions' | 'sectors' | 'tyres' | 'fastest';
+export type TabId = 'telemetry' | 'laps' | 'positions' | 'gaps' | 'sectors' | 'tyres' | 'fastest';
 export type StandKind = Kind;
 /** 'sc' for SafetyCar rows, else the race-control flag in lower-kebab ('double-yellow', …); 'none' when empty. Open set from real data. */
 export type RcFlag = string;

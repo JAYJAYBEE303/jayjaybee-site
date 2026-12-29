@@ -400,7 +400,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
   else if (status === 'vsc') banner = { kind: 'vsc', title: 'Virtual safety car', detail: 'Hold delta · DRS disabled' };
   else if (finished && !rp.quali) banner = { kind: 'chequered', title: 'Chequered flag', detail: `${ranked[0].d.name_acronym} wins · classification provisional` };
 
-  const TABS: [TabId, string][] = [['telemetry', 'Telemetry'], ['laps', 'Lap times'], ['positions', 'Positions'], ['sectors', 'Sectors'], ['tyres', 'Tyres'], ['fastest', 'Fastest lap']];
+  const TABS: [TabId, string][] = [['telemetry', 'Telemetry'], ['laps', 'Lap times'], ['positions', 'Positions'], ['gaps', 'Gaps'], ['sectors', 'Sectors'], ['tyres', 'Tyres'], ['fastest', 'Fastest lap']];
   const tabs: Tab[] = TABS.filter(([id]) => !(rp.quali && id === 'positions')).map(([id, label]) => ({ id, label, selected: rp.tab === id }));
   const panelHidden = Object.fromEntries(TABS.map(([id]) => [id, rp.tab !== id])) as Record<TabId, boolean>;
   const picker: PickerItem[] = ranked.map((x) => ({ d: x.d.driver_number, code: x.d.name_acronym, colour: `#${x.d.team_colour}`, selected: rp.selected.has(x.d.driver_number) }));

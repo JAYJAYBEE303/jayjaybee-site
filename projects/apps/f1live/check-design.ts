@@ -179,6 +179,7 @@ assert.equal(sessionLabel(undefined, raceSession), 'X · Race');
 console.log('adapter ok');
 
 // ---- mock source: parity with the design-6e reference (golden generated once from the local reference) ----
+const dropGaps = (tabs: { id: string }[]) => tabs.filter((x) => x.id !== 'gaps');
 const golden = JSON.parse(readFileSync(new URL('./test/golden-design6e.json', import.meta.url), 'utf8')) as Record<string, { snap: Record<string, unknown>; vm: unknown }>;
 const labels = (o: { label: string }[]) => o.map((x) => x.label);
 const mockRun = (scenario: string, selected: number[] = [4]) => {
@@ -193,7 +194,10 @@ for (const name of SCENARIOS) {
   const got = { ...s, years: labels(s.years), sessions: labels(s.sessions) } as Record<string, unknown>;
   const want = golden[name].snap;
   assert.ok(Object.keys(want).length > 40, `${name}: golden snapshot compared too few keys`);
-  for (const k of Object.keys(want)) assert.deepEqual(JSON.parse(JSON.stringify(got[k])), want[k], `${name}.${k}`);
+  // Gaps is a section in the reference and a tab here: leave it out of the comparison, check everything else.
+  const ours: Record<string, unknown> = { ...got, tabs: dropGaps(got.tabs as { id: string }[]) };
+  assert.equal(delete (ours.panelHidden = { ...(got.panelHidden as object) } as { gaps?: boolean }).gaps, true);
+  for (const k of Object.keys(want)) assert.deepEqual(JSON.parse(JSON.stringify(ours[k])), want[k], `${name}.${k}`);
 }
 {
   const s = mockRun('live').snap();
@@ -286,6 +290,9 @@ function project(got: unknown, want: unknown, tally: { n: number }, path: string
 for (const name of SCENARIOS) {
   const vm = toViewModel(mockRun(name).snap()) as unknown as Record<string, unknown>;
   const want = norm(golden[name].vm) as Record<string, unknown>;
+  // Deliberate departures from the reference: the header chip is gone, and Gaps became an analysis tab.
+  delete want.chipDot; delete want.chipText;
+  vm.tabs = dropGaps(vm.tabs as { id: string }[]);
   want.years = asOptions(want.years);
   want.sessions = asOptions(want.sessions);
   want.lights = (want.lights as { bg: string }[]).map(({ bg }) => ({ bg }));
@@ -322,17 +329,49 @@ for (const name of SCENARIOS) {
   const rv = toViewModel({ ...base, rows, stable: rows }).ribbon;
   assert.deepEqual(rv.map((r) => [r.left, r.code]), [[0, 'VER'], [0, 'PER'], [94, 'HAM 1 LAP']]);
 }
-// session bar never renders bare separators while no race is loaded
+// leaders strip: the first five by position (tiles keep a fixed driver order), with one value each
 {
-  const e = toViewModel(toSnapshot(null, ui()));
-  assert.equal(e.sessionLine, '');
-  assert.equal(toViewModel(toSnapshot(R, ui())).sessionLine, 'Test GP · X · Race');
+  const live = mockRun('live').snap(), vm = toViewModel(live);
+  assert.deepEqual(vm.leaders.map((l) => [l.pos, l.last, l.val]), live.rows.slice(0, 5).map((r) => [r.pos, r.last, r.gap]));
+  assert.equal(vm.leaders[0].val, 'Leader');
+  // best-lap sessions: the best time, then how far off it each driver is
+  const q = mockRun('qualifying').snap(), ql = toViewModel(q).leaders;
+  assert.deepEqual(ql.map((l) => l.val), [q.rows[0].gap, ...q.rows.slice(1, 5).map((r) => r.int)]);
+  assert.match(ql[0].val, /^1:/); assert.match(ql[1].val, /^\+/);
+  // a driver with no time yet has no delta: a dash, never blank
+  const blank = live.rows.map((r, i) => (i === 1 ? { ...r, gap: '', int: '' } : r));
+  assert.equal(toViewModel({ ...live, rows: blank, stable: blank }).leaders[1].val, '–');
+  assert.deepEqual(toViewModel(toSnapshot(null, ui())).leaders, []);
+}
+// car data headline: what the closed expander says about the followed car
+{
+  const live = mockRun('live').snap(), fr = live.rows.find((r) => r.selected)!, sp = live.telemetry[0].speed;
+  assert.equal(toViewModel(live).carLine, `${sp} km/h · Medium, ${fr.age} laps`);
+  assert.equal(toViewModel({ ...live, mph: true }).carLine, `${sp} mph · Medium, ${fr.age} laps`);
+  assert.equal(toViewModel({ ...live, telemetry: [] }).carLine, `Medium, ${fr.age} laps`); // nobody followed: no speed
+  const one = live.rows.map((r) => ({ ...r, age: '1' }));
+  assert.equal(toViewModel({ ...live, telemetry: [], rows: one, stable: one }).carLine, 'Medium, 1 lap');
+  const none = live.rows.map((r) => ({ ...r, compound: '', age: '' }));
+  assert.equal(toViewModel({ ...live, telemetry: [], rows: none, stable: none }).carLine, 'No data yet');
+  assert.equal(toViewModel(toSnapshot(null, ui())).carLine, 'No data yet');
+}
+// Gaps is a tab in every session, and the driver buttons show only on tabs they change
+{
+  for (const snap of [toSnapshot(R, ui()), p, q, mockRun('live').snap(), mockRun('qualifying').snap()]) {
+    assert.ok(snap.tabs.some((x) => x.id === 'gaps'));
+    assert.equal(snap.panelHidden.gaps, true);
+  }
+  assert.equal(toSnapshot(R, ui({ tab: 'gaps' })).panelHidden.gaps, false);
+  const shown = (tab: SourceUi['tab']) => toViewModel(toSnapshot(R, ui({ tab }))).showPicker;
+  assert.deepEqual((['telemetry', 'laps', 'positions', 'gaps', 'sectors', 'tyres', 'fastest'] as const).map(shown), [true, true, true, true, false, false, true]);
 }
 // buffering, red band, fastest labels, reduced motion
 {
   const live = mockRun('live').snap();
-  assert.equal(toViewModel({ ...live, buffering: true }).chipText, 'Buffering · 1×');
-  assert.equal(toViewModel({ ...live, buffering: true, playing: false }).chipText, 'Paused · 1×');
+  const waits = (extra: Partial<Snapshot>) => toViewModel({ ...live, ...extra }).waiting;
+  assert.deepEqual([waits({ buffering: true }), waits({ buffering: true, playing: false }), waits({ buffering: true, stale: true }), waits({})], [true, false, false, false]);
+  // a race banner already states the track status; a lost feed doesn't
+  assert.deepEqual((['live', 'safety-car', 'vsc', 'red-flag', 'chequered', 'feed-dropped'] as const).map((n) => toViewModel(mockRun(n).snap()).showStatus), [true, false, false, false, false, true]);
   assert.equal(toViewModel({ ...live, reduced: true }).ribbonMotion, 'none');
   assert.equal(toViewModel({ ...live, events: [{ kind: 'red', left: 1, width: 2, label: 'Red flag' }] }).events[0].bg, 'var(--status-red)');
   assert.deepEqual(toViewModel({ ...live, fastestText: ['A'] }).legend2.map((l) => l.code), ['A']);

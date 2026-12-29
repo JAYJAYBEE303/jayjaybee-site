@@ -1,10 +1,6 @@
 /* Track map card + playback bar (template lines 163-188). */
 .tp-map { background: var(--card-bg); clip-path: polygon(0 0, calc(100% - var(--card-cut)) 0, 100% var(--card-cut), 100% 100%, 0 100%); position: relative; }
 .tp-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 4px 16px; border-bottom: 1px solid var(--border-hairline); }
-.tp-legend { display: flex; gap: 14px; }
-.tp-legend-drs { color: var(--map-drs); }
-.tp-legend-sc { color: var(--map-sc); }
-.tp-legend-ring { color: var(--map-ring); }
 .tp-map-body {
   /* The circle is taller. --tp-morph runs 0 (circuit) to 1 (circle); morph.ts drives it during the switch. */
   --tp-circuit-h: clamp(280px, 36vw, 460px); --tp-circle-h: clamp(360px, 40vw, 520px);
@@ -22,10 +18,11 @@
 .tp-event { position: absolute; top: 0; bottom: 0; }
 .tp-speed { font-family: var(--font-mono); font-size: 13px; color: var(--text-primary); background: var(--bg-surface-2); border: 1px solid var(--border-hairline); padding: 0 8px; min-height: 44px; }
 .tp-layers { display: flex; border: 1px solid var(--border-hairline); }
-.tp-standings { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; }
-.tp-standings:hover { background: var(--bg-surface-2); }
-.tp-help { width: 44px; height: 44px; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-hairline); cursor: pointer; font-family: var(--font-mono); font-size: 14px; }
-.tp-help:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.tp-clock { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.tp-display { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.tp-display[hidden] { display: none; }
+/* names the green stretches on the map */
+.tp-drs-key { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: 3px; background: var(--map-drs); }
 
 /* two-way switches: map shape and speed units */
 .tp-seg { display: flex; border: 1px solid var(--border-hairline); }

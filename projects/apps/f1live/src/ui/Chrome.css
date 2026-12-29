@@ -9,30 +9,40 @@
 .hd-logo-a { width: 10px; background: var(--text-primary); }
 .hd-logo-b { width: 5px; background: var(--accent); }
 .hd-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
-.hd-tag { padding-top: 3px; white-space: nowrap; }
 .hd-pickers { display: flex; flex-wrap: wrap; gap: 6px; }
 .hd-field { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border-hairline); }
 .hd-select { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0; color: var(--text-primary); background: transparent; border: 0; min-height: 38px; }
 .hd-select-session { max-width: 210px; }
 .hd-select option { background: var(--p-grey-925); }
-.hd-chip { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border-hairline); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
-.hd-chip-dot { width: 6px; height: 6px; border-radius: 50%; }
+.hd-play { display: none; margin-left: auto; min-height: 44px; min-width: 84px; padding: 0 14px; }
 .hd-progress { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--accent); }
 
-/* session bar */
+/* session bar: items share a 44px line, so opening the race control list leaves the lap count where it is */
 .sb { border-bottom: 1px solid var(--border-hairline); background: var(--bg-surface-1); }
-.sb-in { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
-.sb-hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.sb-in { padding-block: 6px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 28px; }
+.sb-hero { display: flex; align-items: center; min-height: 44px; }
 .sb-hero-main { font-family: var(--font-display); font-weight: 600; font-style: italic; font-size: 40px; line-height: .86; text-transform: uppercase; white-space: nowrap; }
 .sb-hero-b { color: var(--text-tertiary); }
-.sb-status { display: flex; align-items: center; gap: 10px; }
+.sb-status { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.sb-status:empty { display: none; }
 .sb-lights { display: flex; gap: 5px; }
 .sb-light { width: 12px; height: 12px; border-radius: 50%; transition: background 160ms linear; }
 .sb-status-label { white-space: nowrap; }
-.sb-clock { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
-.sb-weather { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
-.sb-rc { flex: 1 1 280px; min-width: 0; display: flex; gap: 10px; align-items: baseline; border-left: 2px solid; padding-left: 12px; }
-.sb-rc-latest { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-rc { flex: 1 1 280px; min-width: 0; border-left: 2px solid; }
+.sb-rc > .xp-sum { padding: 0 12px; }
+.sb-rc-latest { min-width: 0; font-size: 13px; line-height: 16px; }
+
+/* race control messages (open) */
+.rc { padding: 8px 0 10px 12px; }
+.rc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.rc-title { font-size: 22px; }
+.rc-note { font-family: var(--font-mono); font-size: 11px; color: var(--text-tertiary); }
+.rc-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-strong); max-height: 260px; overflow: auto; }
+.rc-item { position: relative; display: grid; grid-template-columns: 78px 72px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--border-subtle); }
+.rc-marker { position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; }
+.rc-time { font-family: var(--font-mono); font-size: 12px; color: var(--text-tertiary); }
+.rc-chip { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.rc-msg { font-size: 13px; color: var(--text-secondary); }
 
 /* banner */
 .bn { border-bottom: 1px solid var(--border-hairline); }
@@ -55,5 +65,27 @@
 .ft { background: var(--bg-surface-1); border-top: 1px solid var(--border-hairline); }
 .ft-in { padding-block: 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .ft-text { margin: 0; font-family: var(--font-mono); font-size: 11px; color: var(--text-tertiary); }
+.ft-help { min-height: 44px; padding: 0 16px; }
 .bn-btn > span { display: inline-block; }
 .ns-btn > span { display: inline-flex; }
+
+/* One column: the playback bar is below the first screen, so Play joins the header. */
+@media (max-width: 995px) { .hd-play { display: block; } }
+
+/* Phones: one-row header, and room for three lines of race control so new messages never move the page. */
+@media (max-width: 700px) {
+  .hd-in { flex-wrap: nowrap; gap: 8px; min-height: 56px; }
+  .hd-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hd-pickers { flex: 1; min-width: 0; flex-wrap: nowrap; }
+  .hd-field { flex: none; padding: 0 6px; }
+  .hd-field:last-child { flex: 0 1 auto; min-width: 0; } /* a long session name gives way, never the year */
+  .hd-select { min-height: 42px; }
+  .hd-select-session { max-width: 100%; }
+  .sb-in { gap: 0 14px; }
+  .sb-hero-main { font-size: 34px; }
+  .sb-rc { flex-basis: 100%; }
+  .sb-rc > .xp-sum { min-height: 52px; }
+  .sb-rc-latest { font-size: 12px; }
+  .rc-item { grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
+  .rc-msg { grid-column: 1 / -1; }
+}

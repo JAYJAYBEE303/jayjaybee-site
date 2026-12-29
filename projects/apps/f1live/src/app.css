@@ -5,8 +5,8 @@
 .page { min-height: 100vh; background: var(--bg-base); color: var(--text-primary); font-family: var(--font-body); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; position: relative; overflow-x: clip; }
 
 /* main + two-column grid (template lines 116-118, 162) */
-.page-main { max-width: 1440px; margin: 0 auto; padding: clamp(20px, 3vw, 36px) clamp(12px, 3vw, 32px); display: flex; flex-direction: column; gap: clamp(28px, 4vw, 48px); }
-.page-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.page-main { max-width: 1440px; margin: 0 auto; padding: 16px clamp(12px, 3vw, 32px) clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: clamp(36px, 5vw, 72px); }
+.page-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: stretch; }
 .page-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 /* Chart hover tooltip (F1) */
@@ -24,3 +24,14 @@
 .card { background: var(--card-bg); }
 .swatch { flex: none; width: 4px; height: 16px; }
 .tyre-dot { flex: none; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; font-weight: 500; }
+
+/* Expanders: <details class="xp"> with a summary that shows the headline value. `open` is never set from React,
+   so the browser keeps it across the 4 Hz re-render. .xp-btn is the same chevron on a button with aria-expanded. */
+.xp-sum { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: var(--font-mono); }
+.xp-sum::-webkit-details-marker { display: none; }
+.xp-sum:hover { background: var(--bg-surface-2); }
+.xp-btn { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; }
+.xp-btn:hover { background: var(--bg-surface-2); }
+.xp-sum::after, .xp-btn::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.xp[open] > .xp-sum::after, .xp-btn[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,11 +1,15 @@
 /* Analysis section (template lines 247-326). Shared classes (.mono-label, .section-title, .seg-btn, .seg-bar, .card) come from app.css. */
 .an { position: relative; }
 .an-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; margin-bottom: 18px; }
+.an-title { display: flex; align-items: center; gap: 20px; }
+.an-standings { min-height: 44px; padding: 0 18px; }
+.an-standings:hover { background: var(--bg-surface-2); }
 .an-tabs { display: flex; flex-wrap: wrap; border: 1px solid var(--border-hairline); }
 .an-tab { min-height: 44px; padding: 0 16px; color: var(--an-tab-fg); }
 .an-tab:hover { color: var(--text-primary); }
 
 .an-picker { border: 0; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.an-picker[hidden] { display: none; }
 .an-picker-legend { float: left; margin-right: 10px; padding-top: 9px; }
 .an-pick { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 9px; border: 1px solid; cursor: pointer; font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; }
 .an-pick-swatch { width: 4px; height: 12px; }

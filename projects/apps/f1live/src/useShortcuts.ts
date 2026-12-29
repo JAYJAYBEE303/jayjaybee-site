@@ -18,7 +18,7 @@ const KEYS: Record<string, Shortcut> = {
 /** Which shortcut a keystroke triggers, otherwise null. H works even with help open; nothing else does. */
 export function shortcutFor(e: KeyInfo, helpOpen: boolean): Shortcut | null {
   if (e.target.inField || e.metaKey || e.ctrlKey || e.altKey) return null;
-  if (e.target.inButton && (e.key === ' ' || e.key === 'Enter')) return null; // let the button act
+  if (e.target.inButton && (e.key === ' ' || e.key === 'Enter')) return null; // let the button or expander act
   const s = KEYS[e.key] ?? KEYS[e.key.toLowerCase()] ?? null;
   return s === 'help' || !helpOpen ? s : null;
 }
@@ -30,7 +30,7 @@ export function useShortcuts(run: (s: Shortcut) => void, helpOpen: () => boolean
     const s = shortcutFor(
       {
         key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey,
-        target: { tag: t?.tagName ?? '', inButton: !!t?.closest('button'), inField: !!t?.closest('input, select, textarea') },
+        target: { tag: t?.tagName ?? '', inButton: !!t?.closest('button, summary'), inField: !!t?.closest('input, select, textarea') },
       },
       helpOpen(),
     );
