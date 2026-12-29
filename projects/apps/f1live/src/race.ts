@@ -6,6 +6,7 @@ import {
 } from './replay.ts';
 import { bestLapGaps, raceGaps } from './tower.ts';
 import type { Gaps } from './tower.ts';
+import type { Corner } from './trackMarks.ts';
 import type { Lap, Stint, RaceControl, Sample, Pt, Period, Status, CarRow, TracePoint } from './replay.ts';
 
 export const CHUNK = 5 * 60e3; // location data is fetched in 5-minute windows
@@ -72,7 +73,9 @@ export type Race = {
   outline: Sample[] | null;
   cum: number[] | null;
   rot?: number;
-  view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; map: (p: Pt) => [number, number] };
+  corners?: Corner[]; // undefined while loading; [] when there is no data for the circuit
+  sectorEnds?: [number, number] | null; // shares of the lap where sectors 1 and 2 end
+  view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; turn: boolean; map: (p: Pt) => [number, number] };
   drs: Sample[][] | null;
   selected: Set<number>;
   car: Map<string, CarRow[] | 'loading'>; // `${driver}:${window}` -> car_data rows
@@ -280,6 +283,19 @@ export function towerGaps(R: Race, rows: readonly BoardRow[]): Gaps[] {
     const b = bests.get(r.d);
     return { time: b?.lap.lap_duration ?? null, seg: b?.seg ?? 0, label: b && R.quali ? segLabel(R, b.seg) : '' };
   }));
+}
+
+export type GapTag = { pos: number; gap: string };
+
+/**
+ * What each car's tag on the map says: place in the race and the time to the car ahead *in the race*, from the
+ * feed's own interval (outside races: to the next best lap), never from where the cars are on the track.
+ */
+export function gapTags(R: Race): Map<number, GapTag> {
+  const rows = boardRows(R), gaps = towerGaps(R, rows);
+  // Races read to a tenth, like the driver tiles; best laps can be thousandths apart.
+  const short = (s: string) => (R.isRace ? s.replace(/^\+(\d+\.\d+)$/, (_, n) => `+${Number(n).toFixed(1)}`) : s);
+  return new Map(rows.map((r, i) => [r.d, { pos: i + 1, gap: short(gaps[i].interval) }]));
 }
 
 // Race-control feed at the playhead, newest first, last 50 messages.

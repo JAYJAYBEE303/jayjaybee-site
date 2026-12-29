@@ -1,7 +1,7 @@
 // Replay engine as a hook: the loaded race lives in a ref (the frame loop mutates it 60×/s);
 // React re-renders on a 4 Hz tick, the same cadence the original rebuilt its panels at.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, circuitRotation } from './openf1.ts';
+import { api, circuitInfo } from './openf1.ts';
 import { toMs } from './replay.ts';
 import { buildRace, chunkReady, order, sessionLabel, shortMeeting, SPEEDS } from './race.ts';
 import type { Race, Row, Session } from './race.ts';
@@ -18,12 +18,12 @@ const PREFS = 'f1live.prefs';
 export const thisYear = new Date().getFullYear();
 export const YEARS = Array.from({ length: thisYear - FIRST_SEASON + 1 }, (_, i) => thisYear - i);
 
-export type Prefs = { speed: number; names: boolean; drs: boolean; events: boolean; mph: boolean; circle: boolean };
+export type Prefs = { speed: number; names: boolean; drs: boolean; events: boolean; mph: boolean; circle: boolean; corners: boolean; sectors: boolean; gaps: boolean };
 type Meeting = { meeting_key: number; meeting_name: string };
 const msg = (err: unknown) => (err as Error).message;
 
 function loadPrefs(): Prefs {
-  const p: Prefs = { speed: 1, names: true, drs: true, events: true, mph: false, circle: false };
+  const p: Prefs = { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false };
   try {
     const s = JSON.parse(localStorage.getItem(PREFS) ?? '{}') ?? {};
     if (SPEEDS.includes(s.speed)) p.speed = s.speed;
@@ -32,6 +32,7 @@ function loadPrefs(): Prefs {
     if (typeof s.events === 'boolean') p.events = s.events;
     if (typeof s.mph === 'boolean') p.mph = s.mph;
     if (typeof s.circle === 'boolean') p.circle = s.circle;
+    for (const k of ['corners', 'sectors', 'gaps'] as const) if (typeof s[k] === 'boolean') p[k] = s[k];
   } catch {
     // corrupt or blocked storage: keep defaults
   }
@@ -100,8 +101,10 @@ export function useReplay() {
       const onChunkError = (m: string) => fail(m, () => loadChunks(R, current, onChunkError));
       loadChunks(R, current, onChunkError);
       loadDrs(R, current, session);
-      circuitRotation(session.circuit_key, session.year).then((rot) => {
-        if (rot != null && current() === R) R.rot = rot;
+      circuitInfo(session.circuit_key, session.year).then(({ rotation, corners }) => {
+        if (current() !== R) return;
+        if (rotation !== null) R.rot = rotation;
+        R.corners = corners;
       });
     } catch (err) {
       if (id === loadId.current) fail(`Couldn't load this race (${msg(err)})`, () => loadRace(session));

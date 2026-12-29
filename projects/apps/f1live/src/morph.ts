@@ -87,10 +87,19 @@ export function morphScene(map: MapScene, ring: MapScene, k: number, w: number, 
     const u = (s - lap[i - 1]) / (lap[i] - lap[i - 1] || 1);
     return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   };
+  const ringAt = (f: number) => ringPoint(f, ring.ring!, r);
   const onMap = new Map(map.cars.map((c) => [c.code, c]));
   return {
     ...ring, morph: { k, at: (f, d) => mid(onTrack(f), ringPoint(f, ring.ring!, d)) },
     outline: track.map(place),
+    // Corner numbers belong to the circuit: they ride along with the track while they fade.
+    corners: map.corners?.map((c) => { const [x, y] = mid([c.x, c.y], ringAt(c.frac)); return { ...c, x, y }; }),
+    sectors: ring.sectors && map.sectors && ring.sectors.map((s, i) => {
+      const m = map.sectors![i], [x, y] = mid([m.x, m.y], [s.x, s.y]);
+      // Whichever way round keeps the line from turning through itself.
+      const flip = Math.hypot(m.a[0] - m.x, m.a[1] - m.y) < Math.hypot(m.b[0] - m.x, m.b[1] - m.y);
+      return { ...s, a: mid(flip ? m.a : m.b, s.a), b: mid(flip ? m.b : m.a, s.b), x, y };
+    }),
     drs: ring.drs.map((run, i) => run.map((p, j) => mid(map.drs[i]?.[j] ?? p, p))),
     cars: ring.cars.map((c) => {
       const m = onMap.get(c.code) ?? c, [x, y] = mid([m.x, m.y], [c.x, c.y]);

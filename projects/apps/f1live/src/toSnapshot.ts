@@ -154,6 +154,15 @@ function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[
   return charts;
 }
 
+/** Why a layer that is switched on isn't on the map. Nothing while its data may still arrive. */
+function layerNote(R: Race, { corners, sectors, circle }: SourceUi['prefs']) {
+  const notes: string[] = [];
+  if (corners && circle) notes.push('Corner numbers show on the circuit view.');
+  else if (corners && R.corners?.length === 0) notes.push('No corner numbers for this circuit.');
+  if (sectors && R.sectorEnds === null && !R.chunks.some((c) => !c || c === 'loading')) notes.push('No sector lines: too few sector times.');
+  return notes.join(' ');
+}
+
 // Everything that comes from UI state alone, so the no-race snapshot shares it.
 function fromUi(ui: SourceUi) {
   return {
@@ -161,6 +170,7 @@ function fromUi(ui: SourceUi) {
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })),
     speedValue: String(SPEEDS.indexOf(ui.prefs.speed)), speedLabel: `${ui.prefs.speed}×`,
     labels: ui.prefs.names, drs: ui.prefs.drs, eventsOn: ui.prefs.events, mph: ui.prefs.mph, circle: ui.prefs.circle,
+    layers: { corners: ui.prefs.corners, sectors: ui.prefs.sectors, gaps: ui.prefs.gaps },
     years: ui.years.map((y) => ({ value: String(y), label: String(y) })), yearValue: String(ui.year),
     sessions: ui.sessions, sessionValue: ui.sessionValue, standKind: ui.standKind,
     nextSession: { title: '', name: '', when: '', countdown: '' },
@@ -176,7 +186,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
 
   if (!R) {
     return {
-      ...shared, loading: !ui.error, stale: !!ui.error, quali: false, practice: false, playing: false, buffering: false, finished: false,
+      ...shared, layerNote: '', loading: !ui.error, stale: !!ui.error, quali: false, practice: false, playing: false, buffering: false, finished: false,
       session: { short: '', circuit: '', name: '' }, lap: '–', totalLaps: '–', segment: '', clock: formatClock(0),
       status: 'green', statusLabel: STATUS_LABEL.green,
       banner: ui.error ? { kind: 'feed', title: 'Feed lost', detail: `${ui.error} · showing data from ${formatClock(0)}` } : null,
@@ -246,7 +256,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
   const temp = (v: number | undefined) => (v == null ? '–' : `${v}°`);
 
   return {
-    ...shared,
+    ...shared, layerNote: layerNote(R, ui.prefs),
     loading: false, stale: !!ui.error, quali: R.quali, practice: !R.isRace && !R.quali, playing: R.playing,
     buffering: !chunkReady(R), finished,
     session: { short: ui.meetingShort || R.session.location, circuit: R.session.circuit_short_name ?? R.session.location, name: R.session.session_name },

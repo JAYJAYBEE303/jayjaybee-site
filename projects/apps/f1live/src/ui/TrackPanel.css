@@ -20,6 +20,7 @@
 .tp-layers { display: flex; border: 1px solid var(--border-hairline); }
 .tp-clock { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 .tp-display { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.tp-note { flex-basis: 100%; margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
 .tp-display[hidden] { display: none; }
 /* names the green stretches on the map */
 .tp-drs-key { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: 3px; background: var(--map-drs); }
@@ -30,5 +31,9 @@
 .tp-seg .seg-btn[aria-pressed="true"] { color: var(--text-primary); }
 .tp-seg .seg-btn[aria-pressed="true"] .seg-bar { background: var(--accent); }
 .tp-shape { min-height: 36px; padding: 0 12px; font-size: 11px; }
+.tp-views { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-expand { min-height: 38px; padding: 0 12px; font-size: 11px; }
+.tp-expand:hover { background: var(--bg-surface-2); }
+.tp-lap { color: var(--text-primary); white-space: nowrap; }
 .tp-unit { text-transform: none; }
 .tp-map-body-circle { --tp-morph: 1; }

@@ -18,18 +18,18 @@ one tap away in four expanders, whose closed line shows the headline value: race
 units). Don't nest them, and don't set `open` from React: the browser keeps it through the
 4 Hz re-render.
 
-Practice, qualifying, sprint qualifying and sprint sessions replay the same
-way. Qualifying shows Q1/Q2/Q3 best times, and a Fastest lap tab compares
-drivers' speed, throttle, brake and gear over their best lap; each graph,
-or all four, expands to a large window. The map can switch from the circuit to a
-circle, to show how far round the lap cars are from each other; the track reshapes from
-one to the other, and the circle runs the same way round as the circuit. Speeds read in
-km/h or mph. C and A
-open live championship standings. The Telemetry tab also shows measured
-tyre wear (seconds per lap, and time lost against new tyres). The map is rotated to match TV
-graphics where the circuit data allows. Playback preferences are
-remembered, and session data is saved in the browser so races reopen
-instantly, The staged roadmap to full parity is in `PLAN.md`.
+Practice, qualifying, sprint qualifying and sprint sessions replay the same way. Qualifying shows Q1/Q2/Q3
+best times, and a Fastest lap tab compares drivers' speed, throttle, brake and gear over their best lap; each
+graph, or all four, expands to a large window. The map can switch from the circuit to a circle, to show how
+far round the lap cars are from each other; the track reshapes from one to the other, and the circle runs the
+same way round as the circuit. Under Display, three more map layers start off: corner numbers (circuit view),
+lines where sectors 1 and 2 end, and each driver's place and time to the car ahead in the race, whoever is
+nearby on the track. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
+the race order; Close, F or Esc goes back. Speeds read in km/h or mph. C and A open live championship
+standings. The Telemetry tab also shows measured tyre wear (seconds per lap, and time lost against new tyres).
+The map is rotated to match TV graphics where the circuit data allows. Playback preferences are remembered,
+and session data is saved in the browser so races reopen instantly, The staged roadmap to full parity is in
+`PLAN.md`.
 
 It is a web port of the race view from
 [f1-race-replay](https://github.com/IAmTomShaw/f1-race-replay), a desktop
@@ -54,6 +54,8 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/loaders.ts`: background loaders (car positions, DRS zones, telemetry, fastest-lap traces)
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/tower.ts`: what the race order tower prints in its gap column (gap, interval, +1 LAP, PIT, OUT, or a dash)
+- `src/trackMarks.ts`: corner numbers and sector ends (where they are, and where their labels fit)
+- `src/tags.ts`: places the gap tags around the cars so they never overlap or flicker
 - `src/replay.ts`: pure helpers (binary search, interpolation, track outline)
 - `src/drawMap.ts`: real race to map scene for the painter
 - `src/circle.ts`: the circle view (lap direction, lap share to ring position, the gap between two drivers)
@@ -61,6 +63,7 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/mock/`: dev-only mock source (simulation, controller, `MockApp`); never in the production build
 - `check.ts`, `check-design.ts`: `npm test` asserts the race model, adapter, mock, view model, shortcuts and map scenes (plain node, no test framework)
 - `check-tower.ts`: the race order tower's rules, on node's built-in test runner
+- `check-track.ts`: the optional map layers, same runner
 - `test/`: shared race fixture, real circuit outlines and the design reference's golden output
 - `vercel.json`: Vercel builds with `npm run build` and serves `dist/`
 
@@ -114,8 +117,10 @@ npm run preview   # serve dist/ at http://localhost:4173/
   window under the playhead has arrived.
 - Requests are spaced about 400 ms apart to stay under OpenF1's free-tier
   rate limit. A `429` response is retried with backoff.
-- OpenF1 has no map rotation field; the broadcast rotation comes from
-  MultiViewer's circuit data, and the map stays unrotated if that fails.
+- OpenF1 has no map rotation or corner positions; both come from
+  MultiViewer's circuit data. Without it (new circuits can be missing) the map stays unrotated and unnumbered.
+- Nor does it say where sectors end. That is measured: the median place cars are when their sector times are set,
+  which agrees to about 10 m from lap to lap. No lines are drawn when there are too few laps or they disagree.
 - A failed load (session, car positions) shows the Feed lost banner;
   Reconnect re-runs the step that failed.
 - `intervals` gives each car's gap to the leader and to the car ahead every few seconds, in races only. It can

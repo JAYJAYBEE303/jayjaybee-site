@@ -19,7 +19,7 @@ export function HelpDialog({ vm, actions, dialogRef, onClose }: DialogProps) {
           <div key={sc.k} className="dlg-key-row"><dt className="dlg-key">{sc.k}</dt><dd className="dlg-key-desc">{sc.v}</dd></div>
         ))}
       </dl>
-      <p className="dlg-help-note">Speed, names, DRS and event-bar choices are remembered. Opened races reload instantly from this browser.</p>
+      <p className="dlg-help-note">Speed and display choices are remembered. Opened races reload instantly from this browser.</p>
       <div className="dlg-actions dlg-actions-help">
         <button type="button" onClick={() => { void forget(); }} className="btn-ghost dlg-btn dlg-btn-forget">{forgotten ? 'Saved races forgotten' : 'Forget saved races'}</button>
         <button type="button" onClick={onClose} className="btn-primary dlg-btn dlg-btn-close">Close</button>

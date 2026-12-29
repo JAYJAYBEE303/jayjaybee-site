@@ -6,10 +6,11 @@ import { speedIn } from '../replay.ts';
 import { bestLapGaps, raceGaps } from '../tower.ts';
 import { circleScene, comparePair, lapDirection } from '../circle.ts';
 import { morphScene } from '../morph.ts';
-import type { Series } from '../race.ts';
+import { cornerMarks, ringSectorMarks, sectorMarks } from '../trackMarks.ts';
+import type { GapTag, Series } from '../race.ts';
 import type { MapScene } from '../paint.ts';
 import type {
-  Banner, Charts, Compound, EventBand, LegendItem, PickerItem, RcItem, Row, SectorClass, SectorRow, Sectors3,
+  Banner, Charts, Compound, EventBand, LegendItem, MapLayers, PickerItem, RcItem, Row, SectorClass, SectorRow, Sectors3,
   Snapshot, StandKind, StandingRow, StintBar, Tab, TabId, TelemetryCard, TrackStatus, TyreLetter, TyreRow,
 } from '../snapshot.ts';
 
@@ -19,12 +20,13 @@ export const SCENARIOS = ['live', 'safety-car', 'vsc', 'red-flag', 'feed-dropped
 /** Reference `Replay` typedef minus `vw`. */
 export type MockState = {
   t: number; playing: boolean; speedIdx: number; labels: boolean; drs: boolean; events: boolean; selected: Set<number>;
-  mph: boolean; circle: boolean;
+  mph: boolean; circle: boolean; layers: MapLayers;
   tab: TabId; standKind: StandKind; scenario: string; forcedRed: boolean; feedLost: boolean; loading: boolean;
   noSession: boolean; quali: boolean; prevPos: Map<number, number>; changedAt: Map<number, number>;
 };
 export const newMockState = (selected: number[]): MockState => ({
   t: 0, playing: true, speedIdx: 3, labels: true, drs: true, events: true, selected: new Set(selected), tab: 'telemetry', mph: false, circle: false,
+  layers: { corners: false, sectors: false, gaps: false },
   standKind: 'drivers', scenario: 'live', forcedRed: false, feedLost: false, loading: false, noSession: false, quali: false,
   prevPos: new Map(), changedAt: new Map(),
 });
@@ -425,7 +427,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     tabs, panelHidden, picker,
     scrubMax: Math.round(T1), scrubVal: Math.round(Math.max(0, t)), progress: Math.max(0, t) / T1 * 100,
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })), speedValue: String(rp.speedIdx), speedLabel: `${SPEEDS[rp.speedIdx]}×`,
-    labels: rp.labels, drs: rp.drs, eventsOn: rp.events, mph: rp.mph, circle: rp.circle,
+    labels: rp.labels, drs: rp.drs, eventsOn: rp.events, mph: rp.mph, circle: rp.circle, layers: rp.layers, layerNote: '',
     years: ['2026', '2025', '2024', '2023'].map(opt), yearValue: '2025',
     sessions: ['Italian GP · Race', 'Italian GP · Qualifying', 'Italian GP · Practice 3', 'Dutch GP · Race', 'Dutch GP · Qualifying', 'Hungarian GP · Race'].map(opt),
     sessionValue: rp.quali ? 'Italian GP · Qualifying' : 'Italian GP · Race',
@@ -444,8 +446,10 @@ export function mockScene(rp: MockState, k = rp.circle ? 1 : 0): (w: number, h: 
     const side = Math.min(w - pad * 2, h - pad * 2), ox = (w - side) / 2, oy = (h - side) / 2;
     const P = (p: XY): [number, number] => [ox + p.x * side, oy + p.y * side];
     if (k) return mockRing(rp, status, w, h, pad);
+    const line = OUTLINE.map(P), tags = gapTagsAt(t);
     const scene: MapScene = {
-      outline: [...OUTLINE, OUTLINE[0]].map(P), status, cars: [], sc: null,
+      outline: [...line, line[0]], status, cars: [], sc: null, sectors: sectorMarks(line, SECTOR_ENDS),
+      corners: cornerMarks(line, CORNERS.map(([f], i) => { const [x, y] = P(pointAt(f)); return { text: String(i + 1), x, y }; })),
       drs: DRS_ZONES.map(([a, b]) => { const span = (b - a + 1) % 1; return Array.from({ length: 31 }, (_, k) => P(pointAt(a + (span * k) / 30))); }),
     };
     if (rp.loading || rp.noSession) return scene;
@@ -457,7 +461,7 @@ export function mockScene(rp: MockState, k = rp.circle ? 1 : 0): (w: number, h: 
       if (k + f > leaderProg) { leaderProg = k + f; leaderFrac = f; }
       const [x, y] = P(pointAt(f));
       scene.cars.push({
-        code: d.name_acronym, colour: `#${d.team_colour}`, x, y, selected: rp.selected.has(d.driver_number),
+        code: d.name_acronym, colour: `#${d.team_colour}`, x, y, tag: tags.get(d.driver_number), selected: rp.selected.has(d.driver_number),
         inPit: pits.some((p) => p.driver_number === d.driver_number && t >= p.t && t <= p.t + p.pit_duration),
       });
     }
@@ -469,24 +473,35 @@ export function mockScene(rp: MockState, k = rp.circle ? 1 : 0): (w: number, h: 
   };
 }
 
+const SECTOR_ENDS: [number, number] = (() => { const l = lapsBy[0][4], s1 = l.duration_sector_1 / l.lap_duration; return [s1, s1 + l.duration_sector_2 / l.lap_duration]; })();
+function gapTagsAt(t: number): Map<number, GapTag> {
+  const running = snapshotOrder(t);
+  return new Map(running.map((n, i) => {
+    const pit = pits.some((p) => p.driver_number === n && t >= p.t && t <= p.t + p.pit_duration);
+    const gap = i ? gapBetween(idxOf(n), idxOf(running[i - 1]), t).replace(/^\+(\d+\.\d+)$/, (_, s) => `+${Number(s).toFixed(1)}`) || '–' : 'Leader';
+    return [n, { pos: i + 1, gap: pit ? 'PIT' : gap }];
+  }));
+}
+
 function mockRing(rp: MockState, status: TrackStatus, w: number, h: number, pad: number): MapScene {
   const t = rp.t;
-  const running = rp.loading || rp.noSession ? [] : snapshotOrder(t);
+  const running = rp.loading || rp.noSession ? [] : snapshotOrder(t), tags = gapTagsAt(t);
   const cars = [...running].reverse().flatMap((n) => {
     const i = idxOf(n), L = lapsBy[i], cur = L[lapIndex(L, t)];
     if (!cur) return [];
     const frac = Math.max(0, Math.min(1, (t - cur.t) / (cur.end - cur.t))) % 1;
     const d = drivers[i];
-    return [{ code: d.name_acronym, colour: `#${d.team_colour}`, frac, selected: rp.selected.has(n), inPit: pits.some((p) => p.driver_number === n && t >= p.t && t <= p.t + p.pit_duration) }];
+    return [{ code: d.name_acronym, colour: `#${d.team_colour}`, frac, tag: tags.get(n), selected: rp.selected.has(n), inPit: pits.some((p) => p.driver_number === n && t >= p.t && t <= p.t + p.pit_duration) }];
   });
   const pair = comparePair([...rp.selected], running);
   const lead = status === 'sc' ? cars.at(-1) : undefined;
-  return circleScene(w, h, pad, {
+  const scene = circleScene(w, h, pad, {
     dir: DIR, status, cars,
     drs: DRS_ZONES.map(([a, b]) => Array.from({ length: 31 }, (_, k) => (a + (((b - a + 1) % 1) * k) / 30) % 1)),
     sc: lead ? { frac: (lead.frac + 0.1) % 1, alpha: Math.min(1, (t - SC_START) / 3, (SC_END - t) / 3) } : null,
     pair: pair && [drivers[idxOf(pair[0])].name_acronym, drivers[idxOf(pair[1])].name_acronym],
   });
+  return { ...scene, sectors: ringSectorMarks(scene.ring!, SECTOR_ENDS) };
 }
 
 // ---- Chart series (series-building half of the reference drawCharts; painting is Task 8) --------

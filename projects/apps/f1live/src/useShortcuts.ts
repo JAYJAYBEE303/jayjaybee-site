@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from 'react';
 
 export type Shortcut =
   | 'help' | 'play' | 'back10' | 'fwd10' | 'back1' | 'fwd1' | 'faster' | 'slower'
-  | 'restart' | 'labels' | 'drs' | 'events' | 'drivers' | 'teams';
+  | 'restart' | 'labels' | 'drs' | 'events' | 'expand' | 'drivers' | 'teams';
 
 export interface KeyInfo {
   key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean;
@@ -12,7 +12,7 @@ export interface KeyInfo {
 
 const KEYS: Record<string, Shortcut> = {
   h: 'help', ' ': 'play', ArrowLeft: 'back10', ArrowRight: 'fwd10', ',': 'back1', '.': 'fwd1',
-  ArrowUp: 'faster', ArrowDown: 'slower', r: 'restart', l: 'labels', d: 'drs', b: 'events', c: 'drivers', a: 'teams',
+  ArrowUp: 'faster', ArrowDown: 'slower', r: 'restart', l: 'labels', d: 'drs', b: 'events', f: 'expand', c: 'drivers', a: 'teams',
 };
 
 /** Which shortcut a keystroke triggers, otherwise null. H works even with help open; nothing else does. */

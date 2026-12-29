@@ -71,6 +71,7 @@ export function useRealSource(): Source {
     toggleEvents: () => setPrefs((p) => ({ ...p, events: !p.events })),
     setMph: (mph) => setPrefs((p) => ({ ...p, mph })),
     setCircle: (circle) => setPrefs((p) => ({ ...p, circle })),
+    toggleLayer: (k) => setPrefs((p) => ({ ...p, [k]: !p[k] })),
     // Click = just this driver (again = clear); shift-click = add/remove.
     select: (d, add) => onSelection((sel) => (add ? toggle(sel, d) : new Set(sel.size === 1 && sel.has(d) ? [] : [d]))),
     toggleDriver: (d) => onSelection((sel) => toggle(sel, d)),

@@ -5,12 +5,16 @@ import type { Series } from './race.ts';
 import type { TrackStatus } from './snapshot.ts';
 import { ringAngle, ringPoint } from './circle.ts';
 import type { Dir } from './circle.ts';
+import type { GapTag } from './race.ts';
+import { TAG_H, placeTags } from './tags.ts';
+import type { CornerMark, SectorMark } from './trackMarks.ts';
 
-export interface MapCar { code: string; colour: string; x: number; y: number; selected: boolean; inPit: boolean; frac?: number }
+export interface MapCar { code: string; colour: string; x: number; y: number; selected: boolean; inPit: boolean; frac?: number; tag?: GapTag }
 export interface MapScene {
   outline: [number, number][]; drs: [number, number][][]; status: TrackStatus;
   cars: MapCar[]; // paint order, last on top
   sc: { x: number; y: number; alpha: number } | null;
+  corners?: CornerMark[]; sectors?: SectorMark[]; // absent while there is no data for them
   /** Present in the circle view: the ring's geometry and the gap shown in its centre. */
   ring?: {
     cx: number; cy: number; r: number; dir: Dir;
@@ -53,12 +57,15 @@ const TRACK_VAR: Record<TrackStatus, string> = {
 export function paintMap(
   canvas: HTMLCanvasElement,
   build: (w: number, h: number, pad: number) => MapScene | null,
-  layers: { labels: boolean; drs: boolean },
+  layers: { labels: boolean; drs: boolean; corners?: boolean; sectors?: boolean; gaps?: boolean },
 ) {
   const g = fit(canvas);
   if (!g) return;
-  const { ctx, w, h } = g;
+  const { ctx } = g;
   const v = (name: string, fb: string) => cssVar(canvas, name, fb);
+  // The expanded map is drawn larger, not just further apart: names, cars and track grow with it.
+  const scale = Number(v('--map-scale', '1')), w = g.w / scale, h = g.h / scale;
+  ctx.scale(scale, scale);
   ctx.clearRect(0, 0, w, h);
   const scene = build(w, h, Number(v('--map-pad', '26')));
   if (!scene) return;
@@ -83,8 +90,25 @@ export function paintMap(
     ctx.moveTo(a[0] - Math.cos(ang) * d, a[1] - Math.sin(ang) * d); ctx.lineTo(a[0] + Math.cos(ang) * d, a[1] + Math.sin(ang) * d); ctx.stroke();
   }
 
+  const font = v('--map-font', '600 11px monospace');
+  if (layers.corners && scene.corners) {
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = v('--chart-text', 'gray');
+    ctx.globalAlpha = Math.max(0, 1 - (scene.morph?.k ?? 0) * 2);
+    for (const c of scene.corners) ctx.fillText(c.text, c.x, c.y + 1);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  }
+  if (layers.sectors && scene.sectors) {
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.strokeStyle = ctx.fillStyle = v('--map-gap', 'white'); ctx.lineWidth = 2;
+    for (const s of scene.sectors) {
+      ctx.beginPath(); ctx.moveTo(...s.a); ctx.lineTo(...s.b); ctx.stroke();
+      ctx.fillText(s.text, s.x, s.y + 1);
+    }
+    ctx.textAlign = 'left';
+  }
+
   const ring_ = scene.ring;
-  const places = ring_ && layers.labels ? ringLabels(ring_, scene.cars) : null;
+  const places = ring_ && layers.labels && !layers.gaps ? ringLabels(ring_, scene.cars) : null;
   const k = scene.morph?.k ?? 1;
   if (ring_) {
     ctx.globalAlpha = Math.max(0, k * 2 - 1); // the centre fades in once the track has cleared it
@@ -93,7 +117,7 @@ export function paintMap(
   }
 
   const shape = v('--map-car', 'circle'), r = Number(v('--map-car-size', '5')), glow = v('--map-glow', '0') === '1';
-  ctx.font = v('--map-font', '600 11px monospace'); ctx.textBaseline = 'middle';
+  ctx.font = font; ctx.textBaseline = 'middle';
   const ring = v('--map-ring', 'currentColor'), stroke = v('--map-car-stroke', 'currentColor');
   for (const c of scene.cars) {
     ctx.globalAlpha = c.inPit ? 0.45 : 1;
@@ -114,14 +138,67 @@ export function paintMap(
       ctx.fillStyle = v('--map-label-bg', 'black'); ctx.fillRect(lx - LABEL_W / 2, ly - LABEL_H / 2, LABEL_W, LABEL_H);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = label; ctx.textAlign = 'center'; ctx.fillText(c.code, lx, ly + k); ctx.textAlign = 'left';
-    } else if (layers.labels) { ctx.fillStyle = label; ctx.fillText(c.code, c.x + r + 5, c.y); }
+    } else if (layers.labels && !layers.gaps) { ctx.fillStyle = label; ctx.fillText(c.code, c.x + r + 5, c.y); }
     ctx.globalAlpha = 1;
   }
+  if (layers.gaps) paintTags(canvas, ctx, scene, w, h, layers, v);
   if (scene.sc) {
     ctx.globalAlpha = Math.max(0, scene.sc.alpha);
     carShape(ctx, 'square', scene.sc.x, scene.sc.y, r + 1); ctx.fillStyle = v('--map-sc', 'currentColor'); ctx.fill();
     ctx.fillStyle = label; ctx.fillText('SC', scene.sc.x + r + 6, scene.sc.y); ctx.globalAlpha = 1;
   }
+}
+
+// Per canvas: which side of its car each tag is on, and how far it has slid there (px from the car).
+type TagState = { slots: Map<string, number>; offset: Map<string, [number, number]>; car: Map<string, [number, number]>; at: number };
+const tagState = new WeakMap<HTMLCanvasElement, TagState>();
+const SLIDE_MS = 110; // time constant of a tag changing sides
+
+/** Place in the race, name, and time to the car ahead in the race - the same reading as a race order row. */
+function paintTags(
+  canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h: number,
+  layers: { labels: boolean; corners?: boolean; sectors?: boolean }, v: (name: string, fb: string) => string,
+) {
+  const now = performance.now();
+  if (!tagState.has(canvas)) tagState.set(canvas, { slots: new Map(), offset: new Map(), car: new Map(), at: now });
+  const state = tagState.get(canvas)!;
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+  const slide = still ? 1 : 1 - Math.exp((state.at - now) / SLIDE_MS);
+  state.at = now;
+  const dim = v('--chart-text', 'gray'), label = v('--map-label', 'currentColor'), bright = v('--map-gap', 'white'), bg = v('--map-label-bg', 'black');
+  // Selected cars claim the nearest place first, then race order.
+  const cars = [...scene.cars].reverse().filter((c) => c.tag).sort((a, b) => Number(b.selected) - Number(a.selected)).map((c) => {
+    const parts: [string, string][] = [[String(c.tag!.pos), dim], ...(layers.labels ? [[c.code, label] as [string, string]] : []), [c.tag!.gap, bright]];
+    const widths = parts.map(([text]) => Math.ceil(ctx.measureText(text).width));
+    return { ...c, key: c.code, parts, widths, w: widths.reduce((s, n) => s + n, 0) + 4 * (parts.length - 1) + 6 };
+  });
+  for (const c of cars) { // after a jump along the timeline, places from before mean nothing
+    const [x, y] = state.car.get(c.key) ?? [c.x, c.y];
+    if (Math.hypot(x - c.x, y - c.y) > 24) { state.slots.delete(c.key); state.offset.delete(c.key); }
+    state.car.set(c.key, [c.x, c.y]);
+  }
+  const r = scene.ring, keep: [number, number, number, number][] = []; // what tags leave readable
+  if (r) keep.push([r.cx - 72, r.cy - 28, 144, 72]); // the readout in the middle of the circle
+  if (layers.sectors) for (const s of scene.sectors ?? []) keep.push([s.x - 20, s.y - 7, 40, 14]);
+  if (layers.corners && !scene.morph) for (const c of scene.corners ?? []) keep.push([c.x - 7, c.y - 6, 14, 12]);
+  const at = placeTags(cars, w, h, keep, state.slots);
+  ctx.lineWidth = 1;
+  for (const c of cars) {
+    const p = at.get(c.key);
+    if (!p) { state.offset.delete(c.key); continue; }
+    const [ox, oy] = state.offset.get(c.key) ?? [p[0] - c.x, p[1] - c.y];
+    const dx = ox + (p[0] - c.x - ox) * slide, dy = oy + (p[1] - c.y - oy) * slide;
+    state.offset.set(c.key, [dx, dy]);
+    const l = c.x + dx - c.w / 2, t = c.y + dy - TAG_H / 2;
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = c.colour; ctx.beginPath(); ctx.moveTo(c.x, c.y);
+    ctx.lineTo(Math.max(l, Math.min(l + c.w, c.x)), Math.max(t, Math.min(t + TAG_H, c.y))); ctx.stroke();
+    ctx.globalAlpha = c.inPit ? 0.6 : 1;
+    ctx.fillStyle = bg; ctx.fillRect(l, t, c.w, TAG_H);
+    let x = l + 3;
+    c.parts.forEach(([text, colour], i) => { ctx.fillStyle = colour; ctx.fillText(text, x, t + TAG_H / 2 + 1); x += c.widths[i] + 4; });
+  }
+  ctx.globalAlpha = 1;
 }
 
 const LABEL_W = 28, LABEL_H = 13;
