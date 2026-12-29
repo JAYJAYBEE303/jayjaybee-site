@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import type { Status } from './replay.ts';
 import type { Kind, Series } from './race.ts';
 import type { Gaps } from './tower.ts';
+import type { Ers } from './ers.ts';
 import type { Prefs } from './useReplay.ts';
 
 export type Compound = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTERMEDIATE' | 'WET';
@@ -26,6 +27,7 @@ export interface Row {
   gap: string; int: string; // race: '+1.234' | '+1 LAP' | 'Leader' | 'OUT' / 'PIT'; other sessions: best lap / delta or 'Q1'|'Q2'
   compound: Compound | string; tyre: TyreLetter; age: string;
   out: boolean; pit: boolean; selected: boolean; fastest: boolean; changed: boolean;
+  ot?: boolean; // probably has Overtake this lap (estimate)
   lastLap: string;
   sectors: Sectors3;
 }
@@ -35,6 +37,7 @@ export interface LegendItem { d: number; code: string; colour: string; dashed: b
 export interface TelemetryCard {
   d: number; code: string; name: string; colour: string;
   speed: string; gear: string; throttle: number; brake: number; drs: boolean;
+  ers?: Ers; // 2026 on, instead of drs (estimate)
   wearText: string; wearPct: number; compound: Compound | string; tyre: TyreLetter; age: string;
 }
 export interface SectorRow { d: number; pos: number; code: string; colour: string; lap: string; s: Sectors3; time: string }
@@ -77,6 +80,8 @@ export interface Snapshot {
   picker: PickerItem[];
   scrubMax: number; scrubVal: number; progress: number;
   speeds: Option[]; speedValue: string; speedLabel: string;
+  ers?: boolean; // 2026 on: ERS and Overtake instead of DRS
+  overtake?: 'on' | 'off' | null; // null outside races
   labels: boolean; drs: boolean; eventsOn: boolean;
   mph: boolean; circle: boolean;
   layers: MapLayers; layerNote: string; // optional map layers, and why one that's on isn't showing ('' = nothing to say)

@@ -87,7 +87,7 @@ export function realRing(R: Race, w: number, h: number, pad: number): MapScene |
   }
   const scene = circleScene(w, h, pad, {
     dir: directionOf(R, w, h, pad), status: lastAt(R.status, R.t)?.status ?? 'green', cars,
-    drs: (R.drs ?? []).map((run) => run.map(frac)),
+    drs: (R.drs ?? []).map((run) => run.map(frac)), ersOff: R.ersOff.map((run) => run.map(frac)),
     sc: leader ? { frac: (frac(leader) + SC_LEAD) % 1, alpha: Math.max(0, Math.min(1, (R.t - sc.start) / FADE, (sc.end - R.t) / FADE)) } : null,
     pair: pair && [R.drivers.get(pair[0])?.code ?? '', R.drivers.get(pair[1])?.code ?? ''],
   });
@@ -118,7 +118,7 @@ export function realScene(R: Race, w: number, h: number, pad: number, turn = fal
     });
   }
   return {
-    outline: R.outline.map(view), drs: R.drs ? R.drs.map((run) => run.map(view)) : [],
+    outline: R.outline.map(view), drs: R.drs ? R.drs.map((run) => run.map(view)) : [], ersOff: R.ersOff.map((run) => run.map(view)),
     status: lastAt(R.status, R.t)?.status ?? 'green', cars, sc: safety, ...marksOf(R, view),
   };
 }

@@ -27,6 +27,7 @@
 .tp-note { flex-basis: 100%; margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
 /* names the green stretches on the map */
 .tp-drs-key { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: 3px; background: var(--map-drs); }
+.tp-ers-key { width: 20px; background: linear-gradient(90deg, var(--map-drs) 0 9px, transparent 9px 11px, var(--map-ers-off) 11px 14px, transparent 14px 17px, var(--map-ers-off) 17px); }
 
 /* switches: map shape, map details; also the race order's and the header's */
 .tp-seg { display: flex; border: 1px solid var(--border-hairline); }

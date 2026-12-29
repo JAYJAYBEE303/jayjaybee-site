@@ -61,6 +61,22 @@ const vsc = trackStatusTimeline([
 assert.deepEqual(periods(vsc, 'vsc', 99), [{ start: 5, end: 9 }]);
 assert.deepEqual(periods(vsc, 'red', 99), [{ start: 20, end: 99 }], 'open period runs to end');
 
+// A red flag lasts until the session restarts: "track clear" only says the track is clean again.
+const reds = (rows: [number, string][]) => periods(trackStatusTimeline(rows.map(([t, message]) => ({
+  t, message, category: /^SESSION/.test(message) ? 'SessionStatus' : /SAFETY|VSC/.test(message) ? 'SafetyCar' : /SUSPENDED/.test(message) ? 'Other' : 'Flag',
+  flag: message === 'RED FLAG' ? 'RED' : /CLEAR/.test(message) ? 'CLEAR' : /GREEN/.test(message) ? 'GREEN' : null, scope: 'Track',
+})), [45, 200]), 'red', 999);
+const red = 'RED FLAG', clear = 'TRACK CLEAR', restart = 'SESSION STARTED', over = 'SESSION FINISHED';
+assert.deepEqual(reds([[1, restart], [10, 'RED FLAG - RACE SUSPENDED'], [30, clear], [90, restart], [300, over]]), [{ start: 10, end: 90 }], 'race');
+assert.deepEqual(reds([[10, red], [30, clear], [90, 'GREEN LIGHT - PIT EXIT OPEN'], [90, restart]]), [{ start: 10, end: 90 }], 'before the start');
+assert.deepEqual(reds([[1, restart], [10, red], [30, clear], [50, red], [60, clear], [90, restart]]), [{ start: 10, end: 90 }], 'red again before the restart');
+assert.deepEqual(reds([[1, restart], [5, 'SAFETY CAR DEPLOYED'], [8, 'SAFETY CAR IN THIS LAP'], [10, red], [90, restart]]), [{ start: 10, end: 90 }], 'a safety car ending meanwhile');
+assert.deepEqual(reds([[1, restart], [10, red], [30, clear], [40, over], [90, restart]]), [{ start: 10, end: 40 }], 'qualifying part not resumed');
+assert.deepEqual(reds([[1, restart], [10, red], [30, over], [40, clear], [90, restart]]), [{ start: 10, end: 40 }], 'not resumed, track cleared later');
+assert.deepEqual(reds([[1, restart], [9, over], [10, red], [30, clear], [90, restart]]), [{ start: 10, end: 30 }], 'after the chequered flag');
+assert.deepEqual(reds([[10, red], [30, clear]]), [{ start: 10, end: 30 }], 'no session messages');
+assert.deepEqual(reds([[1, restart], [10, red], [90, over]]), [{ start: 10, end: 999 }], 'never cleared');
+
 // pointAhead: square lap of side 10 (total 40); 25 % ahead of (0,0) is (10,0).
 const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }, { x: 0, y: 0 }];
 const cum = cumulative(square);

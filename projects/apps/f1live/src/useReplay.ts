@@ -6,6 +6,7 @@ import { toMs } from './replay.ts';
 import { buildRace, chunkReady, order, sessionLabel, shortMeeting, SPEEDS } from './race.ts';
 import type { Race, Row, Session } from './race.ts';
 import { loadChunks, loadDrs } from './loaders.ts';
+import { hasErs } from './ers.ts';
 import { color, drawMap } from './drawMap.ts';
 import { morphFrame, newMorph } from './morph.ts';
 import type { Option } from './snapshot.ts';
@@ -100,7 +101,7 @@ export function useReplay() {
       bump();
       const onChunkError = (m: string) => fail(m, () => loadChunks(R, current, onChunkError));
       loadChunks(R, current, onChunkError);
-      loadDrs(R, current, session);
+      if (!hasErs(session)) loadDrs(R, current, session); // loadChunks finds the ERS zones that replace them
       circuitInfo(session.circuit_key, session.year).then(({ rotation, corners }) => {
         if (current() !== R) return;
         if (rotation !== null) R.rot = rotation;

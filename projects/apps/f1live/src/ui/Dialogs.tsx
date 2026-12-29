@@ -19,6 +19,11 @@ export function HelpDialog({ vm, actions, dialogRef, onClose }: DialogProps) {
           <div key={sc.k} className="dlg-key-row"><dt className="dlg-key">{sc.k}</dt><dd className="dlg-key-desc">{sc.v}</dd></div>
         ))}
       </dl>
+      {vm.ers && (
+        <p className="dlg-help-note">
+          OT and ERS are estimates. OT: within about a second of the car ahead at the line while race control has Overtake on, so probably available for that lap. ERS: read from how hard a car accelerates flat out. The feed has no battery, Boost or wing data.
+        </p>
+      )}
       <p className="dlg-help-note">Speed and display choices are remembered. Opened races reload instantly from this browser.</p>
       <div className="dlg-actions dlg-actions-help">
         <button type="button" onClick={() => { void forget(); }} className="btn-ghost dlg-btn dlg-btn-forget">{forgotten ? 'Saved races forgotten' : 'Forget saved races'}</button>

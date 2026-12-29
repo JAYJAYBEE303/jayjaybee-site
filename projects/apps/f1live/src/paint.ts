@@ -11,6 +11,7 @@ import type { CornerMark, SectorMark } from './trackMarks.ts';
 export interface MapCar { code: string; colour: string; x: number; y: number; selected: boolean; inPit: boolean; frac?: number; tag?: GapTag }
 export interface MapScene {
   outline: [number, number][]; drs: [number, number][][]; status: TrackStatus;
+  ersOff?: [number, number][][]; // drawn dashed, with the drs layer
   cars: MapCar[]; // paint order, last on top
   sc: { x: number; y: number; alpha: number } | null;
   corners?: CornerMark[]; sectors?: SectorMark[]; // absent while there is no data for them
@@ -80,6 +81,11 @@ export function paintMap(
   if (layers.drs) {
     ctx.strokeStyle = v('--map-drs', 'currentColor'); ctx.lineWidth = Math.max(2, tw / 2.5);
     for (const run of scene.drs) { trace(run); ctx.stroke(); }
+    if (scene.ersOff?.length) {
+      ctx.strokeStyle = v('--map-ers-off', 'currentColor'); ctx.lineCap = 'butt'; ctx.setLineDash([5, 4]);
+      for (const run of scene.ersOff) { trace(run); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.lineCap = 'round';
+    }
   }
   const label = v('--map-label', 'currentColor');
   const [a, b] = scene.outline;

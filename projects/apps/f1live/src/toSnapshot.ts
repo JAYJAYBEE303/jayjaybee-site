@@ -10,7 +10,8 @@ import {
   lapMarks,
 } from './race.ts';
 import type { Race, Series } from './race.ts';
-import { carSample, fastestTrace } from './loaders.ts';
+import { carSample, ersSample, fastestTrace } from './loaders.ts';
+import { during, hasErs } from './ers.ts';
 import type {
   Banner, Charts, EventBand, LegendItem, Row, SectorCell, SectorClass, Sectors3, SectorRow, SourceUi, StandingRow,
   Snapshot, Tab, TabId, TelemetryCard, TrackStatus, TyreLetter, TyreRow,
@@ -73,6 +74,7 @@ function sectorCells(d: number, lap: Lap | undefined, bests: ReturnType<typeof s
 }
 
 function bannerOf(R: Race, ui: SourceUi, clock: string, finished: boolean, status: TrackStatus): Banner | null {
+  const aid = hasErs(R.session) ? 'Overtake off' : 'DRS disabled';
   if (ui.error) return { kind: 'feed', title: 'Feed lost', detail: `${ui.error} · showing data from ${clock}` };
   if (status === 'red') return { kind: 'red', title: 'Red flag', detail: 'Session suspended · cars to the pit lane' };
   if (status === 'sc') {
@@ -81,10 +83,10 @@ function bannerOf(R: Race, ui: SourceUi, clock: string, finished: boolean, statu
       && r.t >= p.start && r.t <= R.t);
     return {
       kind: 'sc', title: 'Safety car',
-      detail: `Deployed lap ${scDeployLap(R, p?.start ?? R.t)} · DRS disabled${inLap ? ' · in this lap' : ''}`,
+      detail: `Deployed lap ${scDeployLap(R, p?.start ?? R.t)} · ${aid}${inLap ? ' · in this lap' : ''}`,
     };
   }
-  if (status === 'vsc') return { kind: 'vsc', title: 'Virtual safety car', detail: 'Hold delta · DRS disabled' };
+  if (status === 'vsc') return { kind: 'vsc', title: 'Virtual safety car', detail: `Hold delta · ${aid}` };
   if (finished) return { kind: 'chequered', title: 'Chequered flag', detail: `${R.drivers.get(order(R)[0])?.code ?? '–'} wins` };
   return null;
 }
@@ -121,6 +123,7 @@ function telemetryCards(R: Race, mph: boolean): TelemetryCard[] {
       d, code: car.code, name: fullName(car), colour: car.colour,
       speed: c?.speed != null ? String(speedIn(c.speed, mph)) : '–', gear: c?.n_gear != null ? String(c.n_gear) : '–',
       throttle: pct(c?.throttle), brake: pct(c?.brake), drs: (c?.drs ?? 0) >= 10,
+      ...(hasErs(R.session) && { ers: ersSample(R, d) }),
       wearText: wear ? `${wear.rate >= 0 ? '+' : ''}${wear.rate.toFixed(2)} s/lap · ~${loss.toFixed(1)} s lost` : 'Wear: after 3 laps',
       wearPct: Math.min(100, (loss / WEAR_FULL_S) * 100),
       compound: stint?.compound ?? '', tyre: tyreLetter(stint?.compound), age: stint ? String(tyreAge(stint, lap)) : '',
@@ -155,9 +158,12 @@ function chartsFor(R: Race, tab: TabId, legendIds: number[], fastestIds: number[
   return charts;
 }
 
-/** Why a layer that is switched on isn't on the map. Nothing while its data may still arrive. */
-function layerNote(R: Race, { corners, sectors, circle }: SourceUi['prefs']) {
+/** What the ERS colours mean, and why a layer that is switched on isn't on the map. Nothing while its data may still arrive. */
+function layerNote(R: Race, { corners, sectors, circle, drs }: SourceUi['prefs']) {
   const notes: string[] = [];
+  if (drs && hasErs(R.session) && R.drs) {
+    notes.push(R.drs.length + R.ersOff.length ? 'ERS est.: green deploying, blue dashes flat out without it.' : 'No ERS zones: too little car data.');
+  }
   if (corners && circle) notes.push('Corner numbers show on the circuit view.');
   else if (corners && R.corners?.length === 0) notes.push('No corner numbers for this circuit.');
   if (sectors && R.sectorEnds === null && !R.chunks.some((c) => !c || c === 'loading')) notes.push('No sector lines: too few sector times.');
@@ -212,6 +218,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
       d: b.d, idx, pos: idx + 1, code: b.code, name: fullName(car), first: car.first, last: car.last, team: car.team,
       colour: b.colour, gap: b.gap, int: b.int, compound: b.compound, tyre: tyreLetter(b.compound), age: b.age === '' ? '' : String(b.age),
       out: b.out, pit: b.pit, selected: b.selected, fastest: b.d === fastest, changed: justMoved(R, b.d),
+      ot: !b.out && !b.pit && !finished && during(R.overtake?.has.get(b.d), R.t),
       lastLap: last ? formatLap(last.lap_duration, 3) : '', sectors: sectorCells(b.d, last, bests, ''),
     };
   });
@@ -258,6 +265,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
 
   return {
     ...shared, layerNote: layerNote(R, ui.prefs),
+    ers: hasErs(R.session), overtake: R.overtake && !finished ? (during(R.overtake.on, R.t) ? 'on' : 'off') : null,
     loading: false, stale: !!ui.error, quali: R.quali, practice: !R.isRace && !R.quali, playing: R.playing,
     buffering: !chunkReady(R), finished,
     session: { short: ui.meetingShort || R.session.location, circuit: R.session.circuit_short_name ?? R.session.location, name: R.session.session_name },

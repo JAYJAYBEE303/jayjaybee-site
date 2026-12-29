@@ -54,6 +54,7 @@ export function SessionBar({ vm }: { vm: ViewModel }) {
                 {vm.lights.map((l, i) => <span key={i} className="sb-light" style={{ background: l.bg }} />)}
               </span>
               <span className="mono-label sb-status-label" style={{ color: vm.statusColor }}>{vm.statusLabel}</span>
+              {vm.overtake && <span className={`mono-label sb-ot sb-ot-${vm.overtake}`}>Overtake {vm.overtake}</span>}
             </>
           )}
         </div>

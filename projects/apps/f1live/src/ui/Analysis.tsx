@@ -71,7 +71,7 @@ export function Analysis({ vm, actions, tipRef, onStandings }: {
                 <span className="an-bar-label">Brake</span><span className="an-bar-track"><span className="an-bar-fill an-bar-brake" style={{ width: `${tm.brake}%` }} /></span><span className="an-bar-val">{tm.brake}</span>
                 <span className="an-bar-label">Wear</span><span className="an-bar-track"><span className="an-bar-fill an-bar-wear" style={{ width: `${tm.wearPct}%` }} /></span><span className="an-bar-val">{tm.tyre}{tm.age}</span>
               </div>
-              <div className="an-tele-foot"><span>{tm.wearText}</span><span className="an-drs" style={{ color: tm.drsColor, borderColor: tm.drsBorder }}>DRS {tm.drsText}</span></div>
+              <div className="an-tele-foot"><span>{tm.wearText}</span><span className="an-drs" style={{ color: tm.drsColor, borderColor: tm.drsBorder }}>{tm.aid}</span></div>
             </li>
           ))}
         </ul>

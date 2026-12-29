@@ -100,6 +100,25 @@ export function timed<R extends { date?: string | null }>(rows: readonly R[]): (
   return rows.map((r) => ({ ...r, t: toMs(r.date) })).filter((r) => !Number.isNaN(r.t)).sort((a, b) => a.t - b.t);
 }
 
+// Red flags from race-control rows: until the session restarts. "Track clear" often comes many minutes earlier, so
+// it only ends a red flag with nothing left to restart: the session (or qualifying part) is over, or never says so.
+function redFlags(rc: readonly RaceControl[]): Period[] {
+  const out: Period[] = [];
+  const says = (r: RaceControl, what: string) => r.category === 'SessionStatus' && (r.message ?? '').toUpperCase() === `SESSION ${what}`;
+  const lastWord = rc.findLastIndex((r) => says(r, 'STARTED') || says(r, 'FINISHED'));
+  let red: Period | null = null, clear = false, over = false;
+  rc.forEach((r, i) => {
+    const end = () => { if (red) red.end = r.t; red = null; };
+    if (r.flag === 'RED' || /^RED FLAG\b.*SUSPENDED/i.test(r.message ?? '')) { // 2026 races send only the message
+      clear = false;
+      if (!red) out.push((red = { start: r.t, end: Infinity }));
+    } else if (says(r, 'STARTED')) { over = false; end(); }
+    else if (says(r, 'FINISHED')) { over = true; if (clear) end(); }
+    else if ((r.flag === 'GREEN' || r.flag === 'CLEAR') && r.scope === 'Track') { clear = true; if (over || i > lastWord) end(); }
+  });
+  return out;
+}
+
 // Track status over time from race-control rows (with t): [{ t, status }],
 // status 'green' | 'sc' | 'vsc' | 'red'. "Safety car in this lap" turns green at the
 // leader's next lap start (leaderLapStarts: sorted ms).
@@ -109,17 +128,20 @@ export function trackStatusTimeline(rc: readonly RaceControl[], leaderLapStarts:
     const msg = (r.message ?? '').toUpperCase();
     let status: Status | null = null, t = r.t;
     if (r.category === 'SafetyCar') {
-      if (msg.includes('VIRTUAL')) status = msg.includes('DEPLOYED') ? 'vsc' : msg.includes('ENDING') ? 'green' : null;
+      if (/VIRTUAL|VSC/.test(msg)) status = msg.includes('DEPLOYED') ? 'vsc' : msg.includes('ENDING') ? 'green' : null;
       else if (msg.includes('DEPLOYED')) status = 'sc';
       else if (msg.includes('IN THIS LAP')) {
         status = 'green';
         t = leaderLapStarts.find((s) => s > r.t) ?? r.t;
       }
-    } else if (r.flag === 'RED') status = 'red';
-    else if ((r.flag === 'GREEN' || r.flag === 'CLEAR') && r.scope === 'Track') status = 'green';
+    } else if ((r.flag === 'GREEN' || r.flag === 'CLEAR') && r.scope === 'Track') status = 'green';
     if (status) out.push({ t, status });
   }
-  return out.sort((a, b) => a.t - b.t);
+  const reds = redFlags(rc);
+  return [
+    ...out.filter((e) => !reds.some((p) => e.t >= p.start && e.t <= p.end)), // nothing else counts during a red flag
+    ...reds.flatMap((p) => [{ t: p.start, status: 'red' as const }, ...(p.end < Infinity ? [{ t: p.end, status: 'green' as const }] : [])]),
+  ].sort((a, b) => a.t - b.t);
 }
 
 // Spans of the timeline spent in `status`; one still open at the end runs to endT.

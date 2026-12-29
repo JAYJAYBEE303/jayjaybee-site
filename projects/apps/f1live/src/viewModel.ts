@@ -22,13 +22,13 @@ export interface TileVm {
   age: string; compound: string; tyreColor: string; tyre: string; colour: string; last: string; fastest: boolean;
   gapText: string; intColor: string; intShow: string; sectors: { bar: string }[]; lastLap: string; secMarks: string;
 }
-/** `tag`: PIT beside a best lap, which still stands; in a race PIT is the gap column itself. */
-export interface TowerVm extends Gaps { d: number; pos: number; code: string; colour: string; name: string; tag: string; state: '' | 'pit' | 'out'; selected: boolean }
+/** `tag`: PIT beside a best lap, which still stands (in a race PIT is the gap column itself), or a car with Overtake. */
+export interface TowerVm extends Gaps { d: number; pos: number; code: string; colour: string; name: string; tag: string; state: '' | 'pit' | 'out' | 'ot'; selected: boolean }
 export interface LeaderVm { d: number; pos: number; last: string; colour: string; val: string }
 export interface RcVm extends RcItem { chip: string; marker: string; markerText: string }
 export interface TabVm { id: TabId; label: string; selected: boolean; color: string; bg: string; bar: string }
 export interface PickerVm { d: number; code: string; colour: string; selected: boolean; fg: string; bg: string; border: string }
-export interface TelemetryVm extends TelemetryCard { drsText: string; drsColor: string; drsBorder: string }
+export interface TelemetryVm extends TelemetryCard { aid: string; drsText: string; drsColor: string; drsBorder: string }
 export interface LegendVm { d: number; code: string; colour: string; lineStyle: 'solid' | 'dashed' }
 export interface SectorsRowVm { d: number; pos: number; code: string; colour: string; lap: string; time: string; s: SectorVm[] }
 export interface TyreBarVm extends StintVm { laps: number }
@@ -46,6 +46,7 @@ export interface ViewModel {
   hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; carLine: string; focusStints: StintVm[];
   session: Snapshot['session']; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
   eventsOn: boolean; events: EventVm[]; lapMarks: Snapshot['lapMarks']; speeds: Option[]; speedValue: string;
+  ers: boolean; overtake: 'on' | 'off' | null;
   mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   layers: Snapshot['layers']; layerNote: string;
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
@@ -88,6 +89,15 @@ const SHORTCUTS: Shortcut[] = [
   ['Space', 'Play / pause'], ['← →', 'Back / forward 10 s'], [', .', 'Back / forward 1 s'], ['↑ ↓', 'Faster / slower'], ['R', 'Restart'],
   ['L', 'Driver names'], ['D', 'DRS zones'], ['B', 'Safety car / red flag bar'], ['F', 'Expand / close map'], ['C', "Drivers' standings"], ['A', "Constructors' standings"], ['H', 'This list'],
 ].map(([k, v]) => ({ k, v }));
+
+/** The driver-aid readout: DRS up to 2025, the ERS estimate after. */
+const aidOf = (t: TelemetryCard) => {
+  const on = t.ers ? t.ers === 'on' : t.drs;
+  return {
+    text: t.ers ? `ERS ${{ on: 'deploying', off: 'not deploying', unclear: 'unclear' }[t.ers]} · est.` : on ? 'DRS open' : 'DRS shut',
+    color: on ? 'var(--status-green)' : 'var(--text-tertiary)', border: on ? 'var(--status-green)' : 'var(--border-hairline)',
+  };
+};
 
 const OFF = { bg: 'var(--light-off)' };
 const lit = (bg: string, n = 5) => Array.from({ length: 5 }, (_, i) => (i < n ? { bg } : OFF));
@@ -164,7 +174,7 @@ export function toViewModel(s: Snapshot): ViewModel {
     hasBehind: !!bh, noBehind: !bh, behind: bh ? { last: bh.last, colour: bh.colour, val: bh.out ? 'OUT' : bh.int || '–' } : { last: '', colour: '', val: '' },
     hasFocusTele: !!ft, noFocusTele: !ft, carLine: carLine || 'No data yet',
     ft: ft
-      ? { speed: ft.speed, gear: ft.gear, throttle: ft.throttle, brake: ft.brake, wearText: ft.wearText, drsText: ft.drs ? 'DRS open' : 'DRS shut', drsColor: ft.drs ? 'var(--status-green)' : 'var(--text-tertiary)' }
+      ? { speed: ft.speed, gear: ft.gear, throttle: ft.throttle, brake: ft.brake, wearText: ft.wearText, drsText: aidOf(ft).text, drsColor: aidOf(ft).color }
       : { speed: '', gear: '', throttle: 0, brake: 0, wearText: '', drsText: '', drsColor: '' },
     focusStints: (fty?.bars ?? []).map((b) => ({ compound: b.compound, from: b.from, to: b.to, left: b.left, width: b.width, bg: tyreColor(b.tyre), tyre: b.tyre })),
     session: s.session, playText: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause' : 'Play',
@@ -203,7 +213,7 @@ export function toViewModel(s: Snapshot): ViewModel {
     })),
     tower: s.stable.map((r) => ({
       ...s.tower[r.idx], d: r.d, pos: r.pos, code: r.code, colour: r.colour, name: `P${r.pos} ${r.name}, ${r.team}`,
-      tag: bests && r.pit ? 'PIT' : '', state: r.out ? 'out' as const : r.pit ? 'pit' as const : '' as const, selected: r.selected,
+      tag: bests && r.pit ? 'PIT' : r.ot ? 'OT est.' : '', state: r.out ? 'out' as const : r.pit ? 'pit' as const : r.ot ? 'ot' as const : '' as const, selected: r.selected,
     })),
     rcCount: rcs.length, rcAll: rcs,
     tabs: s.tabs.map((t) => ({ ...t, ...tabStyle(t.selected) })),
@@ -215,7 +225,7 @@ export function toViewModel(s: Snapshot): ViewModel {
     panelHidden: s.panelHidden,
     telemetryEmpty: s.telemetry.length === 0,
     telemetry: s.telemetry.map((t) => ({
-      ...t, drsText: t.drs ? 'open' : 'shut', drsColor: t.drs ? 'var(--status-green)' : 'var(--text-tertiary)', drsBorder: t.drs ? 'var(--status-green)' : 'var(--border-hairline)',
+      ...t, aid: aidOf(t).text, drsText: t.drs ? 'open' : 'shut', drsColor: aidOf(t).color, drsBorder: aidOf(t).border,
     })),
     legend: s.legend.map((l) => ({ ...l, lineStyle: dash(l) })),
     legend2: (s.telemetry.length ? s.legend : s.legend.slice(0, 2)).map((l, i) => ({ ...l, code: s.fastestText[i] ?? l.code, lineStyle: dash(l) })),
@@ -227,7 +237,8 @@ export function toViewModel(s: Snapshot): ViewModel {
     years: s.years, yearValue: s.yearValue, sessions: s.sessions, sessionValue: s.sessionValue,
     standings: s.standings, standNote: s.standNote, isDrivers: s.standKind === 'drivers', isTeams: s.standKind === 'teams',
     drvFg: dv.color, drvBg: dv.bg, drvBar: dv.bar, teamFg: tm.color, teamBg: tm.bg, teamBar: tm.bar,
-    shortcuts: SHORTCUTS,
+    ers: !!s.ers, overtake: s.overtake ?? null,
+    shortcuts: s.ers ? SHORTCUTS.map((x) => (x.k === 'D' ? { ...x, v: 'ERS zones' } : x)) : SHORTCUTS,
     sourceLabel: s.sourceLabel, mapNote: s.mapNote, charts: s.charts,
   };
 }

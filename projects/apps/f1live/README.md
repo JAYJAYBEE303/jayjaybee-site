@@ -1,7 +1,7 @@
 # F1 Race Replay
 
 Browser replay of any F1 race or sprint from 2023 on: cars moving on the
-track map with DRS zones, track colour that follows SC, VSC and red flags,
+track map with DRS zones (ERS from 2026), track colour that follows SC, VSC and red flags,
 and a simulated safety car. A strip at the top shows the leaders and their gaps,
 and opens to a tile for every driver with interval, tyre and age, plus PIT and OUT.
 Beside the map, a race order tower lists every driver with the gap to the leader or to the car
@@ -51,7 +51,8 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/paint.ts`: token-themed canvas painters for the track map and charts
 - `src/useReplay.ts`: replay engine hook: season and race loading, load errors and retry, frame loop, playback, preferences
 - `src/openf1.ts`: OpenF1 fetching (spacing, `429` backoff, Cache API) and map rotation
-- `src/loaders.ts`: background loaders (car positions, DRS zones, telemetry, fastest-lap traces)
+- `src/ers.ts`: the 2026 rules, Overtake and the ERS estimate (see below)
+- `src/loaders.ts`: background loaders (car positions, DRS and ERS zones, telemetry, fastest-lap traces)
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/tower.ts`: what the race order tower prints in its gap column (gap, interval, +1 LAP, PIT, OUT, or a dash)
 - `src/trackMarks.ts`: corner numbers and sector ends (where they are, and where their labels fit)
@@ -129,3 +130,18 @@ npm run preview   # serve dist/ at http://localhost:4173/
   times race control has deleted. A segment starts at its green light, not at the previous chequered flag.
 - Before 2023 there's no OpenF1 data. Supporting older seasons would need a
   FastF1 export to static JSON.
+
+## 2026: Overtake and ERS instead of DRS
+
+From 2026 OpenF1's `drs` is empty, and it has no battery, Boost, Overtake use or wing position. The app shows what can
+be known, and marks what it works out as "est.":
+
+- **Overtake on/off** is race control's own message. A safety car or red flag turns it off without one; after a virtual
+  safety car it comes back without one.
+- **OT** beside a driver: they crossed the line less than a second after the car before them, with Overtake on. The real
+  gap and detection point are set for each event. At Monza this agreed with the feed's own gaps 96 % of the time.
+- **ERS** comes from how hard a flat-out car accelerates. Power per kg falls in two groups, engine only and engine plus
+  battery (checked on eight 2026 races). Below 180 km/h, near top speed and between the groups it says "unclear".
+- **ERS zones** are where most cars do one or the other on an ordinary mid-race lap; in other sessions, the fastest lap.
+
+Up to 2025 nothing changes.
