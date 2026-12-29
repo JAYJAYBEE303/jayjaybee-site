@@ -3,6 +3,7 @@
 // prevPos/changedAt bookkeeping on the state object passed to mockSnapshot. Never import this outside import.meta.env.DEV.
 import { SPEEDS } from '../race.ts';
 import { speedIn } from '../replay.ts';
+import { bestLapGaps, raceGaps } from '../tower.ts';
 import { circleScene, comparePair, lapDirection } from '../circle.ts';
 import { morphScene } from '../morph.ts';
 import type { Series } from '../race.ts';
@@ -331,6 +332,10 @@ export function mockSnapshot(rp: MockState): Snapshot {
   });
   const stable = [...rows].sort((a, b) => idxOf(a.d) - idxOf(b.d));
 
+  const tower = rp.quali
+    ? bestLapGaps(quali.map((q, i) => ({ time: q.best, seg: i >= 15 ? 0 : i >= 10 ? 1 : 2, label: i >= 15 ? 'Q1' : 'Q2' })))
+    : rows.map((r, i) => raceGaps({ first: i === 0, pit: r.pit, out: r.out, gap_to_leader: r.gap, interval: r.int }));
+
   const leaderLap = Math.min(leader.lap, TOTAL);
   const w = [...weather].reverse().find((r) => r.t <= t) ?? weather[0];
   let rcRows: RcRow[] = rp.quali
@@ -414,7 +419,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     clock: formatClock(rp.quali ? 2840 + t / 10 : t), status, statusLabel, banner,
     weather: { air: `${w.air_temperature}°`, track: `${w.track_temperature}°` },
     mapNote: rp.loading ? 'Loading timing data…' : '',
-    rows, stable, rc, events: evs, legend, fastestText: [], telemetry, sectors, tyres,
+    rows, stable, tower, rc, events: evs, legend, fastestText: [], telemetry, sectors, tyres,
     standings: standOut(rp.standKind === 'drivers' ? sd : st), standKind: rp.standKind,
     standNote: rp.quali ? 'Standings change only in races and sprints. Showing points before this session.' : 'Live: points before the race plus points for the running order now.',
     tabs, panelHidden, picker,

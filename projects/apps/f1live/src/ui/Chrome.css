@@ -70,7 +70,7 @@
 .ns-btn > span { display: inline-flex; }
 
 /* One column: the playback bar is below the first screen, so Play joins the header. */
-@media (max-width: 995px) { .hd-play { display: block; } }
+@media (max-width: 1099px) { .hd-play { display: block; } }
 
 /* Phones: one-row header, and room for three lines of race control so new messages never move the page. */
 @media (max-width: 700px) {

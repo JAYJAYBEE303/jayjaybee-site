@@ -4,6 +4,8 @@ Browser replay of any F1 race or sprint from 2023 on: cars moving on the
 track map with DRS zones, track colour that follows SC, VSC and red flags,
 and a simulated safety car. A strip at the top shows the leaders and their gaps,
 and opens to a tile for every driver with interval, tyre and age, plus PIT and OUT.
+Beside the map, a race order tower lists every driver with the gap to the leader or to the car
+ahead (best-lap differences in practice and qualifying); click a row to follow that driver.
 There's also weather, the race-control feed, an event bar
 under the scrubber, and play/pause, scrubbing and 0.1×–256× speed. Press H
 for shortcuts. Below the map, insight tabs show live telemetry for the
@@ -43,7 +45,7 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/snapshot.ts`: the view contract (`Snapshot`, `Actions`, `Source`; types only)
 - `src/toSnapshot.ts`: pure adapter from the race model to a `Snapshot`
 - `src/viewModel.ts`: pure `Snapshot` to view model (colours, labels, layout values the components bind)
-- `src/ui/`: page components (header, session bar with race control, focus card, track panel, leaders strip and driver tiles, analysis tabs, line chart, dialogs) and their CSS
+- `src/ui/`: page components (header, session bar with race control, focus card, track panel, race order tower, leaders strip and driver tiles, analysis tabs, line chart, dialogs) and their CSS
 - `src/tokens.css`, `src/app.css`: design tokens and shared classes
 - `src/useShortcuts.ts`, `src/useDialogs.ts`: keyboard shortcuts and the help/standings dialogs, shared by both sources
 - `src/paint.ts`: token-themed canvas painters for the track map and charts
@@ -51,12 +53,14 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/openf1.ts`: OpenF1 fetching (spacing, `429` backoff, Cache API) and map rotation
 - `src/loaders.ts`: background loaders (car positions, DRS zones, telemetry, fastest-lap traces)
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
+- `src/tower.ts`: what the race order tower prints in its gap column (gap, interval, +1 LAP, PIT, OUT, or a dash)
 - `src/replay.ts`: pure helpers (binary search, interpolation, track outline)
 - `src/drawMap.ts`: real race to map scene for the painter
 - `src/circle.ts`: the circle view (lap direction, lap share to ring position, the gap between two drivers)
 - `src/morph.ts`: the animated switch between circuit and circle (clock, in-between geometry)
 - `src/mock/`: dev-only mock source (simulation, controller, `MockApp`); never in the production build
 - `check.ts`, `check-design.ts`: `npm test` asserts the race model, adapter, mock, view model, shortcuts and map scenes (plain node, no test framework)
+- `check-tower.ts`: the race order tower's rules, on node's built-in test runner
 - `test/`: shared race fixture, real circuit outlines and the design reference's golden output
 - `vercel.json`: Vercel builds with `npm run build` and serves `dist/`
 
@@ -114,5 +118,10 @@ npm run preview   # serve dist/ at http://localhost:4173/
   MultiViewer's circuit data, and the map stays unrotated if that fails.
 - A failed load (session, car positions) shows the Feed lost banner;
   Reconnect re-runs the step that failed.
+- `intervals` gives each car's gap to the leader and to the car ahead every few seconds, in races only. It can
+  be null, and it goes quiet over a pit stop, so the tower shows a dash until the car is timed again.
+- A `pit` row is stamped when the car leaves, so a stop runs from `date - pit_duration` to `date`.
+- `position` counts out-laps in qualifying. Outside races the order comes from best laps instead, leaving out
+  times race control has deleted. A segment starts at its green light, not at the previous chequered flag.
 - Before 2023 there's no OpenF1 data. Supporting older seasons would need a
   FastF1 export to static JSON.

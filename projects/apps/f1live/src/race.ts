@@ -4,6 +4,8 @@ import {
   toMs, byDriver, lastAt, indexAt, formatGap, formatClock, timed, trackStatusTimeline, periods,
   tyreAge, bestLap, formatLap, liveStandings,
 } from './replay.ts';
+import { bestLapGaps, raceGaps } from './tower.ts';
+import type { Gaps } from './tower.ts';
 import type { Lap, Stint, RaceControl, Sample, Pt, Period, Status, CarRow, TracePoint } from './replay.ts';
 
 export const CHUNK = 5 * 60e3; // location data is fetched in 5-minute windows
@@ -114,7 +116,11 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
   const finals = dated.filter((l) => l.lap_number === totalLaps).map(lapEnd);
   const lastEnd = new Map<number, number>();
   for (const l of dated) lastEnd.set(l.driver_number, Math.max(lastEnd.get(l.driver_number) ?? 0, lapEnd(l)));
+  // A lap that is never finished has no end; the last interval row says how long the car kept going.
+  const ints = byDriver(intervals) as Map<number, Interval[]>;
+  for (const [d, end] of lastEnd) lastEnd.set(d, Math.max(end, ints.get(d)?.at(-1)?.t ?? 0));
   const rc = timed(raceControl as RaceControl[]);
+  if (!isRace) markDeleted(lapsBy, rc);
   const status = trackStatusTimeline(rc, [...leaderStarts.values()].sort((a, b) => a - b));
 
   return {
@@ -133,12 +139,14 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
     totalLaps,
     isRace,
     quali: session.session_type === 'Qualifying',
-    // Qualifying segment boundaries: every chequered flag but the last one.
-    bounds: isRace ? [] : rc.filter((r) => r.flag === 'CHEQUERED').map((r) => r.t).slice(0, -1),
+    // Qualifying segment boundaries: the green light after every chequered flag but the last one.
+    // (Not the flag itself, or the slow laps back to the pits would count as times in the next segment.)
+    bounds: isRace ? [] : rc.filter((r) => r.flag === 'CHEQUERED').slice(0, -1)
+      .map((c) => rc.find((r) => r.t > c.t && r.flag === 'GREEN')?.t ?? c.t),
     chequer: isRace ? (finals.length ? Math.min(...finals) : t1) : -Infinity, // -Infinity: no OUT outside races
     lastEnd,
     pos: byDriver(position),
-    ints: byDriver(intervals),
+    ints,
     stints: Map.groupBy(stints, (s) => s.driver_number),
     pits: Map.groupBy(timed(pit), (p) => p.driver_number),
     weather: timed(weather),
@@ -155,6 +163,19 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
   };
 }
 
+/** Race control deletes a time ('CAR 1 (VER) TIME 1:20.123 DELETED - …') and sometimes reinstates it. */
+function markDeleted(laps: Map<number, Lap[]>, rc: RaceControl[]) {
+  for (const r of rc) {
+    const m = /^CAR (\d+) .*?TIME (\d+):(\d+\.\d+) (DELETED|WILL BE REINSTATED)/.exec(r.message ?? '');
+    if (!m) continue;
+    const time = Number(m[2]) * 60 + Number(m[3]);
+    const hit = laps.get(Number(m[1]))?.find((l) => Math.abs((l.lap_duration ?? 0) - time) < 5e-4);
+    if (!hit) continue;
+    if (m[4] === 'DELETED') hit.deleted = { start: r.t, end: Infinity };
+    else if (hit.deleted) hit.deleted.end = r.t;
+  }
+}
+
 // Date filter for fetch window i (padded so interpolation never gaps at a boundary).
 export const windowQuery = (R: Race, i: number) => `date>${new Date(R.t0 + i * CHUNK - PAD).toISOString()}`
   + `&date<${new Date(R.t0 + (i + 1) * CHUNK + PAD).toISOString()}`;
@@ -163,10 +184,19 @@ export const chunkIndex = (R: Race, t: number) => Math.min(R.chunks.length - 1, 
 
 export const chunkReady = (R: Race) => R.chunks[chunkIndex(R, R.t)] instanceof Map;
 
-// Running order at the playhead.
+// Running order at the playhead. Races: the position feed. Other sessions: best lap, latest segment first, and
+// whoever set a tied time first; drivers without a time follow in the position feed's order.
 export function order(R: Race) {
-  return [...R.drivers.keys()].sort((a, b) =>
+  const ranked = [...R.drivers.keys()].sort((a, b) =>
     (lastAt(R.pos.get(a), R.t)?.position ?? 99) - (lastAt(R.pos.get(b), R.t)?.position ?? 99));
+  if (R.isRace) return ranked;
+  const bests = sessionBests(R).out;
+  const setAt = (l: Lap & { lap_duration: number }) => l.t + l.lap_duration * 1000;
+  return ranked.sort((a, b) => {
+    const x = bests.get(a), y = bests.get(b);
+    if (!x || !y) return Number(!x) - Number(!y);
+    return y.seg - x.seg || x.lap.lap_duration - y.lap.lap_duration || setAt(x.lap) - setAt(y.lap);
+  });
 }
 
 export const stintOf = (R: Race, d: number, lap: number) =>
@@ -179,10 +209,10 @@ export const segment = (R: Race) => R.bounds.filter((b) => b < R.t).length; // 0
 export const segLabel = (R: Race, k: number) => `${R.session.session_name.startsWith('Sprint') ? 'SQ' : 'Q'}${k + 1}`;
 
 // Non-race sessions: each driver's best lap in the latest segment they ran in.
-function sessionBests(R: Race, ranked: number[]) {
+function sessionBests(R: Race) {
   const seg = segment(R), edges = [-Infinity, ...R.bounds, Infinity];
   const out = new Map<number, { lap: Lap & { lap_duration: number }; seg: number }>();
-  for (const d of ranked) {
+  for (const d of R.drivers.keys()) {
     for (let k = seg; k >= 0; k--) {
       const lap = bestLap(R.laps.get(d), R.t, edges[k], edges[k + 1]);
       if (lap) { out.set(d, { lap, seg: k }); break; }
@@ -192,9 +222,9 @@ function sessionBests(R: Race, ranked: number[]) {
   return { out, seg, fastest };
 }
 
-/** Driver d is in the pit lane at the playhead. */
+/** Driver d is in the pits at the playhead. A stop is stamped when the car leaves; one with no length on record isn't guessed. */
 export const inPit = (R: Race, d: number) =>
-  !!R.pits.get(d)?.some((p) => R.t >= p.t && R.t <= p.t + (p.pit_duration ?? 20) * 1000);
+  !!R.pits.get(d)?.some((p) => p.pit_duration != null && R.t >= p.t - p.pit_duration * 1000 && R.t <= p.t);
 
 export type BoardRow = {
   d: number; code: string; colour: string; out: boolean; pit: boolean; selected: boolean;
@@ -205,7 +235,7 @@ export type BoardRow = {
 // (or the segment label, e.g. Q1, when the time comes from an earlier segment).
 export function boardRows(R: Race): BoardRow[] {
   const ranked = order(R);
-  const bests = R.isRace ? null : sessionBests(R, ranked);
+  const bests = R.isRace ? null : sessionBests(R);
   return ranked.map((d, i) => {
     const car = R.drivers.get(d)!;
     const lap = driverLap(R, d);
@@ -234,6 +264,22 @@ export function boardRows(R: Race): BoardRow[] {
       compound, age: stint ? tyreAge(stint, lap) : '',
     };
   });
+}
+
+/** The race order tower's gap column, in the order of `rows` (from boardRows). */
+export function towerGaps(R: Race, rows: readonly BoardRow[]): Gaps[] {
+  if (R.isRace) {
+    return rows.map((r, i) => {
+      // The feed goes quiet over a stop, often until well after the exit: a gap from before it no longer holds.
+      const iv = lastAt(R.ints.get(r.d), R.t), stop = lastAt(R.pits.get(r.d), R.t);
+      return raceGaps({ ...(iv && stop && iv.t < stop.t ? {} : iv), first: i === 0, pit: r.pit, out: r.out });
+    });
+  }
+  const bests = sessionBests(R).out;
+  return bestLapGaps(rows.map((r) => {
+    const b = bests.get(r.d);
+    return { time: b?.lap.lap_duration ?? null, seg: b?.seg ?? 0, label: b && R.quali ? segLabel(R, b.seg) : '' };
+  }));
 }
 
 // Race-control feed at the playhead, newest first, last 50 messages.
