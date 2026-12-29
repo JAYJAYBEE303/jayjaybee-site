@@ -22,6 +22,15 @@ export function Header({ vm, actions }: { vm: ViewModel; actions: Actions }) {
             </select>
           </div>
         </div>
+        <div role="group" aria-label="Speed units" className="tp-seg hd-units">
+          {([['km/h', false], ['mph', true]] as const).map(([label, on]) => (
+            <button key={label} type="button" onClick={() => actions.setMph(on)} aria-pressed={vm.mph === on} className="seg-btn hd-unit">
+              {label}<span aria-hidden="true" className="seg-bar" />
+            </button>
+          ))}
+        </div>
+        {/* on a phone there is room for one button: the unit in use, tap for the other */}
+        <button type="button" onClick={() => actions.setMph(!vm.mph)} aria-label={`Speed in ${vm.speedUnit}, switch to ${vm.mph ? 'km/h' : 'mph'}`} className="btn-ghost hd-unit hd-unit-one">{vm.speedUnit}</button>
         {/* only where the playback bar sits below the first screen (see Chrome.css) */}
         {vm.hasSession && <button type="button" onClick={actions.togglePlay} aria-label={vm.playLabel} className="btn-primary hd-play">{vm.playText}</button>}
       </div>

@@ -68,6 +68,7 @@ export interface Snapshot {
   tower: Gaps[]; // race order tower's gap column, index-aligned with rows
   rc: RcItem[]; // newest first, ≤ 50
   events: EventBand[]; legend: LegendItem[];
+  lapMarks: { lap: number; left: number }[]; // every tenth lap along the timeline, left in %; [] outside races
   fastestText: string[]; // legend2 labels, index-aligned with legend; [] = use codes
   telemetry: TelemetryCard[];
   sectors: SectorRow[]; tyres: TyreRow[];

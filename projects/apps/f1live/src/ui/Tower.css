@@ -26,9 +26,9 @@
 @media (prefers-reduced-motion: reduce) { .tw-item { transition: none; } }
 
 /* Beside the track: every row on the first screen. --tw-top is what sits above the tower; rows shrink to 24px at
-   the least, and grow until the tower is as tall as the leaders strip, map and playback bar next to it (682px). */
+   the least, and grow until the tower is as tall as the leaders strip, map and playback bar next to it (736px). */
 @media (min-width: 1100px) and (orientation: landscape) {
-  .tw { --tw-top: 134px; --tw-row: round(down, clamp(24px, (100svh - var(--tw-top) - var(--tw-head) - 12px) / var(--tw-n), (682px - var(--tw-head)) / var(--tw-n)), 1px); }
+  .tw { --tw-top: 134px; --tw-row: round(down, clamp(24px, (100svh - var(--tw-top) - var(--tw-head) - 12px) / var(--tw-n), (736px - var(--tw-head)) / var(--tw-n)), 1px); }
   .page:has(.bn) .tw { --tw-top: 187px; }
 }
 @media (min-width: 1100px) and (orientation: landscape) and (max-height: 800px) { .tw { --tw-head: 36px; } }

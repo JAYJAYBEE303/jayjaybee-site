@@ -13,18 +13,18 @@ drivers you pick, lap-time and position charts, gaps, sector times, and tyre
 stints, all limited to what has happened so far in the replay.
 
 The first screen keeps to who is ahead, by how much and what just happened. Detail sits
-one tap away in four expanders, whose closed line shows the headline value: race control
-(latest message), the leaders strip, Car data (speed and tyre) and Display (map layers and
-units). Don't nest them, and don't set `open` from React: the browser keeps it through the
+one tap away in three expanders, whose closed line shows the headline value: race control
+(latest message), the leaders strip and Car data (speed and tyre). Map layers are always in view
+under the playback bar, and units in the header. Don't nest them, and don't set `open` from React: the browser keeps it through the
 4 Hz re-render.
 
 Practice, qualifying, sprint qualifying and sprint sessions replay the same way. Qualifying shows Q1/Q2/Q3
 best times, and a Fastest lap tab compares drivers' speed, throttle, brake and gear over their best lap; each
 graph, or all four, expands to a large window. The map can switch from the circuit to a circle, to show how
 far round the lap cars are from each other; the track reshapes from one to the other, and the circle runs the
-same way round as the circuit. Under Display, three more map layers start off: corner numbers (circuit view),
-lines where sectors 1 and 2 end, and each driver's place and time to the car ahead in the race, whoever is
-nearby on the track. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
+same way round as the circuit. Three more map layers, under the playback bar, start off: corner numbers (circuit view),
+lines where each sector starts, and each driver's place and time to the car ahead in the race, whoever is
+nearby on the track. In races, the timeline marks every tenth lap. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
 the race order; Close, F or Esc goes back. Speeds read in km/h or mph. C and A open live championship
 standings. The Telemetry tab also shows measured tyre wear (seconds per lap, and time lost against new tyres).
 The map is rotated to match TV graphics where the circuit data allows. Playback preferences are remembered,
@@ -55,7 +55,6 @@ needs no backend. It's built with Vite, React and TypeScript.
 - `src/race.ts`: race model and the readouts the panels show (leaderboard, race control, standings)
 - `src/tower.ts`: what the race order tower prints in its gap column (gap, interval, +1 LAP, PIT, OUT, or a dash)
 - `src/trackMarks.ts`: corner numbers and sector ends (where they are, and where their labels fit)
-- `src/tags.ts`: places the gap tags around the cars so they never overlap or flicker
 - `src/replay.ts`: pure helpers (binary search, interpolation, track outline)
 - `src/drawMap.ts`: real race to map scene for the painter
 - `src/circle.ts`: the circle view (lap direction, lap share to ring position, the gap between two drivers)

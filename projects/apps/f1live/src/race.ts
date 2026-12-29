@@ -353,3 +353,14 @@ export function lapsYDomain(series: { points: Pt[] }[]): [number, number] | unde
   const ys = series.flatMap((s) => s.points.map((p) => p.y)).sort((a, b) => a - b);
   return ys.length ? [ys[0], Math.min(ys.at(-1)!, ys[Math.floor(ys.length / 2)] * 1.12)] : undefined;
 }
+
+/** Every tenth lap of a race, at the moment the leader starts it (nobody starts a lap sooner), in % of the timeline. */
+export function lapMarks(R: Race): { lap: number; left: number }[] {
+  const starts = new Map<number, number>();
+  if (R.isRace && R.t1 > R.t0) {
+    for (const list of R.laps.values()) for (const l of list) {
+      if (l.lap_number % 10 === 0) starts.set(l.lap_number, Math.min(starts.get(l.lap_number) ?? Infinity, l.t));
+    }
+  }
+  return [...starts].sort((a, b) => a[0] - b[0]).map(([lap, t]) => ({ lap, left: ((t - R.t0) / (R.t1 - R.t0)) * 100 }));
+}

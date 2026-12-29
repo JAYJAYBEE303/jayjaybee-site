@@ -63,10 +63,8 @@ function marksOf(R: Race, view: (p: Pt) => [number, number]) {
   const known = marks.get(view);
   if (known && known.corners === R.corners && known.ends === R.sectorEnds) return known.out;
   const line = R.outline!.map(view), at = (c: Pt & { text: string }) => { const [x, y] = view(c); return { text: c.text, x, y }; };
-  const out = {
-    ...(R.corners && { corners: cornerMarks(line, R.corners.map(at)) }),
-    ...(R.sectorEnds && { sectors: sectorMarks(line, R.sectorEnds) }),
-  };
+  const corners = R.corners && cornerMarks(line, R.corners.map(at));
+  const out = { ...(corners && { corners }), ...(R.sectorEnds && { sectors: sectorMarks(line, R.sectorEnds, corners) }) };
   marks.set(view, { corners: R.corners, ends: R.sectorEnds, out });
   return out;
 }

@@ -10,7 +10,7 @@ export type Corner = Pt & { text: string };
 /** `frac`: share of the lap, so the number can travel with the track while the map reshapes. */
 export type CornerMark = { text: string; x: number; y: number; frac: number };
 /** A line across the track from `a` to `b`, and the centre of its label. */
-export type SectorMark = { text: string; a: XY; b: XY; x: number; y: number };
+export type SectorMark = { text: string; flag?: boolean; a: XY; b: XY; x: number; y: number }; // flag: chequered, before the text
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -85,7 +85,9 @@ function measure(line: readonly XY[]) {
 
 /** Point at a share of the lap on a closed line in canvas pixels, and the unit vector across the track there. */
 export function spotAt(line: readonly XY[], frac: number): { p: XY; across: XY } {
-  const t = measure(line), d = frac * t.total, a = t.at(d - 3), b = t.at(d + 3);
+  const t = measure(line), d = frac * t.total;
+  // At the start only the way ahead counts: a measured lap can end a little short of its start or past it.
+  const a = t.at(frac ? d - 3 : 0), b = t.at(d + 3);
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   return { p: t.at(d), across: [-(b[1] - a[1]) / len, (b[0] - a[0]) / len] };
 }
@@ -126,29 +128,35 @@ export function cornerMarks(line: readonly XY[], corners: readonly { text: strin
   return out;
 }
 
-const SECTOR_TEXT = ['S1 END', 'S2 END'] as const;
-const LABEL_HALF = [20, 7] as const; // half the label's width and height, px
+// One line where each sector starts. The first is the start/finish line, which gets a chequered flag as well.
+const SECTORS = [{ text: '/ S1', half: 20, flag: true }, { text: 'S2', half: 7 }, { text: 'S3', half: 7 }]; // half: label width / 2, px
+const HALF_H = 7;
 const REACH = 11; // how far the line runs past the middle of the track
 /** Distance from the track to a label's centre in direction (ux, uy), so its nearest edge stays clear at any angle. */
-const labelOut = (ux: number, uy: number) => REACH + 3 + Math.abs(ux) * LABEL_HALF[0] + Math.abs(uy) * LABEL_HALF[1];
+const labelOut = (ux: number, uy: number, half: number) => REACH + 3 + Math.abs(ux) * half + Math.abs(uy) * HALF_H;
 
-/** The two sector ends on the circuit: a line across the track, labelled on whichever side has more room. */
-export function sectorMarks(line: readonly XY[], ends: readonly [number, number]): SectorMark[] {
+/**
+ * Where sectors 1, 2 and 3 start on the circuit: a line across the track, labelled below it where there is room
+ * (gap tags sit above their cars), otherwise on the roomier side.
+ */
+export function sectorMarks(line: readonly XY[], ends: readonly [number, number], corners: readonly { x: number; y: number }[] = []): SectorMark[] {
   const t = measure(line);
-  return ends.map((frac, i) => {
-    const { p, across: [ux, uy] } = spotAt(line, frac), far = labelOut(ux, uy);
-    const sides = [1, -1].map((s): XY => [p[0] + ux * far * s, p[1] + uy * far * s]);
-    const room = sides.map(([x, y]) => Math.min(...[-1, 0, 1].map((e) => t.clear([x + e * LABEL_HALF[0], y]))));
-    const [x, y] = room[0] >= room[1] ? sides[0] : sides[1];
-    return { text: SECTOR_TEXT[i], a: [p[0] - ux * REACH, p[1] - uy * REACH], b: [p[0] + ux * REACH, p[1] + uy * REACH], x, y };
+  return [0, ...ends].map((frac, i) => {
+    const { half, ...label } = SECTORS[i];
+    const { p, across: [ux, uy] } = spotAt(line, frac), far = labelOut(ux, uy, half);
+    const sides = [1, -1].map((s): XY => [p[0] + ux * far * s, p[1] + uy * far * s]).sort((a, b) => b[1] - a[1]); // lower first
+    const room = sides.map(([x, y]) => Math.min(...[-1, 0, 1].flatMap((e) => [t.clear([x + e * half, y]), ...corners.map((c) => Math.hypot(c.x - x - e * half, c.y - y))])));
+    const [x, y] = room[0] >= 14 || room[0] >= room[1] ? sides[0] : sides[1];
+    return { ...label, a: [p[0] - ux * REACH, p[1] - uy * REACH], b: [p[0] + ux * REACH, p[1] + uy * REACH], x, y };
   });
 }
 
-/** The same two on the circle, labelled inside it (driver names go outside), clear of the quarter marks. */
+/** The same three on the circle, labelled inside it (driver names go outside), clear of the quarter marks. */
 export function ringSectorMarks(ring: { cx: number; cy: number; r: number; dir: Dir }, ends: readonly [number, number]): SectorMark[] {
-  return ends.map((frac, i) => {
+  return [0, ...ends].map((frac, i) => {
+    const { half, ...label } = SECTORS[i];
     const near = [0.25, 0.5, 0.75].some((q) => Math.abs(frac - q) < 0.05);
-    const u = ringPoint(frac, { cx: 0, cy: 0, dir: ring.dir }, 1), [x, y] = ringPoint(frac, ring, ring.r - labelOut(...u) - (near ? 18 : 0));
-    return { text: SECTOR_TEXT[i], a: ringPoint(frac, ring, ring.r - REACH), b: ringPoint(frac, ring, ring.r + REACH), x, y };
+    const u = ringPoint(frac, { cx: 0, cy: 0, dir: ring.dir }, 1), [x, y] = ringPoint(frac, ring, ring.r - labelOut(...u, half) - (near ? 18 : 0));
+    return { ...label, a: ringPoint(frac, ring, ring.r - REACH), b: ringPoint(frac, ring, ring.r + REACH), x, y };
   });
 }
