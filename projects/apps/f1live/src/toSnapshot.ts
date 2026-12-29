@@ -180,7 +180,7 @@ function fromUi(ui: SourceUi) {
     sourceLabel: 'OpenF1' as const, mapNote: ui.mapNote, reduced: ui.reduced, noSession: false,
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })),
     speedValue: String(SPEEDS.indexOf(ui.prefs.speed)), speedLabel: `${ui.prefs.speed}×`,
-    labels: ui.prefs.names, drs: ui.prefs.drs, eventsOn: ui.prefs.events, mph: ui.prefs.mph, circle: ui.prefs.circle,
+    labels: ui.prefs.names, drs: ui.prefs.drs, mph: ui.prefs.mph, circle: ui.prefs.circle,
     layers: { corners: ui.prefs.corners, sectors: ui.prefs.sectors, gaps: ui.prefs.gaps, aero: ui.prefs.aero },
     years: ui.years.map((y) => ({ value: String(y), label: String(y) })), yearValue: String(ui.year),
     sessions: ui.sessions, sessionValue: ui.sessionValue, standKind: ui.standKind,

@@ -53,7 +53,6 @@ export function createMockController(opts: { selected?: number[]; onTick: (s: Sn
     stepSpeed: (by) => update(() => { rp.speedIdx = speed(rp.speedIdx + by); })(),
     toggleLabels: update(() => { rp.labels = !rp.labels; }),
     toggleDrs: update(() => { rp.drs = !rp.drs; }),
-    toggleEvents: update(() => { rp.events = !rp.events; }),
     setMph: (on) => update(() => { rp.mph = on; })(),
     setCircle: (on) => update(() => { rp.circle = on; })(),
     toggleLayer: (k) => update(() => { rp.layers = { ...rp.layers, [k]: !rp.layers[k] }; })(),

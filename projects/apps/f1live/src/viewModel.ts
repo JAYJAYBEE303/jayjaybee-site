@@ -45,11 +45,11 @@ export interface ViewModel {
   focus: FocusVm; hasAhead: boolean; noAhead: boolean; ahead: NeighbourVm; hasBehind: boolean; noBehind: boolean; behind: NeighbourVm;
   hasFocusTele: boolean; noFocusTele: boolean; ft: FocusTeleVm; carLine: string; focusStints: StintVm[];
   session: Snapshot['session']; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
-  eventsOn: boolean; events: EventVm[]; lapMarks: Snapshot['lapMarks']; speeds: Option[]; speedValue: string;
+  events: EventVm[]; lapMarks: Snapshot['lapMarks']; speeds: Option[]; speedValue: string;
   ers: boolean; overtake: 'on' | 'off' | null;
   mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
   layers: Snapshot['layers']; layerNote: string;
-  labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
+  labels: boolean; drs: boolean;
   spreadNote: string; ribbonTicks: RibbonTickVm[]; ribbon: RibbonVm[]; ribbonMotion: string;
   towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[]; leaders: LeaderVm[]; tower: TowerVm[];
   rcCount: number; rcAll: RcVm[]; tabs: TabVm[]; picker: PickerVm[]; showPicker: boolean; panelHidden: Record<TabId, boolean>;
@@ -87,7 +87,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 const SHORTCUTS: Shortcut[] = [
   ['Space', 'Play / pause'], ['← →', 'Back / forward 10 s'], [', .', 'Back / forward 1 s'], ['↑ ↓', 'Faster / slower'], ['R', 'Restart'],
-  ['L', 'Driver names'], ['D', 'DRS zones'], ['B', 'Safety car / red flag bar'], ['F', 'Expand / close map'], ['C', "Drivers' standings"], ['A', "Constructors' standings"], ['H', 'This list'],
+  ['L', 'Driver names'], ['D', 'DRS zones'], ['F', 'Expand / close map'], ['C', "Drivers' standings"], ['A', "Constructors' standings"], ['H', 'This list'],
 ].map(([k, v]) => ({ k, v }));
 
 /** The driver-aid readout: DRS up to 2025, the ERS estimate after. */
@@ -106,7 +106,6 @@ const LIGHTS: Record<string, { bg: string }[]> = {
   red: lit('var(--accent)'), feed: lit('var(--light-off)', 0), chq: lit('var(--text-primary)'),
 };
 
-const toggle = (on: boolean) => (on ? ['var(--text-primary)', 'var(--accent)'] as const : ['var(--text-tertiary)', 'transparent'] as const);
 const tabStyle = (on: boolean) => on
   ? { color: 'var(--text-primary)', bg: 'var(--bg-surface-2)', bar: 'var(--accent)' }
   : { color: 'var(--text-tertiary)', bg: 'transparent', bar: 'transparent' };
@@ -128,7 +127,6 @@ export function toViewModel(s: Snapshot): ViewModel {
 
   const status = s.stale ? 'feed' : s.finished && !s.quali ? 'chq' : s.status;
   const [bannerBg, bannerFg] = s.banner ? BANNER[s.banner.kind] : ['', ''];
-  const [lf, lbar] = toggle(s.labels), [df, dbar] = toggle(s.drs), [ef, ebar] = toggle(s.eventsOn);
   const rcs: RcVm[] = s.rc.map((m) => { const [chip, col] = CHIP[m.flag] ?? CHIP.none; return { ...m, chip, marker: col, markerText: m.flag === 'none' ? 'var(--text-tertiary)' : col }; });
   const dv = tabStyle(s.standKind === 'drivers'), tm = tabStyle(s.standKind === 'teams');
 
@@ -178,14 +176,13 @@ export function toViewModel(s: Snapshot): ViewModel {
       : { speed: '', gear: '', throttle: 0, brake: 0, wearText: '', drsText: '', drsColor: '' },
     focusStints: (fty?.bars ?? []).map((b) => ({ compound: b.compound, from: b.from, to: b.to, left: b.left, width: b.width, bg: tyreColor(b.tyre), tyre: b.tyre })),
     session: s.session, playText: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause' : 'Play',
-    scrubMax: s.scrubMax, scrubVal: s.scrubVal, eventsOn: s.eventsOn, lapMarks: s.lapMarks,
+    scrubMax: s.scrubMax, scrubVal: s.scrubVal, lapMarks: s.lapMarks,
     events: s.events.map((e) => ({
       label: e.label, left: e.left, width: e.width,
       bg: e.kind === 'sc' ? 'var(--status-sc)' : e.kind === 'red' ? 'var(--status-red)' : 'repeating-linear-gradient(90deg,var(--status-sc) 0 3px,transparent 3px 6px)',
     })),
     speeds: s.speeds, speedValue: s.speedValue, labels: s.labels, drs: s.drs, layers: s.layers, layerNote: s.layerNote,
     mph: s.mph, circle: s.circle, speedUnit: s.mph ? 'mph' : 'km/h',
-    labelsFg: lf, labelsBar: lbar, drsFg: df, drsBar: dbar, eventsFg: ef, eventsBar: ebar,
     spreadNote: `Front to back on the lead lap: ${spread.toFixed(1)} s · scale 0–${maxGap} s · lapped cars parked at the right edge`,
     ribbonTicks: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ left: f * 90, label: f ? `+${(maxGap * f).toFixed(maxGap < 5 ? 1 : 0)} s` : (s.quali ? 'Pole' : 'Leader') })),
     ribbon: s.stable.map((r) => {

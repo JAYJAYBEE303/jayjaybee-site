@@ -17,7 +17,7 @@ import { at, lap, ms, raceData, raceSession } from './test/race-fixture.ts';
 
 const ui = (prefs: Partial<SourceUi['prefs']> = {}): SourceUi => ({
   tab: 'telemetry', standKind: 'drivers', reduced: false, pickOrder: [1, 11, 44], years: [2026], year: 2026,
-  prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false, ...prefs },
+  prefs: { speed: 1, names: true, drs: true, mph: false, circle: false, corners: false, sectors: false, gaps: false, ...prefs },
   sessions: [], sessionValue: '9', mapNote: '', error: null, standingsMsg: null, meetingShort: '',
 });
 const s26 = { ...raceSession, year: 2026 };

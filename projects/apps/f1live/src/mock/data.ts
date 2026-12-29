@@ -19,13 +19,13 @@ export const SCENARIOS = ['live', 'safety-car', 'vsc', 'red-flag', 'feed-dropped
 
 /** Reference `Replay` typedef minus `vw`. */
 export type MockState = {
-  t: number; playing: boolean; speedIdx: number; labels: boolean; drs: boolean; events: boolean; selected: Set<number>;
+  t: number; playing: boolean; speedIdx: number; labels: boolean; drs: boolean; selected: Set<number>;
   mph: boolean; circle: boolean; layers: MapLayers;
   tab: TabId; standKind: StandKind; scenario: string; forcedRed: boolean; feedLost: boolean; loading: boolean;
   noSession: boolean; quali: boolean; prevPos: Map<number, number>; changedAt: Map<number, number>;
 };
 export const newMockState = (selected: number[]): MockState => ({
-  t: 0, playing: true, speedIdx: 3, labels: true, drs: true, events: true, selected: new Set(selected), tab: 'telemetry', mph: false, circle: false,
+  t: 0, playing: true, speedIdx: 3, labels: true, drs: true, selected: new Set(selected), tab: 'telemetry', mph: false, circle: false,
   layers: { corners: false, sectors: false, gaps: false, aero: false },
   standKind: 'drivers', scenario: 'live', forcedRed: false, feedLost: false, loading: false, noSession: false, quali: false,
   prevPos: new Map(), changedAt: new Map(),
@@ -427,7 +427,7 @@ export function mockSnapshot(rp: MockState): Snapshot {
     tabs, panelHidden, picker,
     scrubMax: Math.round(T1), scrubVal: Math.round(Math.max(0, t)), progress: Math.max(0, t) / T1 * 100,
     speeds: SPEEDS.map((s, k) => ({ value: String(k), label: `${s}×` })), speedValue: String(rp.speedIdx), speedLabel: `${SPEEDS[rp.speedIdx]}×`,
-    labels: rp.labels, drs: rp.drs, eventsOn: rp.events, mph: rp.mph, circle: rp.circle, layers: rp.layers, layerNote: '',
+    labels: rp.labels, drs: rp.drs, mph: rp.mph, circle: rp.circle, layers: rp.layers, layerNote: '',
     years: ['2026', '2025', '2024', '2023'].map(opt), yearValue: '2025',
     sessions: ['Italian GP · Race', 'Italian GP · Qualifying', 'Italian GP · Practice 3', 'Dutch GP · Race', 'Dutch GP · Qualifying', 'Hungarian GP · Race'].map(opt),
     sessionValue: rp.quali ? 'Italian GP · Qualifying' : 'Italian GP · Race',

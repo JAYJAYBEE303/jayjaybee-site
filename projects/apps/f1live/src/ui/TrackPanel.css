@@ -21,7 +21,6 @@
 .tp-lapmark { position: absolute; top: 0; transform: translateX(-50%); padding-top: 5px; font-family: var(--font-mono); font-size: 10px; line-height: 9px; color: var(--text-tertiary); }
 .tp-lapmark::before { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 4px; background: var(--text-tertiary); }
 .tp-speed { font-family: var(--font-mono); font-size: 13px; color: var(--text-primary); background: var(--bg-surface-2); border: 1px solid var(--border-hairline); padding: 0 8px; min-height: 44px; }
-.tp-layers { display: flex; border: 1px solid var(--border-hairline); }
 .tp-clock { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 .tp-display { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px 14px; }
 .tp-note { flex-basis: 100%; margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
@@ -30,7 +29,7 @@
 .tp-ers-key { width: 20px; background: linear-gradient(90deg, var(--map-drs) 0 9px, transparent 9px 11px, var(--map-ers-off) 11px 14px, transparent 14px 17px, var(--map-ers-off) 17px); }
 .tp-aero-key { height: 7px; vertical-align: 1px; background: none; border-block: 2px solid var(--map-aero); }
 
-/* switches: map shape, map details; also the race order's and the header's */
+/* switches: map shape, map layers; also the race order's and the header's */
 .tp-seg { display: flex; border: 1px solid var(--border-hairline); }
 .tp-seg .seg-btn { color: var(--text-tertiary); }
 .tp-seg .seg-btn[aria-pressed="true"] { color: var(--text-primary); }

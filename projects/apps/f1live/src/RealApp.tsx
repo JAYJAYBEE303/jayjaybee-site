@@ -68,7 +68,6 @@ export function useRealSource(): Source {
     stepSpeed: rp.stepSpeed,
     toggleLabels: () => setPrefs((p) => ({ ...p, names: !p.names })),
     toggleDrs: () => setPrefs((p) => ({ ...p, drs: !p.drs })),
-    toggleEvents: () => setPrefs((p) => ({ ...p, events: !p.events })),
     setMph: (mph) => setPrefs((p) => ({ ...p, mph })),
     setCircle: (circle) => setPrefs((p) => ({ ...p, circle })),
     toggleLayer: (k) => setPrefs((p) => ({ ...p, [k]: !p[k] })),

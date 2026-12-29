@@ -11,7 +11,7 @@ import type { Snapshot, SourceUi } from './src/snapshot.ts';
 import { at, lap, ms, raceData, raceSession } from './test/race-fixture.ts';
 
 const ui = (extra: Partial<SourceUi> = {}): SourceUi => ({
-  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false }, reduced: false,
+  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, mph: false, circle: false, corners: false, sectors: false, gaps: false }, reduced: false,
   pickOrder: [1, 11, 44], years: [2024], year: 2024, sessions: [], sessionValue: '9',
   mapNote: '', error: null, standingsMsg: null, meetingShort: 'Test GP', ...extra,
 });
