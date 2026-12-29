@@ -5,7 +5,7 @@ import {
   tyreAge, bestLap, formatLap, liveStandings,
 } from './replay.ts';
 import { bestLapGaps, raceGaps } from './tower.ts';
-import { hasErs, overtakeLaps, overtakePeriods } from './ers.ts';
+import { hasErs, overtakePeriods } from './ers.ts';
 import type { Gaps } from './tower.ts';
 import type { Corner } from './trackMarks.ts';
 import type { Lap, Stint, RaceControl, Sample, Pt, Period, Status, CarRow, TracePoint } from './replay.ts';
@@ -79,7 +79,7 @@ export type Race = {
   view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; turn: boolean; map: (p: Pt) => [number, number] };
   drs: Sample[][] | null; // DRS zones; from 2026, where most cars deploy ERS (an estimate, see ers.ts)
   ersOff: Sample[][]; // from 2026: where most cars are flat out without it
-  overtake: { on: Period[]; has: Map<number, Period[]> } | null; // from 2026, races only: when Overtake is enabled, and who probably has it
+  overtake: Period[] | null; // from 2026, races only: when Overtake is enabled (who probably has it: ers.ts)
   selected: Set<number>;
   car: Map<string, CarRow[] | 'loading'>; // `${driver}:${window}` -> car_data rows
   traces: Map<string, TracePoint[] | 'loading'>; // `${driver}:${lap}` -> lapTrace points
@@ -166,7 +166,7 @@ export function buildRace(session: Session, data: RaceData, dimColour: string, s
     cum: null,
     drs: null,
     ersOff: [],
-    overtake: enabled && { on: enabled, has: overtakeLaps(lapsBy, enabled) },
+    overtake: enabled,
     selected: new Set(),
     car: new Map(),
     traces: new Map(),
@@ -191,6 +191,16 @@ export const windowQuery = (R: Race, i: number) => `date>${new Date(R.t0 + i * C
   + `&date<${new Date(R.t0 + (i + 1) * CHUNK + PAD).toISOString()}`;
 
 export const chunkIndex = (R: Race, t: number) => Math.min(R.chunks.length - 1, Math.max(0, Math.floor((t - R.t0) / CHUNK)));
+
+/**
+ * The position window to load next, -1 when all are: the playhead's first, then the one before it where Overtake may have
+ * been detected there, then the one the ERS zones are read from, then onwards and what is left.
+ */
+export function nextChunk(R: Race, zonesAt?: number): number {
+  const now = chunkIndex(R, R.t), first = [now, ...(R.overtake ? [now - 1] : []), ...(zonesAt === undefined ? [] : [chunkIndex(R, zonesAt)])];
+  const i = first.find((j) => j >= 0 && !R.chunks[j]) ?? R.chunks.findIndex((c, j) => !c && j >= now);
+  return i < 0 ? R.chunks.findIndex((c) => !c) : i;
+}
 
 export const chunkReady = (R: Race) => R.chunks[chunkIndex(R, R.t)] instanceof Map;
 
@@ -232,9 +242,9 @@ function sessionBests(R: Race) {
   return { out, seg, fastest };
 }
 
-/** Driver d is in the pits at the playhead. A stop is stamped when the car leaves; one with no length on record isn't guessed. */
-export const inPit = (R: Race, d: number) =>
-  !!R.pits.get(d)?.some((p) => p.pit_duration != null && R.t >= p.t - p.pit_duration * 1000 && R.t <= p.t);
+/** Driver d is in the pits, at the playhead unless `t` says otherwise. A stop is stamped when the car leaves; one with no length on record isn't guessed. */
+export const inPit = (R: Race, d: number, t = R.t) =>
+  !!R.pits.get(d)?.some((p) => p.pit_duration != null && t >= p.t - p.pit_duration * 1000 && t <= p.t);
 
 export type BoardRow = {
   d: number; code: string; colour: string; out: boolean; pit: boolean; selected: boolean;

@@ -1,6 +1,7 @@
 // The switch between the circuit map and the circle: a clock, and the geometry part-way between the two.
 import { ringPoint } from './circle.ts';
 import type { MapScene } from './paint.ts';
+import type { SectorMark } from './trackMarks.ts';
 
 export const MORPH_MS = 900; // long for UI motion on purpose: slow enough to follow one car across
 
@@ -88,18 +89,20 @@ export function morphScene(map: MapScene, ring: MapScene, k: number, w: number, 
     return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   };
   const ringAt = (f: number) => ringPoint(f, ring.ring!, r);
+  const cross = (m: SectorMark, s: SectorMark): SectorMark => {
+    const [x, y] = mid([m.x, m.y], [s.x, s.y]);
+    // Whichever way round keeps the line from turning through itself.
+    const flip = Math.hypot(m.a[0] - m.x, m.a[1] - m.y) < Math.hypot(m.b[0] - m.x, m.b[1] - m.y);
+    return { ...s, a: mid(flip ? m.a : m.b, s.a), b: mid(flip ? m.b : m.a, s.b), x, y };
+  };
   const onMap = new Map(map.cars.map((c) => [c.code, c]));
   return {
     ...ring, morph: { k, at: (f, d) => mid(onTrack(f), ringPoint(f, ring.ring!, d)) },
     outline: track.map(place),
     // Corner numbers belong to the circuit: they ride along with the track while they fade.
     corners: map.corners?.map((c) => { const [x, y] = mid([c.x, c.y], ringAt(c.frac)); return { ...c, x, y }; }),
-    sectors: ring.sectors && map.sectors && ring.sectors.map((s, i) => {
-      const m = map.sectors![i], [x, y] = mid([m.x, m.y], [s.x, s.y]);
-      // Whichever way round keeps the line from turning through itself.
-      const flip = Math.hypot(m.a[0] - m.x, m.a[1] - m.y) < Math.hypot(m.b[0] - m.x, m.b[1] - m.y);
-      return { ...s, a: mid(flip ? m.a : m.b, s.a), b: mid(flip ? m.b : m.a, s.b), x, y };
-    }),
+    sectors: ring.sectors && map.sectors && ring.sectors.map((s, i) => cross(map.sectors![i], s)),
+    detect: ring.detect && map.detect && cross(map.detect, ring.detect),
     drs: ring.drs.map((run, i) => run.map((p, j) => mid(map.drs[i]?.[j] ?? p, p))),
     ersOff: ring.ersOff?.map((run, i) => run.map((p, j) => mid(map.ersOff?.[i]?.[j] ?? p, p))),
     aero: ring.aero?.map((run, i) => run.map((p, j) => mid(map.aero?.[i]?.[j] ?? p, p))),

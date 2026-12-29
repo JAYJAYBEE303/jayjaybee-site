@@ -1,10 +1,10 @@
 // The 2026 rules: no DRS, but Overtake (extra electric power for a lap after following closely) and ERS deployment.
 // The feed has race control's Overtake messages and nothing else about either: no battery, Boost, Overtake use or
 // wing position. Who has Overtake and when ERS deploys are worked out here, and shown as estimates. Pure.
-import { indexAt, lapFraction } from './replay.ts';
+import { indexAt, lapFraction, lastAt } from './replay.ts';
 import type { CarRow, Lap, Period, RaceControl, Sample } from './replay.ts';
 import type { Race, Session } from './race.ts';
-import { chunkIndex } from './race.ts';
+import { chunkIndex, driverLap, inPit } from './race.ts';
 
 export type Ers = 'on' | 'off' | 'unclear';
 export const hasErs = (s: Pick<Session, 'year'>) => s.year >= 2026;
@@ -101,7 +101,20 @@ export function ersRuns(
 }
 
 // ---- Overtake ----
-const WITHIN_MS = 1000; // the real gap is set for each event; about a second, measured a little before the line
+/** The FIA's Overtake detection points in the feed's coordinates, by OpenF1 circuit_key. Read off its 2026 circuit maps (README). */
+export const OT_DETECTION: Record<number, readonly [x: number, y: number]> = {
+  10: [3285, -3764], 49: [3051, -964], 46: [-1222, 398], 151: [-2406, 513], 23: [2583, 5441], 15: [554, 4123],
+  19: [4234, 311], 2: [-1856, -1031], 7: [497, -478], 4: [881, -436], 55: [1596, -806], 39: [837, -5123],
+  153: [7184, -683], 144: [-13156, -10276], 12: [4775, -949], 61: [-2451, -2020], 9: [-2424, 401], 65: [-1634, -141],
+  14: [-55, 1645], 152: [-6409, -1703], 150: [768, -4339], 70: [-1111, 1672], 22: [-6651, -8864],
+};
+/** Where it's decided who may use Overtake, as a share of the lap; null when Overtake doesn't apply or the place isn't known. */
+export function detectionAt(R: Race): number | null {
+  const p = R.overtake && OT_DETECTION[R.session.circuit_key];
+  return p && R.outline && R.cum ? lapFraction(R.outline, R.cum, { x: p[0], y: p[1] }) : null;
+}
+
+const WITHIN_MS = 1000; // the real gap is set for each event; about a second
 
 /**
  * When Overtake is enabled. Safety cars and red flags end it whether or not race control says so, and it then needs a
@@ -123,18 +136,71 @@ export function overtakePeriods(rc: readonly RaceControl[], stops: Record<'sc' |
   ].filter((q) => q.end > q.start)), out);
 }
 
-/** Per driver, when they probably have Overtake: from the line, if within a second of the car crossing before them, for that lap. */
-export function overtakeLaps(laps: ReadonlyMap<number, readonly Lap[]>, enabled: readonly Period[]): Map<number, Period[]> {
-  const out = new Map<number, Period[]>();
-  const line = [...laps.values()].flat().filter((l) => l.lap_number > 1 && Number.isFinite(l.t)).sort((a, b) => a.t - b.t);
-  line.forEach((l, i) => {
-    const ahead = line[i - 1], on = enabled.find((p) => l.t >= p.start && l.t < p.end);
-    if (!on || !ahead || l.t - ahead.t >= WITHIN_MS || ahead.is_pit_out_lap || l.is_pit_out_lap) return;
-    const next = laps.get(l.driver_number)!.find((n) => n.lap_number === l.lap_number + 1)?.t;
-    const end = Math.min(on.end, next ?? (l.lap_duration ? l.t + l.lap_duration * 1000 : on.end));
-    out.set(l.driver_number, [...(out.get(l.driver_number) ?? []), { start: l.t, end }]);
+type Seen = { t: number; close: boolean };
+const AIM = 150; // 15 m of track either side gives its direction at the point
+const WIDE = 250; // a car passes within 25 m of the racing line; anything further off is another piece of track
+const MOVING = 0.05; // 5 m/s in the feed's 1/10 m per ms: a parked car's position wanders
+const GAP_MS = 1500; // longer without a position, and the moment of passing would be a guess
+
+/**
+ * Every pass of the detection point in one window of positions, and whether the car was within a second of the car
+ * before it. Timed between the two positions around it; against the feed's own times at the start line and the sector
+ * ends, gaps found this way are about 65 ms out, and 170 ms at most nine times in ten.
+ */
+function passes(R: Race, i: number, loc: ReadonlyMap<number, readonly Sample[]>): Map<number, Seen[]> {
+  const line = R.outline!, cum = R.cum!, total = cum.at(-1)!, point = OT_DETECTION[R.session.circuit_key];
+  const spot = point ? { x: point[0], y: point[1] } : line[0]; // an unknown circuit: the start line
+  const d = lapFraction(line, cum, spot) * total;
+  const near = (to: number) => line[Math.min(line.length - 1, Math.max(0, cum.findIndex((c) => c >= to)))];
+  // Step to the next points of the line past the aim, over its ends too.
+  const a = near(d - AIM < 0 ? d - AIM + total : d - AIM), b = near((d + AIM) % total);
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / len, ty = (b.y - a.y) / len;
+  const along = (p: Sample) => (p.x - spot.x) * tx + (p.y - spot.y) * ty, across = (p: Sample) => (p.y - spot.y) * tx - (p.x - spot.x) * ty;
+  const all: { d: number; t: number }[] = [];
+  for (const [driver, list] of loc) {
+    for (let j = 1; j < list.length; j++) {
+      const p = list[j - 1], q = list[j], u = along(p), v = along(q), ms = q.t - p.t;
+      if (u >= 0 || v < 0 || ms > GAP_MS || v - u < ms * MOVING) continue;
+      const k = -u / (v - u), t = p.t + ms * k;
+      if (Math.abs(across(p) + (across(q) - across(p)) * k) <= WIDE && !inPit(R, driver, t)) all.push({ d: driver, t });
+    }
+  }
+  all.sort((x, y) => x.t - y.t);
+  const out = new Map<number, Seen[]>();
+  all.forEach(({ d: driver, t }, n) => {
+    if (chunkIndex(R, t) !== i || t < R.t0) return; // the windows overlap: each pass counts in its own
+    out.set(driver, [...(out.get(driver) ?? []), { t, close: n > 0 && t - all[n - 1].t < WITHIN_MS }]);
   });
   return out;
+}
+
+const seen = new WeakMap<object, { outline: unknown; out: Map<number, Seen[]> }>();
+function passesIn(R: Race, i: number) {
+  const loc = R.chunks[i];
+  if (!(loc instanceof Map) || !R.outline || !R.cum) return null;
+  const kept = seen.get(loc);
+  if (kept?.outline === R.outline) return kept.out;
+  const out = passes(R, i, loc);
+  seen.set(loc, { outline: R.outline, out });
+  return out;
+}
+
+/**
+ * Whether a driver probably has Overtake at the playhead: within a second at their last detection, with Overtake on
+ * since, until their next one. False while the positions that would tell are still loading.
+ */
+export function hasOvertake(R: Race, d: number): boolean {
+  const on = R.overtake?.find((p) => R.t >= p.start && R.t < p.end);
+  if (!on) return false;
+  const now = chunkIndex(R, R.t);
+  for (const i of [now, now - 1]) { // a lap is far shorter than a window
+    const found = passesIn(R, i);
+    if (!found) return false;
+    const last = lastAt(found.get(d), R.t);
+    // A lap and a bit later the next detection is missing from the feed.
+    if (last) return last.close && last.t >= on.start && driverLap(R, d) - (lastAt(R.laps.get(d), last.t)?.lap_number ?? 1) <= 1;
+  }
+  return false;
 }
 
 export const during = (list: readonly Period[] | undefined, t: number) => !!list?.some((p) => t >= p.start && t < p.end);

@@ -139,8 +139,12 @@ be known, and marks what it works out as "est.":
 
 - **Overtake on/off** is race control's own message. A safety car or red flag turns it off without one; after a virtual
   safety car it comes back without one.
-- **OT** beside a driver: they crossed the line less than a second after the car before them, with Overtake on. The real
-  gap and detection point are set for each event. At Monza this agreed with the feed's own gaps 96 % of the time.
+- **The OT line** on the map (races, with the ERS switch) is the FIA's detection point, read off its circuit maps like the
+  active aero zones.
+- **OT** beside a driver: with Overtake on, they passed that point less than a second after the car before them. It lasts
+  until they pass it again. The times come from the position data, about four a second: against exact times at the start
+  line and the sector ends, gaps are typically 65 ms out, so a gap very near one second can go either way. The feed
+  doesn't say who really has Overtake or uses it. Where the detection point isn't known, the start line stands in.
 - **ERS** comes from how hard a flat-out car accelerates. Power per kg falls in two groups, engine only and engine plus
   battery (checked on eight 2026 races). Below 180 km/h, near top speed and between the groups it says "unclear".
 - **ERS zones** are where most cars do one or the other on an ordinary mid-race lap; in other sessions, the fastest lap.

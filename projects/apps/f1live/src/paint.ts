@@ -16,6 +16,7 @@ export interface MapScene {
   cars: MapCar[]; // paint order, last on top
   sc: { x: number; y: number; alpha: number } | null;
   corners?: CornerMark[]; sectors?: SectorMark[]; // absent while there is no data for them
+  detect?: SectorMark; // where Overtake is decided, drawn with the drs layer
   /** Present in the circle view: the ring's geometry and the gap shown in its centre. */
   ring?: {
     cx: number; cy: number; r: number; dir: Dir;
@@ -111,10 +112,11 @@ export function paintMap(
     for (const c of scene.corners) ctx.fillText(c.text, c.x, c.y + 1);
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
-  if (layers.sectors && scene.sectors) {
+  for (const [colour, marks] of [['--map-ot', layers.drs && scene.detect && [scene.detect]], ['--map-gap', layers.sectors && scene.sectors]] as const) {
+    if (!marks) continue;
     ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.strokeStyle = ctx.fillStyle = v('--map-gap', 'white'); ctx.lineWidth = 2;
-    for (const s of scene.sectors) {
+    ctx.strokeStyle = ctx.fillStyle = v(colour, 'white'); ctx.lineWidth = 2;
+    for (const s of marks) {
       ctx.beginPath(); ctx.moveTo(...s.a); ctx.lineTo(...s.b); ctx.stroke();
       if (s.flag) chequered(ctx, s.x - 11, s.y);
       ctx.fillText(s.text, s.x + (s.flag ? 9 : 0), s.y + 1);
