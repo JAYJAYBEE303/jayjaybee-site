@@ -35,7 +35,7 @@ export function Page({ source }: { source: Source }) {
     help: () => dlg.toggle('help'), play: actions.togglePlay,
     back10: () => actions.seekBy(-10), fwd10: () => actions.seekBy(10), back1: () => actions.seekBy(-1), fwd1: () => actions.seekBy(1),
     faster: () => actions.stepSpeed(1), slower: () => actions.stepSpeed(-1), restart: actions.restart,
-    labels: actions.toggleLabels, drs: actions.toggleDrs, events: actions.toggleEvents, expand: toggleMap,
+    labels: actions.toggleLabels, drs: actions.toggleDrs, expand: toggleMap,
     drivers: () => showStandings('drivers'), teams: () => showStandings('teams'),
   };
   useShortcuts((s) => handlers[s](), () => dlg.isOpen('help'));

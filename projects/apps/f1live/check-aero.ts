@@ -52,7 +52,7 @@ const race = (year: number, key = circuit) => {
   return R;
 };
 const ui = (aero = true): SourceUi => ({
-  error: null, prefs: { speed: 1, names: true, drs: false, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false, aero },
+  error: null, prefs: { speed: 1, names: true, drs: false, mph: false, circle: false, corners: false, sectors: false, gaps: false, aero },
   mapNote: '', reduced: false, years: [2026], year: 2026, sessions: [], sessionValue: '', standKind: 'drivers', standingsMsg: '', standRows: [], tab: 'telemetry', pickOrder: [], legendText: '',
 } as unknown as SourceUi);
 const layers = (R: ReturnType<typeof race>, on = true) => { const vm = toViewModel(toSnapshot(R, ui(on))); return { has: vm.ers, on: vm.layers.aero, note: vm.layerNote }; };

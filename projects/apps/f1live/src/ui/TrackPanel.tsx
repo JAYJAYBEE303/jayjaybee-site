@@ -6,17 +6,15 @@ import './TrackPanel.css';
 export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
   vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null>; big: boolean; onExpand: () => void;
 }) {
-  const layers = [
-    { label: 'Names', key: '', on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
-    { label: vm.ers ? 'ERS' : 'DRS', key: vm.ers ? 'tp-drs-key tp-ers-key' : 'tp-drs-key', on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
-    ...(vm.ers ? [{
-      label: 'Aero', key: 'tp-drs-key tp-aero-key', on: vm.layers.aero, fg: vm.layers.aero ? 'var(--text-primary)' : 'var(--text-tertiary)',
-      bar: vm.layers.aero ? 'var(--accent)' : 'transparent', toggle: () => actions.toggleLayer('aero'),
-    }] : []),
-    { label: 'Events', key: '', on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
-  ];
-  // Off unless asked for: the map starts simple.
-  const extras = [['Corners', 'corners'], ['Sectors', 'sectors'], ['Gaps', 'gaps']] as const;
+  const layer = (label: string, key: keyof ViewModel['layers']) => ({ label, on: vm.layers[key], toggle: () => actions.toggleLayer(key), swatch: '' });
+  const groups = [
+    ['On the track', [
+      { label: vm.ers ? 'ERS' : 'DRS', on: vm.drs, toggle: actions.toggleDrs, swatch: vm.ers ? 'tp-drs-key tp-ers-key' : 'tp-drs-key' },
+      ...(vm.ers ? [{ ...layer('Aero', 'aero'), swatch: 'tp-drs-key tp-aero-key' }] : []),
+      layer('Corners', 'corners'), layer('Sectors', 'sectors'),
+    ]],
+    ['By each car', [{ label: 'Names', on: vm.labels, toggle: actions.toggleLabels, swatch: '' }, layer('Gaps', 'gaps')]],
+  ] as const;
   return (
     <>
       <section aria-label="Track map" className="tp-map">
@@ -45,13 +43,11 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
         </button>
         <div className="tp-scrub">
           <input type="range" min={0} max={vm.scrubMax} step={1} value={vm.scrubVal} onChange={(e) => actions.scrub(Number(e.target.value))} aria-label="Race time" className="tp-range" />
-          {vm.eventsOn && (
-            <div aria-hidden="true" className="tp-events">
-              {vm.events.map((ev, i) => (
-                <span key={i} title={ev.label} className="tp-event" style={{ left: `${ev.left}%`, width: `${ev.width}%`, background: ev.bg }} />
-              ))}
-            </div>
-          )}
+          <div aria-hidden="true" className="tp-events">
+            {vm.events.map((ev, i) => (
+              <span key={i} title={ev.label} className="tp-event" style={{ left: `${ev.left}%`, width: `${ev.width}%`, background: ev.bg }} />
+            ))}
+          </div>
           {vm.lapMarks.length > 0 && (
             <div aria-hidden="true" className="tp-laps">
               {vm.lapMarks.map((m) => <span key={m.lap} title={`Lap ${m.lap}`} className="tp-lapmark" style={{ left: `${m.left}%` }}>{m.lap}</span>)}
@@ -63,20 +59,15 @@ export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
           <select value={vm.speedValue} onChange={(e) => actions.setSpeed(Number(e.target.value))} aria-label="Playback speed" className="tp-speed">
             {vm.speeds.map((sp) => <option key={sp.value} value={sp.value}>{sp.label}</option>)}
           </select>
-          <div role="group" aria-label="Map layers" className="tp-layers">
-            {layers.map((l) => (
-              <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn" style={{ color: l.fg }}>
-                {l.key && <span aria-hidden="true" className={l.key} />}{l.label}<span aria-hidden="true" className="seg-bar" style={{ background: l.bar }} />
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="Map details" className="tp-seg">
-            {extras.map(([label, key]) => (
-              <button key={key} type="button" onClick={() => actions.toggleLayer(key)} aria-pressed={vm.layers[key]} className="seg-btn">
-                {label}<span aria-hidden="true" className="seg-bar" />
-              </button>
-            ))}
-          </div>
+          {groups.map(([name, buttons]) => (
+            <div key={name} role="group" aria-label={name} className="tp-seg">
+              {buttons.map((l) => (
+                <button key={l.label} type="button" onClick={l.toggle} aria-pressed={l.on} className="seg-btn">
+                  {l.swatch && <span aria-hidden="true" className={l.swatch} />}{l.label}<span aria-hidden="true" className="seg-bar" />
+                </button>
+              ))}
+            </div>
+          ))}
           {vm.layerNote !== '' && <p role="status" className="tp-note">{vm.layerNote}</p>}
         </div>
       </section>

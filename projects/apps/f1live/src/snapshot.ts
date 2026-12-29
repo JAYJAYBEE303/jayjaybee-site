@@ -82,7 +82,7 @@ export interface Snapshot {
   speeds: Option[]; speedValue: string; speedLabel: string;
   ers?: boolean; // 2026 on: ERS and Overtake instead of DRS
   overtake?: 'on' | 'off' | null; // null outside races
-  labels: boolean; drs: boolean; eventsOn: boolean;
+  labels: boolean; drs: boolean;
   mph: boolean; circle: boolean;
   layers: MapLayers; layerNote: string; // optional map layers, and why one that's on isn't showing ('' = nothing to say)
   years: Option[]; yearValue: string; sessions: Option[]; sessionValue: string;
@@ -95,7 +95,7 @@ export interface Snapshot {
 export interface Actions {
   togglePlay(): void; seekBy(sec: number): void; restart(): void; scrub(sec: number): void;
   setSpeed(idx: number): void; stepSpeed(by: 1 | -1): void;
-  toggleLabels(): void; toggleDrs(): void; toggleEvents(): void;
+  toggleLabels(): void; toggleDrs(): void;
   setMph(on: boolean): void; setCircle(on: boolean): void; toggleLayer(k: keyof MapLayers): void;
   select(d: number, add: boolean): void; toggleDriver(d: number): void;
   setTab(t: TabId): void; showStandings(k: StandKind): void;

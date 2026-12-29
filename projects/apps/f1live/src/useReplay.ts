@@ -19,18 +19,17 @@ const PREFS = 'f1live.prefs';
 export const thisYear = new Date().getFullYear();
 export const YEARS = Array.from({ length: thisYear - FIRST_SEASON + 1 }, (_, i) => thisYear - i);
 
-export type Prefs = { speed: number; names: boolean; drs: boolean; events: boolean; mph: boolean; circle: boolean; corners: boolean; sectors: boolean; gaps: boolean; aero: boolean };
+export type Prefs = { speed: number; names: boolean; drs: boolean; mph: boolean; circle: boolean; corners: boolean; sectors: boolean; gaps: boolean; aero: boolean };
 type Meeting = { meeting_key: number; meeting_name: string };
 const msg = (err: unknown) => (err as Error).message;
 
 function loadPrefs(): Prefs {
-  const p: Prefs = { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false, aero: true };
+  const p: Prefs = { speed: 1, names: true, drs: true, mph: false, circle: false, corners: false, sectors: false, gaps: false, aero: true };
   try {
     const s = JSON.parse(localStorage.getItem(PREFS) ?? '{}') ?? {};
     if (SPEEDS.includes(s.speed)) p.speed = s.speed;
     if (typeof s.names === 'boolean') p.names = s.names;
     if (typeof s.drs === 'boolean') p.drs = s.drs;
-    if (typeof s.events === 'boolean') p.events = s.events;
     if (typeof s.mph === 'boolean') p.mph = s.mph;
     if (typeof s.circle === 'boolean') p.circle = s.circle;
     for (const k of ['corners', 'sectors', 'gaps', 'aero'] as const) if (typeof s[k] === 'boolean') p[k] = s[k];

@@ -144,7 +144,7 @@ test('gaps are to the car ahead in the race, whoever is nearby on the track', ()
   const R = real(SILVERSTONE);
   R.t = ms(100.5);
   const rows = toSnapshot(R, {
-    tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: true },
+    tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, mph: false, circle: false, corners: false, sectors: false, gaps: true },
     reduced: false, pickOrder: [1, 11, 44], years: [2024], year: 2024, sessions: [], sessionValue: '9', mapNote: '', error: null, standingsMsg: null, meetingShort: '',
   });
   const tags = gapTags(R);

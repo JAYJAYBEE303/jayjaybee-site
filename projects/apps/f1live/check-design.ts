@@ -18,7 +18,7 @@ import { raceSession, lap, raceData, at, ms } from './test/race-fixture.ts';
 import { INTERLAGOS, SILVERSTONE, SUZUKA, SUZUKA_RED_FLAG } from './test/outlines.ts';
 
 const ui = (extra: Partial<SourceUi> = {}): SourceUi => ({
-  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false }, reduced: false,
+  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, mph: false, circle: false, corners: false, sectors: false, gaps: false }, reduced: false,
   pickOrder: [1, 11, 44], years: [2024], year: 2024, sessions: [{ value: '9', label: 'X · Race' }], sessionValue: '9',
   mapNote: '', error: null, standingsMsg: null, meetingShort: 'Test GP', ...extra,
 });
@@ -192,7 +192,7 @@ assert.equal(SCENARIOS.length, 10);
 for (const name of SCENARIOS) {
   const s = mockRun(name).snap();
   const got = { ...s, years: labels(s.years), sessions: labels(s.sessions) } as Record<string, unknown>;
-  const want = golden[name].snap;
+  const { eventsOn: _, ...want } = golden[name].snap; // the safety car / red flag bar is always on here
   assert.ok(Object.keys(want).length > 40, `${name}: golden snapshot compared too few keys`);
   // Gaps is a section in the reference and a tab here: leave it out of the comparison, check everything else.
   const ours: Record<string, unknown> = { ...got, tabs: dropGaps(got.tabs as { id: string }[]) };
@@ -290,8 +290,10 @@ function project(got: unknown, want: unknown, tally: { n: number }, path: string
 for (const name of SCENARIOS) {
   const vm = toViewModel(mockRun(name).snap()) as unknown as Record<string, unknown>;
   const want = norm(golden[name].vm) as Record<string, unknown>;
-  // Deliberate departures from the reference: the header chip is gone, Gaps became an analysis tab, and F expands the map.
-  delete want.chipDot; delete want.chipText;
+  // Deliberate departures from the reference: the header chip is gone, Gaps became an analysis tab, F expands the map,
+  // the safety car / red flag bar is always on, and the switches take their colours from CSS.
+  for (const k of ['chipDot', 'chipText', 'eventsOn', 'eventsFg', 'eventsBar', 'labelsFg', 'labelsBar', 'drsFg', 'drsBar']) delete want[k];
+  want.shortcuts = (want.shortcuts as { k: string }[]).filter((s) => s.k !== 'B');
   vm.shortcuts = (vm.shortcuts as { k: string }[]).filter((s) => s.k !== 'F');
   vm.tabs = dropGaps(vm.tabs as { id: string }[]);
   want.years = asOptions(want.years);
@@ -395,6 +397,7 @@ console.log('viewModel ok');
   assert.equal(shortcutFor(k('c'), false), 'drivers');
   assert.equal(shortcutFor(k('a'), false), 'teams');
   assert.equal(shortcutFor(k('F'), false), 'expand');
+  assert.equal(shortcutFor(k('b'), false), null); // the safety car / red flag bar can't be hidden
   assert.equal(shortcutFor(k('f'), true), null);
   assert.equal(shortcutFor(k('r', { field: true }), false), null);
   for (const key of ['h', ' ', 'ArrowUp', 'c']) assert.equal(shortcutFor(k(key, { ctrl: true }), false), null, key);
@@ -447,7 +450,7 @@ console.log('viewModel ok');
   R.selected = new Set([1]);
   R.t = ms(250);
   R.car.set(`1:${chunkIndex(R, R.t)}`, [{ t: R.t - 1, speed: 300, throttle: 80, brake: 0, n_gear: 8, drs: 0 }]);
-  const prefs = { speed: 1, names: true, drs: true, events: true, mph: true, circle: false, corners: false, sectors: false, gaps: false };
+  const prefs = { speed: 1, names: true, drs: true, mph: true, circle: false, corners: false, sectors: false, gaps: false };
   const imp = toSnapshot(R, ui({ prefs }));
   assert.deepEqual([imp.mph, imp.telemetry[0].speed, imp.telemetry[0].throttle], [true, '186', 80]);
   assert.equal(toSnapshot(R, ui()).telemetry[0].speed, '300');
