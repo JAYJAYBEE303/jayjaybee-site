@@ -4,7 +4,9 @@ import type { Actions } from '../snapshot.ts';
 import type { ViewModel } from '../viewModel.ts';
 import './TrackPanel.css';
 
-export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null> }) {
+export function TrackPanel({ vm, actions, mapRef, big, onExpand }: {
+  vm: ViewModel; actions: Actions; mapRef: RefObject<HTMLCanvasElement | null>; big: boolean; onExpand: () => void;
+}) {
   const [display, setDisplay] = useState(false); // the Display settings row, open or closed
   const layers = [
     { label: 'Names', key: false, on: vm.labels, fg: vm.labelsFg, bar: vm.labelsBar, toggle: actions.toggleLabels },
@@ -17,13 +19,16 @@ export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Ac
     <>
       <section aria-label="Track map" className="tp-map">
         <div className="tp-map-head mono-label">
-          <span>{vm.session.circuit}</span>
-          <div role="group" aria-label="Map shape" className="tp-seg">
-            {([['Circuit', false], ['Circle', true]] as const).map(([label, on]) => (
-              <button key={label} type="button" onClick={() => actions.setCircle(on)} aria-pressed={vm.circle === on} className="seg-btn tp-shape">
-                {label}<span aria-hidden="true" className="seg-bar" />
-              </button>
-            ))}
+          <span>{vm.session.circuit}{big && <span className="tp-lap"> · {vm.heroA} {vm.heroB}</span>}</span>
+          <div className="tp-views">
+            <div role="group" aria-label="Map shape" className="tp-seg">
+              {([['Circuit', false], ['Circle', true]] as const).map(([label, on]) => (
+                <button key={label} type="button" onClick={() => actions.setCircle(on)} aria-pressed={vm.circle === on} className="seg-btn tp-shape">
+                  {label}<span aria-hidden="true" className="seg-bar" />
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={onExpand} aria-label={big ? 'Close expanded map' : 'Expand map'} className="btn-ghost tp-expand">{big ? 'Close' : 'Expand'}</button>
           </div>
           <span>Air {vm.weather.air} · Track {vm.weather.track}</span>
         </div>

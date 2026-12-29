@@ -18,20 +18,18 @@ one tap away in four expanders, whose closed line shows the headline value: race
 units). Don't nest them, and don't set `open` from React: the browser keeps it through the
 4 Hz re-render.
 
-Practice, qualifying, sprint qualifying and sprint sessions replay the same
-way. Qualifying shows Q1/Q2/Q3 best times, and a Fastest lap tab compares
-drivers' speed, throttle, brake and gear over their best lap; each graph,
-or all four, expands to a large window. The map can switch from the circuit to a
-circle, to show how far round the lap cars are from each other; the track reshapes from
-one to the other, and the circle runs the same way round as the circuit. Under Display, three more map
-layers start off: corner numbers (circuit view), lines where sectors 1 and 2 end, and each driver's place and time
-to the car ahead in the race, whoever is nearby on the track. Speeds read in
-km/h or mph. C and A
-open live championship standings. The Telemetry tab also shows measured
-tyre wear (seconds per lap, and time lost against new tyres). The map is rotated to match TV
-graphics where the circuit data allows. Playback preferences are
-remembered, and session data is saved in the browser so races reopen
-instantly, The staged roadmap to full parity is in `PLAN.md`.
+Practice, qualifying, sprint qualifying and sprint sessions replay the same way. Qualifying shows Q1/Q2/Q3
+best times, and a Fastest lap tab compares drivers' speed, throttle, brake and gear over their best lap; each
+graph, or all four, expands to a large window. The map can switch from the circuit to a circle, to show how
+far round the lap cars are from each other; the track reshapes from one to the other, and the circle runs the
+same way round as the circuit. Under Display, three more map layers start off: corner numbers (circuit view),
+lines where sectors 1 and 2 end, and each driver's place and time to the car ahead in the race, whoever is
+nearby on the track. Expand (or F) gives the map the whole window, with the playback bar and, where it fits,
+the race order; Close, F or Esc goes back. Speeds read in km/h or mph. C and A open live championship
+standings. The Telemetry tab also shows measured tyre wear (seconds per lap, and time lost against new tyres).
+The map is rotated to match TV graphics where the circuit data allows. Playback preferences are remembered,
+and session data is saved in the browser so races reopen instantly, The staged roadmap to full parity is in
+`PLAN.md`.
 
 It is a web port of the race view from
 [f1-race-replay](https://github.com/IAmTomShaw/f1-race-replay), a desktop

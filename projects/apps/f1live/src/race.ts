@@ -75,7 +75,7 @@ export type Race = {
   rot?: number;
   corners?: Corner[]; // undefined while loading; [] when there is no data for the circuit
   sectorEnds?: [number, number] | null; // shares of the lap where sectors 1 and 2 end
-  view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; map: (p: Pt) => [number, number] };
+  view?: { w: number; h: number; pad: number; outline: Sample[]; rot?: number; turn: boolean; map: (p: Pt) => [number, number] };
   drs: Sample[][] | null;
   selected: Set<number>;
   car: Map<string, CarRow[] | 'loading'>; // `${driver}:${window}` -> car_data rows

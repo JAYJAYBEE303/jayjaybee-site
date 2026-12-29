@@ -7,7 +7,7 @@ import type { Pt } from './replay.ts';
 import { cornerMarks, ringSectorMarks, sectorMarks } from './trackMarks.ts';
 import { chunkIndex, gapTags, inPit, order } from './race.ts';
 import type { Race } from './race.ts';
-import { paintMap } from './paint.ts';
+import { cssVar, paintMap } from './paint.ts';
 import type { MapCar, MapScene } from './paint.ts';
 
 const SC_LEAD = 0.1; // simulated safety car runs ~10 % of a lap ahead of the leader
@@ -18,21 +18,27 @@ let css: CSSStyleDeclaration | undefined;
 export const color = (name: string) => (css ??= getComputedStyle(document.documentElement)).getPropertyValue(name).trim();
 
 // World -> canvas mapping that fits the (rotated) outline; recomputed when size, pad, outline or rotation change.
-function viewOf(R: Race, w: number, h: number, pad: number) {
+// `turn` allows a further quarter turn, taken only where it makes the circuit bigger.
+function viewOf(R: Race, w: number, h: number, pad: number, turn = false) {
   const v = R.view;
-  if (v && v.w === w && v.h === h && v.pad === pad && v.outline === R.outline && v.rot === R.rot) return v.map;
-  const turn = rotator(R.rot ?? 0);
-  const pts = R.outline!.map(turn);
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const scale = Math.min((w - pad * 2) / (maxX - minX || 1), (h - pad * 2) / (maxY - minY || 1));
-  const ox = (w - (maxX - minX) * scale) / 2, oy = (h - (maxY - minY) * scale) / 2;
-  // World y points up, screen y points down.
-  const map = (p: Pt): [number, number] => {
-    const q = turn(p);
-    return [ox + (q.x - minX) * scale, oy + (maxY - q.y) * scale];
+  if (v && v.w === w && v.h === h && v.pad === pad && v.outline === R.outline && v.rot === R.rot && v.turn === turn) return v.map;
+  const fit = (deg: number) => {
+    const rotate = rotator(deg);
+    const pts = R.outline!.map(rotate);
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const scale = Math.min((w - pad * 2) / (maxX - minX || 1), (h - pad * 2) / (maxY - minY || 1));
+    const ox = (w - (maxX - minX) * scale) / 2, oy = (h - (maxY - minY) * scale) / 2;
+    // World y points up, screen y points down.
+    const map = (p: Pt): [number, number] => {
+      const q = rotate(p);
+      return [ox + (q.x - minX) * scale, oy + (maxY - q.y) * scale];
+    };
+    return { scale, map };
   };
-  R.view = { w, h, pad, outline: R.outline!, rot: R.rot, map };
+  const upright = fit(R.rot ?? 0), side = turn ? fit((R.rot ?? 0) + 90) : upright;
+  const { map } = side.scale > upright.scale ? side : upright;
+  R.view = { w, h, pad, outline: R.outline!, rot: R.rot, turn, map };
   return map;
 }
 
@@ -92,9 +98,9 @@ export function realRing(R: Race, w: number, h: number, pad: number): MapScene |
 }
 
 /** The race at the playhead as canvas-space geometry; null until the outline is known. */
-export function realScene(R: Race, w: number, h: number, pad: number): MapScene | null {
+export function realScene(R: Race, w: number, h: number, pad: number, turn = false): MapScene | null {
   if (!R.outline) return null;
-  const view = viewOf(R, w, h, pad);
+  const view = viewOf(R, w, h, pad, turn);
   const ranked = order(R);
   const sc = R.periods.sc.find((p) => R.t >= p.start && R.t <= p.end);
   const leader = sc && R.cum && carAt(R, ranked[0]);
@@ -123,6 +129,6 @@ export function realScene(R: Race, w: number, h: number, pad: number): MapScene 
 export const drawMap = (canvas: HTMLCanvasElement, R: Race | null, prefs: { names: boolean; drs: boolean; corners: boolean; sectors: boolean; gaps: boolean }, k: number) =>
   paintMap(canvas, (w, h, pad) => {
     if (!R) return null;
-    const map = k < 1 ? realScene(R, w, h, pad) : null, ring = k > 0 ? realRing(R, w, h, pad) : null;
+    const map = k < 1 ? realScene(R, w, h, pad, cssVar(canvas, '--map-turn', '0') === '1') : null, ring = k > 0 ? realRing(R, w, h, pad) : null;
     return map && ring ? morphScene(map, ring, k, w, h, pad) : map ?? ring;
   }, { ...prefs, labels: prefs.names });

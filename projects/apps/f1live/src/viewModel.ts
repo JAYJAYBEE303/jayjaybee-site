@@ -86,7 +86,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 const SHORTCUTS: Shortcut[] = [
   ['Space', 'Play / pause'], ['← →', 'Back / forward 10 s'], [', .', 'Back / forward 1 s'], ['↑ ↓', 'Faster / slower'], ['R', 'Restart'],
-  ['L', 'Driver names'], ['D', 'DRS zones'], ['B', 'Safety car / red flag bar'], ['C', "Drivers' standings"], ['A', "Constructors' standings"], ['H', 'This list'],
+  ['L', 'Driver names'], ['D', 'DRS zones'], ['B', 'Safety car / red flag bar'], ['F', 'Expand / close map'], ['C', "Drivers' standings"], ['A', "Constructors' standings"], ['H', 'This list'],
 ].map(([k, v]) => ({ k, v }));
 
 const OFF = { bg: 'var(--light-off)' };

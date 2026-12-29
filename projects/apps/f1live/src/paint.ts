@@ -61,8 +61,11 @@ export function paintMap(
 ) {
   const g = fit(canvas);
   if (!g) return;
-  const { ctx, w, h } = g;
+  const { ctx } = g;
   const v = (name: string, fb: string) => cssVar(canvas, name, fb);
+  // The expanded map is drawn larger, not just further apart: names, cars and track grow with it.
+  const scale = Number(v('--map-scale', '1')), w = g.w / scale, h = g.h / scale;
+  ctx.scale(scale, scale);
   ctx.clearRect(0, 0, w, h);
   const scene = build(w, h, Number(v('--map-pad', '26')));
   if (!scene) return;

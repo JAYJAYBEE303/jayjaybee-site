@@ -290,8 +290,9 @@ function project(got: unknown, want: unknown, tally: { n: number }, path: string
 for (const name of SCENARIOS) {
   const vm = toViewModel(mockRun(name).snap()) as unknown as Record<string, unknown>;
   const want = norm(golden[name].vm) as Record<string, unknown>;
-  // Deliberate departures from the reference: the header chip is gone, and Gaps became an analysis tab.
+  // Deliberate departures from the reference: the header chip is gone, Gaps became an analysis tab, and F expands the map.
   delete want.chipDot; delete want.chipText;
+  vm.shortcuts = (vm.shortcuts as { k: string }[]).filter((s) => s.k !== 'F');
   vm.tabs = dropGaps(vm.tabs as { id: string }[]);
   want.years = asOptions(want.years);
   want.sessions = asOptions(want.sessions);
@@ -393,6 +394,8 @@ console.log('viewModel ok');
   assert.equal(shortcutFor(k(','), false), 'back1');
   assert.equal(shortcutFor(k('c'), false), 'drivers');
   assert.equal(shortcutFor(k('a'), false), 'teams');
+  assert.equal(shortcutFor(k('F'), false), 'expand');
+  assert.equal(shortcutFor(k('f'), true), null);
   assert.equal(shortcutFor(k('r', { field: true }), false), null);
   for (const key of ['h', ' ', 'ArrowUp', 'c']) assert.equal(shortcutFor(k(key, { ctrl: true }), false), null, key);
   assert.equal(shortcutFor(k('Enter', { button: true }), false), null);

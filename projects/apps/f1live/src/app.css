@@ -17,6 +17,35 @@
   .page-grid > .tw { grid-area: tower; }
 }
 
+/* Expanded map: one screen tall, only the map and playback bar, with the race order beside them where there is room.
+   Everything else is hidden, not removed, so it is as it was on the way back. Warnings (.bn) stay. */
+.page-big { min-height: 100dvh; display: flex; flex-direction: column; }
+.page-big > :is(.hd, .sb, .ft), .page-big :is(.page-strip, .page-grid > .focus, .page-grid > .tw, .an) { display: none; }
+.page-big .page-main { flex: 1; width: 100%; max-width: none; padding: 12px; }
+.page-big .page-grid { flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 12px; }
+.page-big .page-track { grid-area: auto; gap: 8px; }
+.page-big .tp-map { flex: 1; display: flex; flex-direction: column; }
+.page-big .tp-map-body { flex: 1; height: auto; min-height: 200px; }
+.page-big .tp-canvas { position: absolute; inset: 0; }
+.page-big .tp-bar { padding: 8px 0 0; border-bottom: 0; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .page-big .page-grid { grid-template-columns: minmax(0, 1fr) 224px; }
+  .page-big .page-grid > .tw { display: block; grid-area: auto; --tw-row: round(down, clamp(24px, (100svh - var(--tw-head) - var(--tw-above, 25px)) / var(--tw-n), 44px), 1px); }
+  .page-big:has(.bn) .tw { --tw-above: 78px; }
+}
+/* phones: a wide circuit may lie on its side when the screen is upright; margins shrink when it is not */
+@media (max-width: 700px) and (orientation: portrait) { .page-big { --map-turn: 1; } }
+@media (max-height: 500px) {
+  .page-big { --map-pad: 16; }
+  .page-big .page-main { padding: 6px; }
+  .page-big .page-track { gap: 4px; }
+  .page-big .tp-map-head { padding-block: 0; }
+  .page-big .tp-bar { padding-top: 4px; }
+}
+@media (min-width: 900px) and (min-height: 700px) { .page-big { --map-scale: 1.25; } }
+@media (min-width: 1700px) and (min-height: 850px) { .page-big { --map-scale: 1.5; } }
+@media (min-width: 2300px) and (min-height: 1200px) { .page-big { --map-scale: 2; } }
+
 /* Chart hover tooltip (F1) */
 .tip { position: fixed; z-index: 30; pointer-events: none; padding: 6px 8px; background: var(--bg-surface-2); border: 1px solid var(--border-hairline); color: var(--text-primary); font: 11px/1.4 var(--font-mono); white-space: pre; }
 

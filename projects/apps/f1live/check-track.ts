@@ -12,6 +12,7 @@ import { morphScene } from './src/morph.ts';
 import { toSnapshot } from './src/toSnapshot.ts';
 import { createMockController } from './src/mock/controller.ts';
 import { mockScene } from './src/mock/data.ts';
+import { paintMap } from './src/paint.ts';
 import { INTERLAGOS, SILVERSTONE, SUZUKA } from './test/outlines.ts';
 import { ms, raceData, raceSession } from './test/race-fixture.ts';
 
@@ -196,4 +197,30 @@ test('each layer switches on its own and starts off', () => {
 test('tags: rather over a map label than missing, when that is the only room left', () => {
   const at = placeTags([car('A', 40, 20, 60)], 120, 40, [[0, 0, 120, 40]], new Map());
   assert.equal(at.size, 1);
+});
+
+// ---- expanded map ----
+test('expanded map: everything drawn grows together, and still fills the panel', () => {
+  const seen: Record<string, number[]> = {};
+  const g = globalThis as Record<string, unknown>, before = [g.getComputedStyle, g.devicePixelRatio];
+  for (const scale of ['', '1.5']) {
+    g.getComputedStyle = () => ({ getPropertyValue: (n: string) => (n === '--map-scale' ? scale : '') });
+    g.devicePixelRatio = 1;
+    let zoom = 1;
+    const ctx = new Proxy({ setTransform: (a: number) => { zoom = a; }, scale: (a: number) => { zoom *= a; } } as Record<string, unknown>,
+      { get: (o, k: string) => o[k] ?? (() => {}), set: () => true });
+    paintMap({ clientWidth: 1200, clientHeight: 900, width: 1200, height: 900, getContext: () => ctx } as unknown as HTMLCanvasElement,
+      (w, h) => { seen[scale] = [w, h, zoom]; return null; }, { labels: true, drs: true });
+  }
+  [g.getComputedStyle, g.devicePixelRatio] = before;
+  assert.deepEqual(seen[''], [1200, 900, 1]);
+  assert.deepEqual(seen['1.5'], [800, 600, 1.5]);
+});
+test('expanded map on an upright phone: a wide circuit turns on its side when that makes it bigger', () => {
+  const R = real(INTERLAGOS); R.rot = 258; // as broadcast: wider than tall
+  const size = (pts: XY[]) => [0, 1].map((k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k])));
+  const flat = size(realScene(R, 366, 600, 30)!.outline), turned = size(realScene(R, 366, 600, 30, true)!.outline);
+  assert.ok(Math.abs(turned[1] / turned[0] - flat[0] / flat[1]) < 0.01, 'same shape, a quarter round');
+  assert.ok(turned[1] > flat[0] * 1.15, `${flat} -> ${turned}`);
+  assert.deepEqual(size(realScene(R, 600, 366, 30, true)!.outline), size(realScene(R, 600, 366, 30)!.outline), 'no turn where it would not help');
 });
