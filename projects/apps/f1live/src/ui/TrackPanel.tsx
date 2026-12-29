@@ -11,6 +11,8 @@ export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Ac
     { label: 'DRS', key: true, on: vm.drs, fg: vm.drsFg, bar: vm.drsBar, toggle: actions.toggleDrs },
     { label: 'Events', key: false, on: vm.eventsOn, fg: vm.eventsFg, bar: vm.eventsBar, toggle: actions.toggleEvents },
   ];
+  // Off unless asked for: the map starts simple.
+  const extras = [['Corners', 'corners'], ['Sectors', 'sectors'], ['Gaps', 'gaps']] as const;
   return (
     <>
       <section aria-label="Track map" className="tp-map">
@@ -59,6 +61,13 @@ export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Ac
               </button>
             ))}
           </div>
+          <div role="group" aria-label="Map details" className="tp-seg">
+            {extras.map(([label, key]) => (
+              <button key={key} type="button" onClick={() => actions.toggleLayer(key)} aria-pressed={vm.layers[key]} className="seg-btn">
+                {label}<span aria-hidden="true" className="seg-bar" />
+              </button>
+            ))}
+          </div>
           <div role="group" aria-label="Speed units" className="tp-seg">
             {([['km/h', false], ['mph', true]] as const).map(([label, on]) => (
               <button key={label} type="button" onClick={() => actions.setMph(on)} aria-pressed={vm.mph === on} className="seg-btn tp-unit">
@@ -66,6 +75,7 @@ export function TrackPanel({ vm, actions, mapRef }: { vm: ViewModel; actions: Ac
               </button>
             ))}
           </div>
+          {vm.layerNote !== '' && <p role="status" className="tp-note">{vm.layerNote}</p>}
         </div>
       </section>
     </>

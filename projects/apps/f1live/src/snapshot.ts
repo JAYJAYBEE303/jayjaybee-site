@@ -45,6 +45,9 @@ export interface Banner { kind: 'feed' | 'red' | 'sc' | 'vsc' | 'chequered'; tit
 export interface Tab { id: TabId; label: string; selected: boolean }
 export interface PickerItem { d: number; code: string; colour: string; selected: boolean }
 
+/** Map layers that start off, for a simpler or a more detailed map. */
+export interface MapLayers { corners: boolean; sectors: boolean; gaps: boolean }
+
 export interface Charts {
   laps: Series[]; lapsY: [number, number] | null;
   positions: Series[]; posMax: number;
@@ -75,6 +78,7 @@ export interface Snapshot {
   speeds: Option[]; speedValue: string; speedLabel: string;
   labels: boolean; drs: boolean; eventsOn: boolean;
   mph: boolean; circle: boolean;
+  layers: MapLayers; layerNote: string; // optional map layers, and why one that's on isn't showing ('' = nothing to say)
   years: Option[]; yearValue: string; sessions: Option[]; sessionValue: string;
   nextSession: { title: string; name: string; when: string; countdown: string };
   skeleton: { k: number; w: number }[];
@@ -86,7 +90,7 @@ export interface Actions {
   togglePlay(): void; seekBy(sec: number): void; restart(): void; scrub(sec: number): void;
   setSpeed(idx: number): void; stepSpeed(by: 1 | -1): void;
   toggleLabels(): void; toggleDrs(): void; toggleEvents(): void;
-  setMph(on: boolean): void; setCircle(on: boolean): void;
+  setMph(on: boolean): void; setCircle(on: boolean): void; toggleLayer(k: keyof MapLayers): void;
   select(d: number, add: boolean): void; toggleDriver(d: number): void;
   setTab(t: TabId): void; showStandings(k: StandKind): void;
   setYear(v: string): void; setSession(v: string): void;

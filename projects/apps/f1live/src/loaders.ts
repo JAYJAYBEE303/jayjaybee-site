@@ -4,6 +4,7 @@ import { api } from './openf1.ts';
 import { byDriver, lapOutline, cumulative, toMs, drsRuns, timed, lapTrace, lastAt, bestLap } from './replay.ts';
 import type { Sample, CarRow, Lap } from './replay.ts';
 import { chunkIndex, windowQuery } from './race.ts';
+import { sectorEnds } from './trackMarks.ts';
 import type { Race, Session } from './race.ts';
 
 type Current = () => Race | null;
@@ -30,6 +31,8 @@ export async function loadChunks(R: Race, current: Current, onError: (msg: strin
       const pts = lapOutline(R.chunks[i] as Map<number, Sample[]>, R.laps);
       if (pts.length > 10) { R.outline = pts; R.cum = cumulative(pts); }
     }
+    // One window of a race settles it; a quiet practice window may need the next one.
+    if (R.outline && !R.sectorEnds) R.sectorEnds = sectorEnds(R.laps, R.chunks, R.outline, R.cum!);
   }
 }
 

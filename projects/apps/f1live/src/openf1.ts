@@ -1,5 +1,7 @@
 // OpenF1 fetch, throttled, with finished sessions kept in the Cache API.
 
+import { parseCircuit } from './trackMarks.ts';
+
 const API = 'https://api.openf1.org/v1/';
 let nextSlot = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -32,14 +34,12 @@ export async function api<T = unknown>(path: string): Promise<T[]> {
 
 export const clearCache = () => globalThis.caches?.delete(CACHE).catch(() => {});
 
-// Circuit rotation (degrees) as used by broadcast maps; FastF1's source. Optional: null on failure.
-export async function circuitRotation(circuitKey: number, year: number): Promise<number | null> {
+// Map rotation (degrees, as on broadcast maps) and corner numbers; FastF1's source. Optional: nothing on failure.
+export async function circuitInfo(circuitKey: number, year: number) {
   try {
     const res = await fetch(`https://api.multiviewer.app/api/v1/circuits/${circuitKey}/${year}`);
-    if (!res.ok) return null;
-    const { rotation } = await res.json();
-    return typeof rotation === 'number' ? rotation : null;
+    return parseCircuit(res.ok ? await res.json() : null);
   } catch {
-    return null; // blocked or offline: map stays unrotated
+    return parseCircuit(null); // blocked or offline: map stays unrotated, corners unnumbered
   }
 }

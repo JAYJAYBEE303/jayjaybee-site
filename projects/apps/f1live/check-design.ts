@@ -18,7 +18,7 @@ import { raceSession, lap, raceData, at, ms } from './test/race-fixture.ts';
 import { INTERLAGOS, SILVERSTONE, SUZUKA, SUZUKA_RED_FLAG } from './test/outlines.ts';
 
 const ui = (extra: Partial<SourceUi> = {}): SourceUi => ({
-  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false }, reduced: false,
+  tab: 'telemetry', standKind: 'drivers', prefs: { speed: 1, names: true, drs: true, events: true, mph: false, circle: false, corners: false, sectors: false, gaps: false }, reduced: false,
   pickOrder: [1, 11, 44], years: [2024], year: 2024, sessions: [{ value: '9', label: 'X · Race' }], sessionValue: '9',
   mapNote: '', error: null, standingsMsg: null, meetingShort: 'Test GP', ...extra,
 });
@@ -444,7 +444,7 @@ console.log('viewModel ok');
   R.selected = new Set([1]);
   R.t = ms(250);
   R.car.set(`1:${chunkIndex(R, R.t)}`, [{ t: R.t - 1, speed: 300, throttle: 80, brake: 0, n_gear: 8, drs: 0 }]);
-  const prefs = { speed: 1, names: true, drs: true, events: true, mph: true, circle: false };
+  const prefs = { speed: 1, names: true, drs: true, events: true, mph: true, circle: false, corners: false, sectors: false, gaps: false };
   const imp = toSnapshot(R, ui({ prefs }));
   assert.deepEqual([imp.mph, imp.telemetry[0].speed, imp.telemetry[0].throttle], [true, '186', 80]);
   assert.equal(toSnapshot(R, ui()).telemetry[0].speed, '300');

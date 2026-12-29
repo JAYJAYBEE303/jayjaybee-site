@@ -47,6 +47,7 @@ export interface ViewModel {
   session: Snapshot['session']; playText: string; playLabel: string; scrubMax: number; scrubVal: number;
   eventsOn: boolean; events: EventVm[]; speeds: Option[]; speedValue: string;
   mph: boolean; circle: boolean; speedUnit: 'km/h' | 'mph';
+  layers: Snapshot['layers']; layerNote: string;
   labels: boolean; drs: boolean; labelsFg: string; labelsBar: string; drsFg: string; drsBar: string; eventsFg: string; eventsBar: string;
   spreadNote: string; ribbonTicks: RibbonTickVm[]; ribbon: RibbonVm[]; ribbonMotion: string;
   towerTitle: string; skeleton: Snapshot['skeleton']; tiles: TileVm[]; leaders: LeaderVm[]; tower: TowerVm[];
@@ -172,7 +173,7 @@ export function toViewModel(s: Snapshot): ViewModel {
       label: e.label, left: e.left, width: e.width,
       bg: e.kind === 'sc' ? 'var(--status-sc)' : e.kind === 'red' ? 'var(--status-red)' : 'repeating-linear-gradient(90deg,var(--status-sc) 0 3px,transparent 3px 6px)',
     })),
-    speeds: s.speeds, speedValue: s.speedValue, labels: s.labels, drs: s.drs,
+    speeds: s.speeds, speedValue: s.speedValue, labels: s.labels, drs: s.drs, layers: s.layers, layerNote: s.layerNote,
     mph: s.mph, circle: s.circle, speedUnit: s.mph ? 'mph' : 'km/h',
     labelsFg: lf, labelsBar: lbar, drsFg: df, drsBar: dbar, eventsFg: ef, eventsBar: ebar,
     spreadNote: `Front to back on the lead lap: ${spread.toFixed(1)} s · scale 0–${maxGap} s · lapped cars parked at the right edge`,

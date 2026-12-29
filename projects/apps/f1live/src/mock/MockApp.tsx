@@ -17,7 +17,7 @@ function guard(a: Actions, alive: () => boolean): Actions {
     togglePlay: g(a.togglePlay), seekBy: g(a.seekBy), restart: g(a.restart), scrub: g(a.scrub),
     setSpeed: g(a.setSpeed), stepSpeed: g(a.stepSpeed),
     toggleLabels: g(a.toggleLabels), toggleDrs: g(a.toggleDrs), toggleEvents: g(a.toggleEvents),
-    setMph: g(a.setMph), setCircle: g(a.setCircle),
+    setMph: g(a.setMph), setCircle: g(a.setCircle), toggleLayer: g(a.toggleLayer),
     select: g(a.select), toggleDriver: g(a.toggleDriver), setTab: g(a.setTab), showStandings: g(a.showStandings),
     setYear: g(a.setYear), setSession: g(a.setSession), retry: g(a.retry), replayLast: g(a.replayLast),
     clearCache: () => (alive() ? a.clearCache() : Promise.resolve()),
@@ -26,7 +26,7 @@ function guard(a: Actions, alive: () => boolean): Actions {
 
 /** Paint the mock map. Reference condition (f1mock.js frame): drawn only when `!loading && !noSession`, else the canvas is left untouched. */
 const paintMock = (c: Controller, canvas: HTMLCanvasElement | null, k: number) => {
-  if (canvas) paintMap(canvas, mockScene(c.state, k), { labels: c.state.labels, drs: c.state.drs });
+  if (canvas) paintMap(canvas, mockScene(c.state, k), { labels: c.state.labels, drs: c.state.drs, ...c.state.layers });
 };
 
 /** `null` until the controller's first tick. `drawMap` is called each frame (default: paint the mock map). */
