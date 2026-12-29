@@ -8,7 +8,7 @@ import { morphScene } from './src/morph.ts';
 import { paintMap } from './src/paint.ts';
 import { cumulative, lapFraction } from './src/replay.ts';
 import type { CarRow, Sample } from './src/replay.ts';
-import { buildRace, chunkIndex } from './src/race.ts';
+import { buildRace, chunkIndex, nextChunk } from './src/race.ts';
 import type { RaceData } from './src/race.ts';
 import { toSnapshot } from './src/toSnapshot.ts';
 import { toViewModel } from './src/viewModel.ts';
@@ -101,18 +101,73 @@ test('a red flag as 2026 words it stops the race and Overtake', () => {
   assert.deepEqual([420, 720].map((s) => { R.t = ms(s); return toSnapshot(R, ui()).status; }), ['red', 'green']);
 });
 const ot = (R: ReturnType<typeof race>, s: number) => { R.t = ms(s); return toSnapshot(R, ui()).rows.filter((r) => r.ot).map((r) => r.code); };
-test('OT marks a car that crossed the line within a second of the next, for that lap, while Overtake is on', () => {
-  const R = race({ laps: many, raceControl: rc([170, 'OVERTAKE ENABLED'], [700, 'OVERTAKE DISABLED']) });
-  assert.deepEqual(ot(R, 175), [], 'the gap was taken before Overtake was enabled');
-  assert.deepEqual(ot(R, 300), ['PER'], '0.8 s behind; HAM is 1.7 s back');
+const CIRCUIT = 987654;
+OT_DETECTION[CIRCUIT] = [0, -1000]; // three quarters round ringTrack
+const at26 = { ...s26, circuit_key: CIRCUIT };
+/** Cars on ringTrack, 90 s a lap from 60 s on, `late` seconds behind the clock at time s: their positions, as loaded. */
+type Late = (s: number) => number;
+const FIELD: [number, Late][] = [[1, () => 0], [11, () => 0.8], [44, (s) => 1.5 - 0.5 * Math.cos(2 * Math.PI * ((s - 60) / 90 - 0.25))]]; // HAM: 0.7 s behind PER at the line, 1.2 s at detection
+const drive = (R: ReturnType<typeof race>, field = FIELD) => {
+  R.outline = ringTrack; R.cum = cumulative(ringTrack);
+  R.chunks = R.chunks.map((_, i) => new Map(field.map(([d, late]) => [d, Array.from({ length: 1267 }, (_, j) => {
+    const s = 60 + i * 300 - 2 + j * 0.24, a = (s - 60 - late(s)) / 90 * 2 * Math.PI;
+    return { x: Math.cos(a) * 1000, y: Math.sin(a) * 1000, t: ms(s) };
+  })])));
+  return R;
+};
+const enabled = { laps: many, raceControl: rc([170, 'OVERTAKE ENABLED'], [700, 'OVERTAKE DISABLED']) };
+// The cars pass the detection point at 60 + 90 n - 22.5 s: 127.5, 217.5, 307.5, ...
+test('OT comes at the detection point, not at the line, to a car within a second there while Overtake is on', () => {
+  const R = drive(race(enabled, at26));
+  assert.deepEqual(ot(R, 200), [], 'enabled since 170, but the last detection was before that');
+  assert.deepEqual(ot(R, 217), []);
+  assert.deepEqual(ot(R, 219), ['PER'], 'HAM is within a second at the line, but not here');
+  assert.deepEqual(ot(R, 300), ['PER'], 'over the line, until the next detection');
   assert.deepEqual(ot(R, 710), [], 'switched off');
-  const pits = race({ laps: many.map((l) => (l.driver_number === 1 && l.lap_number === 4 ? { ...l, is_pit_out_lap: true } : l)), raceControl: rc([170, 'OVERTAKE ENABLED']) });
-  assert.deepEqual(ot(pits, 350), [], 'the car ahead crossed the line in the pit lane');
+});
+test('OT ends at the next detection once the car has dropped back', () => {
+  const R = drive(race(enabled, at26), [[1, () => 0], [11, (s) => (s < 250 ? 0.8 : Math.min(2, 0.8 + (s - 250) / 20))]]);
+  assert.deepEqual([305, 312].map((s) => ot(R, s)), [['PER'], []]);
+});
+test('OT carries over from the window before, and is left out until that one has loaded', () => {
+  const R = drive(race(enabled, at26));
+  assert.deepEqual(ot(R, 370), ['PER'], 'detected at 307.5 s, in the window that ends at 360 s');
+  R.chunks[0] = undefined;
+  assert.deepEqual(ot(R, 370), []);
+});
+test('a car in the pit lane is not detected and gives no one Overtake', () => {
+  const R = drive(race({ ...enabled, pit: [{ driver_number: 1, date: at(230), pit_duration: 22 }] }, at26));
+  assert.deepEqual(ot(R, 219), []);
+});
+test('OT lasts one lap at most, even when the next detection is missing from the feed', () => {
+  const R = drive(race(enabled, at26)), first = R.chunks[0] as Map<number, Sample[]>;
+  first.set(11, first.get(11)!.filter((p) => Math.abs(p.t - ms(308)) > 5000));
+  assert.deepEqual([320, 335].map((s) => ot(R, s)), [['PER'], []]);
+});
+test('a parked car is not one to follow', () => {
+  const R = drive(race(enabled, at26), [[11, () => 0]]);
+  (R.chunks[0] as Map<number, Sample[]>).set(1, Array.from({ length: 1267 }, (_, j) => ({ x: j % 2 ? 2 : -2, y: -1010, t: ms(58 + j * 0.24) })));
+  assert.deepEqual(ot(R, 219), []);
+});
+test('without a known detection point the start line stands in', () => {
+  const R = drive(race(enabled));
+  assert.deepEqual([325, 333].map((s) => ot(R, s)), [[], ['PER', 'HAM']]);
+});
+test('positions load from the playhead, then the window before it for Overtake, then what ERS needs, then onwards', () => {
+  const R = race(enabled, at26), order: number[] = [];
+  R.chunks = Array.from({ length: 6 });
+  R.t = ms(60 + 3 * 300 + 10);
+  for (let i = nextChunk(R, ms(60 + 10)); i >= 0; i = nextChunk(R, ms(60 + 10))) { order.push(i); R.chunks[i] = new Map(); }
+  assert.deepEqual(order, [3, 2, 0, 4, 5, 1]);
+  const old = race({}, { ...raceSession, year: 2025 });
+  old.chunks = Array.from({ length: 3 }); old.t = ms(60 + 310);
+  assert.equal(nextChunk(old), 1); old.chunks[1] = new Map();
+  assert.equal(nextChunk(old), 2, 'as before without Overtake');
 });
 
 // ---- on the page ----
 test('2026 shows Overtake and ERS and never DRS', () => {
-  const R = race({ laps: many, raceControl: rc([150, 'OVERTAKE ENABLED'], [400, 'SAFETY CAR DEPLOYED', 'SafetyCar'], [500, 'SAFETY CAR IN THIS LAP', 'SafetyCar']) });
+  const R = drive(race({ laps: many, raceControl: rc([150, 'OVERTAKE ENABLED'], [400, 'SAFETY CAR DEPLOYED', 'SafetyCar'], [500, 'SAFETY CAR IN THIS LAP', 'SafetyCar']) }, at26));
   R.t = ms(300); R.selected = new Set([11]);
   R.car.set(`11:${chunkIndex(R, R.t)}`, run(220, 8).map((r) => ({ ...r, t: r.t + R.t })));
   R.drs = [[...ringTrack.slice(0, 5)]];
@@ -145,9 +200,7 @@ test('practice and qualifying in 2026 have no Overtake state', () => {
 });
 
 // ---- where Overtake is decided ----
-const CIRCUIT = 987654;
-OT_DETECTION[CIRCUIT] = [0, -1000]; // three quarters round ringTrack
-const onTrack = (session = { ...s26, circuit_key: CIRCUIT }) => {
+const onTrack = (session = at26) => {
   const R = race({}, session);
   R.outline = ringTrack; R.cum = cumulative(ringTrack);
   return R;

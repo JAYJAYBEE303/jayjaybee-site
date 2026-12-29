@@ -12,7 +12,7 @@ import {
 import type { Race, Series } from './race.ts';
 import { carSample, ersSample, fastestTrace } from './loaders.ts';
 import { aeroZones, lowGrip } from './aero.ts';
-import { detectionAt, during, hasErs } from './ers.ts';
+import { detectionAt, during, hasErs, hasOvertake } from './ers.ts';
 import type {
   Banner, Charts, EventBand, LegendItem, Row, SectorCell, SectorClass, Sectors3, SectorRow, SourceUi, StandingRow,
   Snapshot, Tab, TabId, TelemetryCard, TrackStatus, TyreLetter, TyreRow,
@@ -222,7 +222,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
       d: b.d, idx, pos: idx + 1, code: b.code, name: fullName(car), first: car.first, last: car.last, team: car.team,
       colour: b.colour, gap: b.gap, int: b.int, compound: b.compound, tyre: tyreLetter(b.compound), age: b.age === '' ? '' : String(b.age),
       out: b.out, pit: b.pit, selected: b.selected, fastest: b.d === fastest, changed: justMoved(R, b.d),
-      ot: !b.out && !b.pit && !finished && during(R.overtake?.has.get(b.d), R.t),
+      ot: !b.out && !b.pit && !finished && hasOvertake(R, b.d),
       lastLap: last ? formatLap(last.lap_duration, 3) : '', sectors: sectorCells(b.d, last, bests, ''),
     };
   });
@@ -269,7 +269,7 @@ export function toSnapshot(R: Race | null, ui: SourceUi): Snapshot {
 
   return {
     ...shared, layerNote: layerNote(R, ui.prefs),
-    ers: hasErs(R.session), overtake: R.overtake && !finished ? (during(R.overtake.on, R.t) ? 'on' : 'off') : null,
+    ers: hasErs(R.session), overtake: R.overtake && !finished ? (during(R.overtake, R.t) ? 'on' : 'off') : null,
     loading: false, stale: !!ui.error, quali: R.quali, practice: !R.isRace && !R.quali, playing: R.playing,
     buffering: !chunkReady(R), finished,
     session: { short: ui.meetingShort || R.session.location, circuit: R.session.circuit_short_name ?? R.session.location, name: R.session.session_name },

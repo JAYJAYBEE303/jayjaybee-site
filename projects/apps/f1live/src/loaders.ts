@@ -3,7 +3,7 @@
 import { api } from './openf1.ts';
 import { byDriver, lapOutline, cumulative, toMs, drsRuns, timed, lapTrace, lastAt, bestLap } from './replay.ts';
 import type { Sample, CarRow, Lap } from './replay.ts';
-import { chunkIndex, PAD, windowQuery } from './race.ts';
+import { chunkIndex, nextChunk, PAD, windowQuery } from './race.ts';
 import { sectorEnds } from './trackMarks.ts';
 import type { Race, Session } from './race.ts';
 import { ersAt, ersRuns, hasErs, typicalLap } from './ers.ts';
@@ -15,10 +15,7 @@ type Loc = { driver_number: number; date: string; x: number; y: number };
 export async function loadChunks(R: Race, current: Current, onError: (msg: string) => void) {
   let zones = hasErs(R.session) && !R.drs ? typicalLap(R) : undefined;
   for (;;) {
-    const now = chunkIndex(R, R.t), forZones = zones ? chunkIndex(R, zones.t) : -1;
-    // Next to the playhead first, then the window the ERS zones need, then onwards.
-    let i = !R.chunks[now] ? now : forZones >= 0 && !R.chunks[forZones] ? forZones : R.chunks.findIndex((c, j) => !c && j >= now);
-    if (i < 0) i = R.chunks.findIndex((c) => !c);
+    const i = nextChunk(R, zones?.t);
     if (i < 0) return;
     R.chunks[i] = 'loading';
     let rows: Loc[];
