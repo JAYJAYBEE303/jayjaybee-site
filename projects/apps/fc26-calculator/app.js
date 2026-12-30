@@ -1025,7 +1025,7 @@
     const clip = $('figClip'); clip.style.overflow = 'hidden';
     play(clip, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 760, delay: 180 });
     play($('figure'), [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 760, delay: 180 }).finished.then(() => { clip.style.overflow = ''; }, () => {});
-    [['.build-head', 1], ['#bodyCtl > *', 1], ['#stageBeam', 2], ['#attrs', 2]].forEach(([q, i]) => document.querySelectorAll(q).forEach(el => play(el, fade, { duration: 380, delay: 260 + i * 90 })));
+    [['.build-head', 1], ['#bodyCtl > *', 1], ['#attrs', 2]].forEach(([q, i]) => document.querySelectorAll(q).forEach(el => play(el, fade, { duration: 380, delay: 260 + i * 90 })));
     // Results count up from nothing.
     document.querySelectorAll('#ovr, .layer-n, .cell-n').forEach(el => { const v = +el.textContent; shown.set(el, 0); text(el, 0); num(el, v); });
     layerEls.forEach(x => play(x.led.firstChild, [{ transform: 'scaleX(0)' }, { transform: x.led.firstChild.style.transform }], { duration: 340, easing: 'cubic-bezier(.165, .84, .44, 1)' }));
