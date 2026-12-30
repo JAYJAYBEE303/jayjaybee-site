@@ -40,6 +40,10 @@ test('the header stat is shown but kept out of the layer average and the ideal p
   assert.deepEqual(shoot.extra.map(s => s.k), ['effShootHdr']);
   assert.equal(shoot.stats.length, 6); assert.equal(U.ALL_STATS.length, 21);
 });
+test('weight goes down to 40 kg, for players under 50 kg', () => {
+  const w = U.ALL_INPUTS.find(x => x.id === 'weight');
+  assert.deepEqual([w.min, w.max], [40, 120]);
+});
 test('names match the game', () => {
   assert.equal(card('aerial_fortress').name, 'Aerial Fortress');
   assert.equal(card('dead_ball').plusName, 'Dead Ball+');

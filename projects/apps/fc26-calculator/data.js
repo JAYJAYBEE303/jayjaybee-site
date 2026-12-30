@@ -7,7 +7,7 @@
   'use strict';
   const INPUT_GROUPS = [
     { key: 'move', title: 'Movement & dribbling', stats: [['baseAccel', 'Accel'], ['baseSprint', 'Sprint'], ['baseAgility', 'Agility'], ['balance', 'Balance'], ['dribbling', 'Dribbling'], ['ballControl', 'Ball control']] },
-    { key: 'body', title: 'Physical profile', stats: [['heightCm', 'Height', 'cm', 150, 210], ['weight', 'Weight', 'kg', 50, 120], ['strength', 'Strength']] },
+    { key: 'body', title: 'Physical profile', stats: [['heightCm', 'Height', 'cm', 150, 210], ['weight', 'Weight', 'kg', 40, 120], ['strength', 'Strength']] },
     { key: 'pass', title: 'Passing', stats: [['shortPass', 'Short pass'], ['longPass', 'Long pass'], ['vision', 'Vision'], ['crossing', 'Crossing'], ['curve', 'Curve'], ['fkAccuracy', 'FK accuracy']] },
     { key: 'def', title: 'Defending', stats: [['standTackle', 'Stand tackle'], ['slideTackle', 'Slide tackle'], ['interceptions', 'Interceptions'], ['defAwareness', 'Def. awareness']] },
     { key: 'shoot', title: 'Shooting', stats: [['finishing', 'Finishing'], ['shotPower', 'Shot power'], ['longShots', 'Long shots'], ['volleys', 'Volleys'], ['attPositioning', 'Att. positioning']] },

@@ -13,7 +13,7 @@ test(`engine and reference agree within 1 point on ${N.toLocaleString('en-GB')} 
   const types = { explosive: 0, controlled: 0, lengthy: 0 }; let off = 0, worst = 0;
   for (let i = 0; i < N; i++) {
     const low = pick([1, 50, 75]);
-    const p = { chemStyle: pick(chems), chemPoints: int(0, 3), gender: pick(['men', 'women']), preset: pick(['competitive', 'authentic']), heightCm: int(150, 210), weight: int(50, 120),
+    const p = { chemStyle: pick(chems), chemPoints: int(0, 3), gender: pick(['men', 'women']), preset: pick(['competitive', 'authentic']), heightCm: int(150, 210), weight: int(40, 120),
       accelManual: rnd() < 0.3, accelType: pick(['explosive', 'controlled', 'lengthy']), buildType: pick(['very_lean', 'lean', 'normal', 'stocky', 'very_stocky']), activePS: [] };
     numbers.forEach(k => { p[k] = int(low, 99); });
     [...Object.keys(FX), 'relentless'].forEach(k => { const x = rnd(); if (x < .15) p.activePS.push(k); else if (x < .27) p.activePS.push(k + '_plus'); });
