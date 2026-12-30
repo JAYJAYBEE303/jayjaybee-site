@@ -45,7 +45,7 @@ function reference(p, chemTable) {
     + r((bal - 75) / 2.5) + ps('TEN') + (authentic ? 2 : 0), 150);
   const TEN = Math.min(130, rawTEN);
   const dri = card('dribbling');
-  const offBalance = Math.min(bal, agi, dri) >= 80 ? Math.min(6, over((bal + agi + dri) / 3, 85, 2)) : 0;
+  const offBalance = Math.max(0, bal + agi + dri - 225) / 12; // a quarter point per point the average is over 75
   const SLP = r(10 + AGI - 0.6 * (H - 170) + (rawTEN - 100) / 2 + at({ very_lean: 5, lean: 2, stocky: -2, very_stocky: -5 }, B) + ps('SLP') + offBalance);
 
   const cmp = card('composure'), rea = card('reactions'), vis = card('vision'), cur = card('curve'), sp = card('shortPass');
