@@ -25,9 +25,11 @@ test('New: Campbell, the values that follow the report on every row', () => {
   for (const [k, about] of Object.entries({ POS: 116, INT: 113, AER: 121, BLY: 134, SLD: 119, FIN: 52, PWR: 73, FNS: 45, VOL: 48, LDR: 66, FK: 36 }))
     assert.ok(Math.abs(v[k] - about) <= 1, `${k} ${v[k]}, report ${about}`);
 });
-test('New: Campbell SLP is 79 on the report\'s guessed Balance 88 and Dribbling 90, and 78 on his real 87 and 87', () => {
-  assert.equal(run({ ...campbell, balance: 88, dribbling: 90 }).SLP, 79);
-  assert.equal(run(campbell).SLP, 78);
+// The report has SLP 79, on a guessed Balance 88 and Dribbling 90 and its own off-balance rule (+1.8).
+// The rule now follows the game's note (+3.4), so the same guess gives 81, and his real 87 and 87 give 80.
+test('New: Campbell SLP is the report\'s 79 plus the corrected off-balance bonus', () => {
+  assert.equal(run({ ...campbell, balance: 88, dribbling: 90 }).SLP, 81);
+  assert.equal(run(campbell).SLP, 80);
 });
 // The report's table repeats his FC26 passing (94, 100, 87, 59) and TCK 127, but its own rules (2.5, 2.6)
 // drop Very Stocky's -2 on all passing and the -2 for Aggression over 88, and add +2 for Stand tackle 85+.
@@ -101,12 +103,28 @@ test('Height: taller gains TEN, loses AGI every 3 in, and SLP moves 0.6 a cm', (
   assert.deepEqual(only(tall, 'ACC', 'SPR', 'AGI', 'TEN', 'SLP'), { ACC: -3, SPR: 3, AGI: -2, TEN: 3, SLP: -10 });
   assert.deepEqual(only(small, 'ACC', 'SPR', 'AGI', 'TEN', 'SLP'), { ACC: 3, SPR: -3, AGI: 2, TEN: -3, SLP: 9 });
 });
-test('Off-balance needs Balance, Agility and Dribbling at 80 and adds up to 6 SLP', () => {
-  const slip = s => E.computeFeel({ ...E.DEFAULTS, ...s }).slip.rows.find(r => /Off-balance/.test(r.label));
-  assert.equal(slip({ balance: 79, baseAgility: 99, dribbling: 99 }), undefined);
-  assert.equal(slip({ balance: 85, baseAgility: 85, dribbling: 85 }), undefined);
-  assert.equal(slip({ balance: 93, baseAgility: 93, dribbling: 93 }).v, 4);
-  assert.equal(slip({ balance: 99, baseAgility: 99, dribbling: 99 }).v, 6);
+// The game's own note: an average of Balance, Agility and Dribbling above 75 unlocks it, and more average means more control.
+// It replaces the report's rule (each at 80, counting from 85), which came from pre-release play. The +6 ceiling is the report's.
+const offBal = s => E.computeFeel({ ...E.DEFAULTS, ...s }).slip.rows.find(r => /Off-balance/.test(r.label));
+const three = (balance, baseAgility, dribbling) => ({ balance, baseAgility, dribbling });
+test('Off-balance: 1 SLP for every 4 the average is over 75, up to 6', () => {
+  assert.equal(offBal(three(75, 75, 75)), undefined);
+  assert.equal(offBal(three(60, 60, 60)), undefined);
+  assert.equal(offBal(three(79, 79, 79)).v, 1);
+  assert.equal(offBal(three(88, 88, 88)).v, 3.3); // 3.25, shown to one decimal
+  assert.equal(offBal(three(99, 99, 99)).v, 6);
+});
+test('Off-balance: only the average counts, so one low stat does not rule a player out', () =>
+  assert.equal(offBal(three(65, 99, 97)).v, 3));
+test('Off-balance: uses the stats after chemistry, and names the average', () => {
+  assert.equal(offBal(three(88, 88, 88)).label, 'Off-balance dribbling (88, over 75)');
+  assert.ok(offBal({ ...three(88, 88, 88), chemStyle: 'engine' }).v > 3.3);
+});
+test('Off-balance: keeps the ball after a bump, so it never adds Tenacity or Bully', () => {
+  // Dribbling is balanced by Ball control here, so Agility feel stays put and only off-balance moves.
+  const v = d => run({ balance: 80, baseAgility: 80, dribbling: d, ballControl: 170 - d }), a = v(75), b = v(95);
+  assert.deepEqual([b.AGI - a.AGI, b.TEN - a.TEN, b.BLY - a.BLY], [0, 0, 0]);
+  assert.ok(b.SLP > a.SLP);
 });
 test('Authentic gameplay: AGI -3, TEN +2', () => {
   assert.deepEqual(only(effect({ preset: 'authentic' }), 'ACC', 'SPR', 'AGI', 'TEN'), { ACC: undefined, SPR: undefined, AGI: -3, TEN: 2 });

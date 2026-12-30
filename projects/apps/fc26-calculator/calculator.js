@@ -249,7 +249,7 @@
     const fullT = clamp(baseTenacity + total('t')); // slipperiness reads tenacity before its cap
     const effT = Math.min(fullT, TENACITY_CAP);
 
-    const slipItems = slipRows({ effG, heightCm, effT: fullT, buildType, activePS, offBalance: offBalance(balance, baseAgility, dribbling) });
+    const slipItems = slipRows({ effG, heightCm, effT: fullT, buildType, activePS, dribbleAvg: (balance + baseAgility + dribbling) / 3 });
     const slip = Math.round(slipItems.reduce((sum, r) => sum + r.v, 0));
 
     const ctx = { ext, activePS, accelType, buildType, strength, balance, heightCm, weight };
@@ -297,18 +297,17 @@
     return out;
   }
 
-  // Off-balance dribbling: high Balance, Agility and Dribbling together ride a bump. Card stats after chemistry.
-  function offBalance(balance, agility, dribbling) {
-    if (Math.min(balance, agility, dribbling) < 80) return 0;
-    return Math.min(6, Math.max(0, ((balance + agility + dribbling) / 3 - 85) / 2));
-  }
+  /* Off-balance dribbling: bumped, but the ball stays. The game asks for an average of Balance, Agility and
+     Dribbling (after chemistry) above 75, and gives more control the higher it is. The size is an estimate:
+     1 per 4 points, so 6 at 99. It is slipperiness and not tenacity, because the player is still knocked. */
+  const offBalance = average => Math.max(0, average - 75) / 4;
 
   // Slipperiness, row by row. Tenacity here is before its cap.
-  function slipRows({ effG, heightCm, effT, buildType, activePS, offBalance }) {
+  function slipRows({ effG, heightCm, effT, buildType, activePS, dribbleAvg }) {
     const items = [{ label: 'Default (10 + Agility feel − 0.6 × (height − 170))', v: 10 + effG - 0.6 * (heightCm - 170), base: true }];
     const add = (label, v) => { if (v) items.push(/ Build$/.test(label) ? { label, v, unverified: true } : { label, v }); };
     add('(Tenacity − 100) ÷ 2', (effT - 100) / 2);
-    add('Off-balance dribbling', offBalance);
+    add(`Off-balance dribbling (${Math.round(dribbleAvg)}, over 75)`, offBalance(dribbleAvg));
     if (buildType === 'very_lean') add('Very Lean Build', 5);
     else if (buildType === 'lean') add('Lean Build', 2);
     else if (buildType === 'stocky') add('Stocky Build', -2);
