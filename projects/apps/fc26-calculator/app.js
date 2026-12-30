@@ -57,6 +57,7 @@
     }
     numRaf = moving.size || fig.t0 ? requestAnimationFrame(stepNums) : 0;
   }
+  const weightIn = U.ALL_INPUTS.find(x => x.id === 'weight');
   /* The figure moves on the same clock: [height, weight, width of build]. */
   const fig = { now: null, from: null, to: null, t0: 0 };
   function moveFigure(to) {
@@ -395,7 +396,7 @@
     const p = S.pre ? S.pre.p : S.p, h = cl(+p.heightCm, 150, 210), key = [h, p.weight, p.buildType].join();
     if (key !== figKey) {
       figKey = key;
-      moveFigure([h, cl(+p.weight, 50, 120), window.TP_FIGURE.widthOf(p.buildType)]);
+      moveFigure([h, cl(+p.weight, weightIn.min, weightIn.max), window.TP_FIGURE.widthOf(p.buildType)]);
       const bt = U.BUILD_TYPES.find(b => b.key === p.buildType);
       attr($('figure'), 'aria-label', `Body figure: ${h} cm, ${p.weight} kg, ${bt ? bt.label.replace('V.', 'very').toLowerCase() : 'average'} build`);
     }
