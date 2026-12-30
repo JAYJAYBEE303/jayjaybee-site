@@ -1,10 +1,12 @@
-// The report's "FC26 model" column (section 2.12), checked against the engine before recalibration.
+// The report's "FC26 model" column (section 2.12), run on the frozen FC26 engine (calculator.legacy.js).
+// Before the recalibration these same assertions passed on calculator.js itself.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const E = require('../calculator.js');
+const { runLegacy } = require('./capture-golden.js');
+const { DEFAULTS } = require('../calculator.js');
 const { campbell, winger, striker } = require('./players.js');
-const flat = s => Object.values(E.computeFeel(s).flat);
+const flat = s => Object.values(runLegacy({ ...DEFAULTS, ...s }).flat);
 const mean = a => a.reduce((x, y) => x + y) / a.length;
 
 test('Now: Campbell, all 21 stats', () => {
