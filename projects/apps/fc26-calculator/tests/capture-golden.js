@@ -1,13 +1,16 @@
-// Captures golden outputs from the LEGACY DOM-bound engine (tests/calculator.legacy.js,
-// a frozen copy of calculator.js before the UI strip) by running its calculate()
-// against a stub DOM. Run once: `node tests/capture-golden.js` → tests/golden.json.
-// The pure engine must reproduce every number, verdict and breakdown row.
+// Two jobs:
+//  - `node tests/capture-golden.js` records what calculator.js gives for a fixed set of builds
+//    (numbers, verdicts, breakdown rows) in tests/golden.json. Refresh it only with a deliberate
+//    change to the maths; tests/reference.js is what says the maths is right.
+//  - runLegacy() runs the frozen FC26 engine (tests/calculator.legacy.js) against a stub DOM,
+//    so the numbers from before the FC27 recalibration stay reproducible.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const here = __dirname;
+const E = require('../calculator.js');
 const LEGACY = fs.readFileSync(path.join(here, 'calculator.legacy.js'), 'utf8');
 // cmToFtIn lived in the legacy ui.js; calculator.js called it through the shared global scope.
 // Supplied here with the one deliberate fix (round total inches first, so 182cm reads 6'0" not
@@ -74,7 +77,7 @@ function runLegacy(state) {
 
 // ── State corpus: defaults + every seed squad player + seeded random builds ──
 const PS_KEYS = ['quickstep', 'rapid', 'technical', 'first_touch', 'trickster', 'enforcer', 'bruiser', 'press_proven', 'relentless',
-  'aerial', 'incisive', 'pinged', 'long_ball', 'whipped', 'tiki_taka', 'outside_foot', 'intercept_ps', 'block', 'jockey',
+  'aerial_fortress', 'incisive', 'pinged', 'long_ball', 'whipped', 'tiki_taka', 'outside_foot', 'intercept_ps', 'block', 'jockey',
   'anticipate', 'slide_tackle_ps', 'finesse', 'power_shot', 'chip_shot', 'dead_ball', 'first_time', 'low_driven',
   'game_changer', 'precision_header'];
 const CHEMS = [null, 'basic', 'hunter', 'hawk', 'finisher', 'marksman', 'deadeye', 'sniper', 'catalyst', 'engine', 'artist',
@@ -82,8 +85,7 @@ const CHEMS = [null, 'basic', 'hunter', 'hawk', 'finisher', 'marksman', 'deadeye
 const EXT = ['shortPass', 'longPass', 'vision', 'crossing', 'curve', 'fkAccuracy', 'standTackle', 'slideTackle', 'interceptions',
   'headingAcc', 'defAwareness', 'aggression', 'jumping', 'finishing', 'shotPower', 'longShots', 'volleys', 'attPositioning',
   'composure', 'reactions', 'ballControl', 'dribbling', 'stamina'];
-const DEFAULTS = { chemStyle: null, baseAccel: 80, baseSprint: 80, baseAgility: 80, heightCm: 183, weight: 80, strength: 70,
-  balance: 75, accelType: 'controlled', buildType: 'normal', activePS: [], ...Object.fromEntries(EXT.map(k => [k, 70])) };
+const DEFAULTS = E.DEFAULTS;
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const rnd = mulberry32(2026);
@@ -91,7 +93,7 @@ const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 function randomState() {
-  const s = { ...DEFAULTS, chemStyle: pick(CHEMS), accelType: pick(['explosive', 'controlled', 'lengthy']),
+  const s = { ...DEFAULTS, chemStyle: pick(CHEMS), chemPoints: int(0, 3), gender: pick(['men', 'women']), preset: pick(['competitive', 'authentic']), accelManual: rnd() < 0.5, accelType: pick(['explosive', 'controlled', 'lengthy']),
     buildType: pick(['very_lean', 'lean', 'normal', 'stocky', 'very_stocky']),
     baseAccel: int(40, 99), baseSprint: int(40, 99), baseAgility: int(40, 99), heightCm: int(150, 210),
     weight: int(50, 120), strength: int(1, 99), balance: int(1, 99), activePS: [] };
@@ -104,7 +106,7 @@ function squadStates() {
   const ctx = vm.createContext({ window: {} });
   vm.runInContext(fs.readFileSync(path.join(here, '..', 'Squad_saves.js'), 'utf8'), ctx);
   const out = [];
-  const walk = f => { (f.players || []).forEach(p => out.push({ ...DEFAULTS, ...p.state })); (f.subfolders || []).forEach(walk); };
+  const walk = f => { (f.players || []).forEach(p => out.push({ ...DEFAULTS, ...E.migrateState(p.state) })); (f.subfolders || []).forEach(walk); };
   ctx.window.SQUAD_SAVES.folders.forEach(walk);
   return out;
 }
@@ -116,6 +118,9 @@ for (let i = 0; i < 500; i++) states.push(randomState());
 [50, 64, 65, 70, 75, 80, 90, 91, 120].forEach(w => states.push({ ...DEFAULTS, weight: w }));
 [81, 82, 88, 89, 99].forEach(a => states.push({ ...DEFAULTS, aggression: a }));
 
-const golden = states.map(runLegacy);
-fs.writeFileSync(path.join(here, 'golden.json'), JSON.stringify(golden));
-console.log(`captured ${golden.length} cases`);
+if (require.main === module) {
+  const golden = states.map(state => ({ state, result: E.computeFeel(state) }));
+  fs.writeFileSync(path.join(here, 'golden.json'), JSON.stringify(golden));
+  console.log(`captured ${golden.length} cases`);
+}
+module.exports = { runLegacy };

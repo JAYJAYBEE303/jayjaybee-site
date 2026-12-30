@@ -15,7 +15,7 @@
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/hanken-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 <!-- Shared "back to jayjaybee.com" link (jayjaybee.com/projects/ pages only) -->
 <link rel="stylesheet" href="../../../assets/css/back-to-jayjaybee.css">
 </head>
@@ -52,6 +52,7 @@
       <h2 class="vtitle">Playstyles</h2>
       <p class="vfig"><span class="vfig-n" id="psActive">0</span> active</p>
       <p class="vhint">Press once for standard, again for Plus, again to clear.</p>
+      <p class="warn" id="psWarn" hidden><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="#ui-alert"/></svg><span role="status"></span></p>
       <button class="text-btn" id="psClear" type="button">Clear all</button>
     </header>
     <div class="ps-board" id="psBoard"></div>
@@ -61,12 +62,14 @@
     <header class="vhead">
       <h2 class="vtitle">Chemistry</h2>
       <p class="vhint"><span class="for-mouse">Hover to preview. </span>Select a style to apply it.</p>
+      <div class="vhead-end chem-points"><span class="big-l" id="lb-points">Chemistry points</span><div class="picks" role="radiogroup" aria-labelledby="lb-points" id="chemPoints"></div></div>
     </header>
     <div class="chem-pick" id="chemPick" role="radiogroup" aria-label="Chemistry style"></div>
     <section class="panel chem-panel" aria-labelledby="chemTitle">
       <h3 class="chem-name" id="chemTitle"></h3>
       <p class="chem-sub" id="chemSub"></p>
       <dl class="chem-cells" id="chemCells"></dl>
+      <p class="chem-note" id="chemNote"></p>
     </section>
   </section>
 
@@ -135,7 +138,7 @@
 <p class="vh" id="say" aria-live="polite"></p>
 
 <footer class="foot">
-  <p>Unofficial fan project, not affiliated with EA. The model is calibrated on FC 26 data.</p>
+  <p>Unofficial fan project, not affiliated with EA. Estimates for FC27 on PS5, Xbox Series X|S and PC, as of Title Update 1.3.0.</p>
   <p class="foot-keys">Keys 1 to 6 switch views</p>
   <button class="foot-btn" id="lights" type="button"></button>
 </footer>
@@ -182,12 +185,12 @@
 </dialog>
 
 <script src="Squad_saves.js?v=1"></script>
-<script src="calculator.js?v=17"></script>
-<script src="data.js?v=3"></script>
+<script src="calculator.js?v=19"></script>
+<script src="data.js?v=5"></script>
 <script src="icons.js?v=2"></script>
 <script src="light.js?v=2"></script>
 <script src="figure.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 <!-- Shared "back to jayjaybee.com" link (jayjaybee.com/projects/ pages only) -->
 <script src="../../../assets/js/back-to-jayjaybee.js" defer></script>
 </body>
