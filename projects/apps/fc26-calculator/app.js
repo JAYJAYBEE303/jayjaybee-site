@@ -117,7 +117,11 @@
     return n;
   }
   const seedFolders = sanitize(window.SQUAD_SAVES && window.SQUAD_SAVES.folders);
-  let userFolders = sanitize((store.get(KEY_SAVES, null) || {}).folders);
+  const saved = store.get(KEY_SAVES, null) || {};
+  let userFolders = sanitize(saved.folders);
+  // Supplied players taken out of the squad, by entry id. Squad_saves.js itself never changes.
+  const removed = new Set((Array.isArray(saved.removed) ? saved.removed : []).filter(x => typeof x === 'string'));
+  const persist = () => store.set(KEY_SAVES, { folders: userFolders, ...(removed.size ? { removed: [...removed] } : {}) });
   let entries = [];
   const entryId = (path, name) => 'e:' + (path.join('/') + '/' + name).toLowerCase();
   function flatten(folders) {
@@ -133,7 +137,25 @@
   // A save at the same folder path and name replaces the supplied copy.
   function rebuildEntries() {
     const user = flatten(userFolders), mine = new Set(user.map(e => e.id));
-    entries = [...flatten(seedFolders).filter(e => !mine.has(e.id)), ...user];
+    entries = [...flatten(seedFolders).filter(e => !mine.has(e.id) && !removed.has(e.id)), ...user];
+  }
+  const playersAt = path => { let list = userFolders, at = null; for (const n of path) { at = list.find(f => f.name === n); if (!at) return null; list = at.subfolders; } return at.players; };
+  const isNamed = name => p => p.name.toLowerCase() === name.toLowerCase();
+  // Takes a player out: your own copy, and the supplied one under it. Returns what putBack needs.
+  function takeOut(e) {
+    const list = playersAt(e.path), i = list ? list.findIndex(isNamed(e.name)) : -1;
+    const own = i >= 0 ? { player: list.splice(i, 1)[0], i } : null;
+    const hid = !removed.has(e.id) && flatten(seedFolders).some(x => x.id === e.id);
+    if (hid) removed.add(e.id);
+    rebuildEntries();
+    return { e, own, hid };
+  }
+  // A copy saved under the same name since then stays as it is.
+  function putBack({ e, own, hid }) {
+    const list = own && playersAt(e.path);
+    if (list && !list.some(isNamed(e.name))) list.splice(own.i, 0, own.player);
+    if (hid) removed.delete(e.id);
+    rebuildEntries();
   }
   const entryRes = e => e.res || (e.res = E.computeFeel(e.state));
 
@@ -548,7 +570,7 @@
     attr(main, 'aria-labelledby', 'ft-' + l.key);
     if (ledgerFor !== l.key) {
       ledgerFor = l.key;
-      main.innerHTML = `<p class="verdict"></p><div class="ledger panel panel--carbon"${cols.length > 6 ? ' data-many' : ''} role="table" aria-label="${l.title}: where each number comes from" style="--n:${cols.length}"><div role="rowgroup"><div class="lg-row lg-top" role="row"><span class="lg-l" role="columnheader">Result</span>${cols.map(st =>
+      main.innerHTML = `<p class="verdict"></p><div class="ledger panel panel--carbon"${cols.length > 5 ? ' data-many' : ''} role="table" aria-label="${l.title}: where each number comes from" style="--n:${cols.length}"><div role="rowgroup"><div class="lg-row lg-top" role="row"><span class="lg-l" role="columnheader">Result</span>${cols.map(st =>
         `<span role="columnheader"><span class="full">${st.label}</span><span class="short" aria-hidden="true">${st.short}</span><span class="lg-big"></span><span class="lg-tier">${pips(1)}<span></span></span></span>`).join('')}</div></div><div role="rowgroup" data-rows></div></div>${cols.length > l.stats.length ? `<p class="lg-foot">${cols.slice(l.stats.length).map(s => s.label).join(', ')} is extra. It isn't counted in the ${l.title} average or the overall.</p>` : ''}`;
     }
     text(main.querySelector('.verdict'), res.verdicts[l.key].replace(' — ', ': '));
@@ -703,6 +725,7 @@
 
   /* ───────── Squad ───────── */
   let roleFilter, plateQ, sqLit = null, sqKey = '';
+  const undos = []; // removals this visit, newest last
   const filterSquad = (all, f) => all.filter(e => {
     if (f.role && !e.roles.includes(f.role)) return false;
     if (!f.arch) return true;
@@ -724,17 +747,34 @@
     plateQ = L.plate($('cards'));
     follow(plateQ, $('cards'), '.sq', el => { sqLit = el.dataset.sq; plateQ.to(el); });
     $('cards').addEventListener('click', e => {
-      const c = e.target.closest('[data-cmpid]'), l = e.target.closest('[data-load]');
-      if (c) {
+      const c = e.target.closest('[data-cmpid]'), l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+      if (d) removePlayer(entries.find(x => x.id === d.dataset.del));
+      else if (c) {
         const en = entries.find(x => x.id === c.dataset.cmpid), was = S.cmp.includes(en.id);
         if (toggleCmp(en.id)) say(`${was ? 'Removed from' : 'Added to'} compare: ${en.name}`); else say('Compare is full. Remove one first.');
       } else if (l) { const en = entries.find(x => x.id === l.dataset.load); if (en) loadPlayer(en); }
     });
+    $('sqUndo').lastElementChild.addEventListener('click', undoRemove);
     $('sqEmpty').addEventListener('click', e => {
       if (e.target.closest('[data-clear]')) { clearFilters(); $('roleFilter').firstChild.focus(); }
       if (e.target.closest('[data-import]')) $('fileInput').click();
     });
     $('ioError').addEventListener('click', e => { if (e.target.closest('[data-import]')) $('fileInput').click(); });
+  }
+  function removePlayer(e) {
+    const inCmp = S.cmp.includes(e.id);
+    if (inCmp) toggleCmp(e.id);
+    undos.push({ ...takeOut(e), inCmp });
+    say(persist() ? `Removed ${e.name}` : `Removed ${e.name} for this visit only`);
+  }
+  function undoRemove() {
+    const u = undos.pop(); if (!u) return;
+    putBack(u);
+    if (u.inCmp && !S.cmp.includes(u.e.id)) toggleCmp(u.e.id);
+    sqLit = u.e.id;
+    say(persist() ? `${u.e.name} is back` : `${u.e.name} is back for this visit only`);
+    // The Undo button goes with the last removal, so focus moves to the player it brought back.
+    if (!undos.length) requestAnimationFrame(() => { const el = [...$('cards').querySelectorAll('[data-del]')].find(x => x.dataset.del === u.e.id) || $('roleFilter').querySelector('[tabindex="0"]'); el.focus({ preventScroll: true }); });
   }
   function renderSquad() {
     const f = S.filt, list = filterSquad(entries, f), n = entries.length, full = S.cmp.length >= CMP_MAX, box = $('cards'), edited = !sameState(S.p, S.ref);
@@ -745,12 +785,15 @@
     text($('squadCount'), list.length); text($('squadWord'), list.length === n ? (n === 1 ? 'player' : 'players') : `of ${n} players`);
     $('sqHead').hidden = box.hidden = !list.length;
     $('sqEmpty').hidden = !!list.length;
+    const last = undos[undos.length - 1];
+    $('sqUndo').hidden = !last;
+    if (last) text($('sqUndo').firstElementChild, `Removed ${last.e.name}`);
     if (!list.length) markup($('sqEmpty'), n ? '<h3>No players match these filters</h3><p>Try another position, or clear the filters to see everyone.</p><button type="button" class="btn btn--go" data-clear>Clear all filters</button>'
       : '<h3>No players saved yet</h3><p>Save the player you\'re building and they\'ll be here next time, or bring in a saves file you exported earlier.</p><div class="empty-acts"><button type="button" class="btn btn--go" data-save>Save player</button><button type="button" class="btn btn--alt" data-import>Import a file</button></div>');
     const key = list.map(e => e.id + e.name + e.roles + e.arch1 + e.arch2 + overall(entryRes(e)) + S.cmp.includes(e.id)).join('|') + S.srcId + edited + full;
     if (key !== sqKey) {
       sqKey = key;
-      const a = keepFocus(box, 'cmpid'), b = keepFocus(box, 'load');
+      const a = keepFocus(box, 'cmpid'), b = keepFocus(box, 'load'), d = keepFocus(box, 'del', $('sqUndo').lastElementChild);
       box.querySelectorAll('li').forEach(li => li.remove());
       box.insertAdjacentHTML('beforeend', list.map(e => {
         const res = entryRes(e), o = overall(res), on = S.cmp.includes(e.id), cur = e.id === S.srcId, arch = [e.arch1, e.arch2].filter(Boolean).join(', ');
@@ -758,9 +801,10 @@
           `<span class="sq-ovr">${o}</span><span class="sq-n" title="${esc(e.name)}"><b>${esc(e.name)}</b>${cur ? `<span class="sq-load-tag">${edited ? 'Edited' : 'Loaded'}</span>` : ''}</span>` +
           `<span class="sq-meta sq-meta--r">${esc(e.roles.join(', ') || e.group)}${arch ? `<i>, ${esc(arch)}</i>` : ''}</span><span class="sq-meta sq-meta--a">${esc(arch) || 'None set'}</span>` +
           layersOf(res).map(l => `<span class="sq-l">${l.avg}${pips(tier(l.avg)[0])}</span>`).join('') +
-          `<button type="button" class="icon-btn" data-cmpid="${esc(e.id)}" aria-pressed="${on}" aria-disabled="${!on && full}" aria-label="${esc(`${on ? 'Remove' : 'Add'} ${e.name} ${on ? 'from' : 'to'} compare`)}" title="${on ? 'Remove from compare' : full ? 'Compare is full' : 'Add to compare'}">${I.use(on ? 'ui-check' : 'ui-plus')}</button></li>`;
+          `<span class="sq-acts"><button type="button" class="icon-btn" data-cmpid="${esc(e.id)}" aria-pressed="${on}" aria-disabled="${!on && full}" aria-label="${esc(`${on ? 'Remove' : 'Add'} ${e.name} ${on ? 'from' : 'to'} compare`)}" title="${on ? 'Remove from compare' : full ? 'Compare is full' : 'Add to compare'}">${I.use(on ? 'ui-check' : 'ui-plus')}</button>` +
+          `<button type="button" class="icon-btn" data-del="${esc(e.id)}" aria-label="${esc(`Remove ${e.name} from your squad`)}" title="Remove from squad">${I.use('ui-trash')}</button></span></li>`;
       }).join(''));
-      a(); b();
+      a(); b(); d();
       if (!list.some(e => e.id === sqLit)) sqLit = list.some(e => e.id === S.srcId) ? S.srcId : list.length ? list[0].id : null;
       plateQ.to(sqLit ? [...box.querySelectorAll('.sq')].find(li => li.dataset.sq === sqLit) : null, true);
     }
@@ -774,6 +818,8 @@
 
   function onExport() {
     const folders = clone(seedFolders);
+    const drop = (fs, path) => fs.forEach(f => { const p = [...path, f.name]; f.players = f.players.filter(x => !removed.has(entryId(p, x.name))); drop(f.subfolders, p); });
+    drop(folders, []);
     mergeFolders(folders, clone(userFolders));
     const stamp = fs => fs.forEach(f => { f.players.forEach(p => Object.assign(p, E.computeFeel(p.state || {}).flat)); stamp(f.subfolders); });
     stamp(folders);
@@ -794,7 +840,7 @@
       if (!Array.isArray(data.folders)) throw new Error('no folders');
       const next = clone(userFolders), n = mergeFolders(next, sanitize(data.folders));
       userFolders = next; rebuildEntries(); err.hidden = true;
-      const kept = store.set(KEY_SAVES, { folders: userFolders });
+      const kept = persist();
       say(!n ? 'That file has no players in it' : kept ? `Imported ${plural(n, 'player')}` : `Imported ${plural(n, 'player')} for this visit only`);
     } catch (x) {
       err.innerHTML = `${I.use('ui-alert')}<p><b>${esc(f.name)} couldn't be read.</b> Choose a Squad_saves.js file exported from this app. Your saved players haven't changed.</p><button type="button" class="text-btn" data-import>Choose another file</button>`;
@@ -857,7 +903,7 @@
     const state = pickState(S.p), i = at.players.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
     const entry = { name, roles: [...S.form.roles], archetypePrimary: S.form.arch[0] || '', archetypeSecondary: S.form.arch[1] || '', state, ...E.computeFeel(state).flat, colorTags: i >= 0 ? (at.players[i].colorTags || []) : [] };
     if (i >= 0) at.players[i] = entry; else at.players.push(entry);
-    const kept = store.set(KEY_SAVES, { folders: userFolders });
+    const kept = persist();
     rebuildEntries(); formKeep = null; sqLit = entryId(path, name);
     set({ name, srcId: entryId(path, name), ref: S.p, form: { ...S.form, folder, newFolder: '' } });
     flushDraft(); $('saveScene').close();
