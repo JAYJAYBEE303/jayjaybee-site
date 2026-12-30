@@ -911,6 +911,94 @@
     say(kept ? `Saved to ${folder}` : 'Saved for this visit only. Export to keep it.');
   }
 
+  /* ───────── Import a card: an EasySBC image in, a check, then Build ───────── */
+  let cardR = null, cardUrl = '', cardTurn = 0, cardLoad = null;
+  const labelOf = id => (U.ALL_INPUTS.find(x => x.id === id) || { label: id }).label;
+  // The reader is only fetched the first time it is wanted.
+  const loadCard = () => cardLoad = cardLoad || Promise.all(['card.js?v=1', 'card-shapes.js?v=1'].map(src => new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('offline')); }; document.head.append(s);
+  }))).catch(e => { cardLoad = null; throw e; });
+  const CARD_ERR = {
+    type: 'That file isn\'t an image. Add the player image from EasySBC.',
+    small: 'That image is too small to read safely. Use the full-size one from EasySBC, which is 1920 pixels wide.',
+    shape: 'That isn\'t the wide player image EasySBC makes, so it can\'t be read. Screenshots and cropped images won\'t work.',
+    layout: 'That doesn\'t look like an outfield player\'s image from EasySBC. Goalkeepers and images from other sites can\'t be read.',
+    offline: 'The card reader didn\'t load. Check your connection and try again.',
+  };
+  function cardError(k) { const el = $('cardErr'); el.hidden = !k; text(el, k ? CARD_ERR[k] || CARD_ERR.type : ''); }
+  function cardStep(checking) {
+    $('cardDrop').hidden = checking; $('cardCheck').hidden = $('cardUse').hidden = !checking;
+    text($('cardPick'), checking ? 'Choose another image' : 'Choose image'); $('cardPick').className = `btn btn--${checking ? 'alt' : 'go'}`;
+    text($('h-card'), checking ? 'Check the card' : 'Import card');
+    if (!checking) { cardR = null; $('cardCheck').innerHTML = ''; if (cardUrl) URL.revokeObjectURL(cardUrl); cardUrl = ''; }
+  }
+  function openCard() { cardStep(false); cardError(''); openScene($('cardScene')); $('cardPick').focus(); loadCard().catch(() => {}); }
+  async function readCard(file) {
+    const turn = ++cardTurn, late = () => turn !== cardTurn || !$('cardScene').open;
+    cardStep(false); cardError(''); text($('cardPick'), 'Reading the card');
+    try {
+      if (!/^image\//.test(file.type)) throw new Error('type');
+      const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+      try { await Promise.all([img.decode().catch(() => { throw new Error('type'); }), loadCard()]); } catch (e) { URL.revokeObjectURL(url); throw e; }
+      const C = window.FC26_CARD, bad = C.sizeProblem(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      if (late() || bad) { URL.revokeObjectURL(url); if (late()) return; throw new Error(bad); }
+      c.width = C.W; c.height = C.H;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, C.W, C.H);
+      const r = C.read({ w: C.W, h: C.H, data: g.getImageData(0, 0, C.W, C.H).data }, window.FC26_CARD_SHAPES);
+      if (!r.ok) { URL.revokeObjectURL(url); throw new Error(r.error); }
+      cardR = r; cardUrl = url; renderCard();
+    } catch (e) { if (late()) return; cardStep(false); cardError(e.message); $('cardPick').focus(); }
+  }
+  function renderCard() {
+    const C = window.FC26_CARD, r = cardR, gaps = C.missing(r, labelOf), gap = new Set(gaps.map(m => m.id)), women = C.looksWomen(r, E);
+    const value = id => id in r.stats ? r.stats[id] : r[id];
+    const pick = (id, label, opts) => `<div class="card-row"${gap.has(id) ? ' data-gap' : ''}><label for="ci-${id}">${label}</label><span class="pick-select"><select id="ci-${id}" data-ci="${id}"><option value="">Pick one</option>${opts.map(o => `<option value="${o.key}"${o.key === r[id] ? ' selected' : ''}>${o.label}</option>`).join('')}</select></span></div>`;
+    const row = st => `<div class="card-row"${gap.has(st.id) ? ' data-gap' : ''}><label for="ci-${st.id}">${esc(st.label)}${st.unit ? ` <i>${st.unit}</i>` : ''}</label><input id="ci-${st.id}" type="number" inputmode="numeric" min="${st.min}" max="${st.max}" step="1" data-ci="${st.id}" value="${value(st.id) ?? ''}"></div>`;
+    const names = r.activePS.map(k => { const ps = U.PS.find(p => p.key === k || p.plus === k); return ps.key === k ? ps.name : ps.plusName; });
+    const more = [...r.skippedPS.map(n => `${n} isn't in this calculator, so it's left out.`), ...(r.unreadPS ? [`${plural(r.unreadPS, 'playstyle')} couldn't be autofilled. Set ${r.unreadPS === 1 ? 'it' : 'them'} yourself on Playstyles.`] : [])];
+    $('cardCheck').innerHTML = `<img class="card-img" src="${cardUrl}" alt="The card image you added">
+      <div class="card-gaps" role="status">${gaps.length ? `<p class="warn">${I.use('ui-alert')}<span>${plural(gaps.length, 'thing')} to enter yourself</span></p><ul>${gaps.map(m => `<li><button type="button" class="card-gap" data-to="${m.id}">${esc(m.msg)}</button></li>`).join('')}</ul>` : '<p>Everything the calculator needs was read. Check it against the image.</p>'}</div>
+      <div class="field card-name"><label for="ci-name">Name</label><input class="big-text" id="ci-name" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="ci-name-h"><p class="card-note" id="ci-name-h">The name couldn't be autofilled, so type it here.</p></div>
+      <div class="card-groups">${U.INPUT_GROUPS.filter(g => g.key === 'body').concat(U.INPUT_GROUPS.filter(g => g.key !== 'body')).map(g => `<div class="g" role="group" aria-labelledby="cg-${g.key}"><h3 class="g-title" id="cg-${g.key}">${esc(g.title)}</h3>${g.stats.map(row).join('')}${g.key === 'body' ? pick('buildType', 'Body type', U.BUILD_TYPES) + pick('accelType', 'AcceleRATE', U.ACCEL_TYPES) +
+        `<button type="button" class="switch" role="switch" aria-checked="false" id="ci-women"><i aria-hidden="true"></i>Women's player</button><p class="card-note">${women ? 'This AcceleRATE fits a women\'s player. Switch it on if they are one.' : 'The image doesn\'t say, so switch it on if they are one.'}</p>` : ''}</div>`).join('')}</div>
+      <div class="card-ps"><h3 class="g-title">Playstyles</h3><p>${esc(names.join(', ') || 'None')}</p>${more.map(t => `<p class="warn">${I.use('ui-alert')}<span>${esc(t)}</span></p>`).join('')}</div>
+      <p class="card-err" id="cardBad" role="alert" hidden></p>`;
+    cardStep(true); $('cardScene').scrollTop = 0; $('h-card').focus();
+  }
+  function useCard(e) {
+    e.preventDefault(); if (!cardR) return;
+    const got = {}, bad = [];
+    $('cardCheck').querySelectorAll('[data-ci]').forEach(el => {
+      const id = el.dataset.ci, st = U.ALL_INPUTS.find(x => x.id === id), v = st ? Number(el.value) : el.value;
+      const ok = el.value !== '' && (!st || Number.isInteger(v) && v >= st.min && v <= st.max);
+      attr(el, 'aria-invalid', !ok); el.closest('.card-row').toggleAttribute('data-gap', !ok);
+      if (ok) got[id] = v; else bad.push([el, st ? `${st.label} needs a number from ${st.min} to ${st.max}.` : `${id === 'buildType' ? 'Body type' : 'AcceleRATE'} needs picking.`]);
+    });
+    $('cardBad').hidden = !bad.length;
+    if (bad.length) { text($('cardBad'), bad[0][1] + (bad.length > 1 ? ` ${plural(bad.length - 1, 'more thing')} to enter too.` : '')); bad[0][0].focus(); return; }
+    // The image shows the plain card, so chemistry starts clear. The gameplay setting is yours, so it stays.
+    const p = { ...E.DEFAULTS, ...got, preset: S.p.preset, gender: $('ci-women').getAttribute('aria-checked') === 'true' ? 'women' : 'men', activePS: [...cardR.activePS] };
+    p.accelManual = p.accelType !== E.accelTypeFor(p); settle(p);
+    const name = $('ci-name').value.trim() || 'New player';
+    set({ p, ref: p, name, srcId: null, raw: {}, pre: null, form: { folder: 'My saves', newFolder: '', roles: [], arch: [] } });
+    saveDraft(); $('cardScene').close(); go(0); say(`Imported ${name}`);
+  }
+  document.querySelectorAll('[data-card]').forEach(b => { b.innerHTML = I.use('ui-import') + '<span>Import card</span>'; b.addEventListener('click', openCard); });
+  $('cardPick').addEventListener('click', () => $('cardFile').click());
+  $('cardFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) readCard(f); });
+  $('cardForm').addEventListener('submit', useCard);
+  $('cardCheck').addEventListener('click', e => {
+    const to = e.target.closest('[data-to]'), w = e.target.closest('#ci-women');
+    if (to) $('ci-' + to.dataset.to).focus();
+    if (w) attr(w, 'aria-checked', w.getAttribute('aria-checked') !== 'true');
+  });
+  const cardFrom = d => d && [...d.files].find(f => /^image\//.test(f.type)) || d && d.files[0];
+  $('cardScene').addEventListener('paste', e => { const f = cardFrom(e.clipboardData); if (f) { e.preventDefault(); readCard(f); } });
+  $('cardScene').addEventListener('dragover', e => { e.preventDefault(); $('cardDrop').classList.add('is-over'); });
+  $('cardScene').addEventListener('dragleave', e => { if (!$('cardScene').contains(e.relatedTarget)) $('cardDrop').classList.remove('is-over'); });
+  $('cardScene').addEventListener('drop', e => { e.preventDefault(); $('cardDrop').classList.remove('is-over'); const f = cardFrom(e.dataTransfer); if (f) readCard(f); });
+  $('cardScene').addEventListener('close', () => { cardTurn++; cardStep(false); });
+
   /* ───────── Full-screen scenes ───────── */
   const viewPlate = () => [plateB, plateS, plateC, plateF, plateM, plateQ][S.view];
   function openScene(d) {
@@ -919,7 +1007,7 @@
     d.showModal();
     if (!L.reduced()) d.firstElementChild.animate([{ opacity: .35, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
   }
-  [$('saveScene'), $('pickScene')].forEach(d => {
+  [$('saveScene'), $('pickScene'), $('cardScene')].forEach(d => {
     d.addEventListener('close', () => { seam.mute(false); const p = viewPlate(); if (p) p.mute(false); if (formKeep) { S.form = formKeep; formKeep = null; } });
     d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); });
   });
@@ -989,7 +1077,7 @@
     if (!holdT) L.hold(); clearTimeout(holdT); holdT = setTimeout(() => { holdT = 0; L.release(); }, 340);
     old.hidden = true; panels[i].hidden = false;
     render(); placeLed();
-    [room, $('saveScene'), $('pickScene')].forEach(el => el.style.setProperty('--pan', i));
+    [room, $('saveScene'), $('pickScene'), $('cardScene')].forEach(el => el.style.setProperty('--pan', i));
     if (!phone.matches) wall.scrollTop = 0; else if (scrollY > 0) scrollTo(0, Math.min(scrollY, document.querySelector('.top').offsetHeight));
     if (hadFocus) tabs[i].focus({ preventScroll: true });
     if (enter) enter.cancel();

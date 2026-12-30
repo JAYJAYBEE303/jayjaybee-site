@@ -772,3 +772,41 @@ input::placeholder { color: var(--mute); opacity: 1; }
 @media (max-width: 999.98px) { .sq-undo { bottom: calc(4.25rem + env(safe-area-inset-bottom)); } }
 /* Small phones: the names get the room. */
 @media (max-width: 379.98px) { .sq { grid-template-columns: 3.25rem minmax(0, 1fr) 5.5rem; column-gap: .25rem; } }
+
+/* ── Import a card ────────────────────────────────────────────── */
+.scene-in--card { max-width: 72rem; }
+.top-import { margin-left: auto; }
+.top-import + .top-save { margin-left: 0; }
+.card-drop { display: grid; gap: .75rem; max-width: 36rem; padding: 1.5rem; border: 1px dashed #4f7686; border-radius: 1rem; }
+.card-drop.is-over { border-color: var(--led); background: var(--panel-b); }
+.card-drop[hidden], .card-check[hidden] { display: none; }
+.card-note { font-size: .875rem; color: var(--mute); }
+.card-err { color: var(--down); font-weight: 600; font-size: .9375rem; }
+.card-check { display: grid; gap: 1.5rem 2.25rem; }
+.card-img { display: block; width: 100%; height: auto; border-radius: .5rem; }
+.card-gaps ul { margin-top: .25rem; }
+.card-gap { min-height: 2.75rem; padding: .375rem 0; text-align: left; font-size: .9375rem; line-height: 1.35; color: var(--ink); text-decoration: underline; text-decoration-color: var(--led-dim); text-underline-offset: .25em; }
+@media (hover: hover) { .card-gap:hover { color: var(--led); } }
+.card-name { margin: 0; }
+.card-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 1.5rem 2.25rem; }
+.card-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; border-bottom: 1px solid var(--line); }
+.card-row label { font-size: .9375rem; line-height: 1.15; color: var(--ink-2); }
+.card-row label i { font-style: normal; color: var(--mute); }
+.card-row input { width: 4rem; min-height: 2.5rem; padding: 0; background: none; border: 0; text-align: right; font: 800 1.0625rem/1 var(--wide); font-stretch: 118%; font-variant-numeric: tabular-nums; }
+.card-row .pick-select { flex: none; } .card-row .pick-select select { width: auto; border-bottom: 0; }
+.card-row[data-gap] { border-bottom-color: var(--warn); box-shadow: 0 1px 0 var(--warn); }
+.card-row[data-gap] label { color: var(--warn); font-weight: 600; }
+.card-row:focus-within { border-bottom-color: var(--led); box-shadow: 0 1px 0 var(--led); }
+.card-row input:focus, .card-row select:focus { outline: none; box-shadow: none; }
+.card-ps .warn { margin-top: .5rem; }
+@media (max-width: 999.98px) { .top-import { display: none; } .build-import { grid-column: 1 / -1; grid-row: 1; margin-bottom: 1.25rem; } .view-build > .stage, .view-build .big-set { grid-row: 2; } }
+@media (min-width: 1000px) {
+  .build-import { display: none; }
+  .scene-in--card { justify-content: flex-start; }
+  .card-check { grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr); }
+  .card-groups, .card-ps, .card-check > .card-err { grid-column: 1 / -1; }
+  .card-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-img { grid-row: 1 / span 2; }
+  .scene-in--card .scene-end .btn { flex: 0 1 auto; }
+}
+@media (min-width: 1000px) and (max-width: 1379.98px) { .top-import span { display: none; } }
