@@ -20,10 +20,25 @@ test('a card lists every effect at its own level', () => {
   U.PS.forEach(p => [p.fx, p.fxPlus].forEach((txt, i) => {
     const want = Object.values(E.PLAYSTYLES[p.key].fx).map(v => v[i]).filter(Boolean);
     assert.deepEqual((txt.match(/\+\d+/g) || []).map(Number), want, `${p.name}: ${txt}`);
-    if (!want.length) assert.equal(txt, 'No effect on these stats');
+    if (!want.length) assert.match(txt, /^No effect on /);
   }));
   assert.equal(card('rapid').fxPlus, 'Accel +3 · Agility +4 with the ball');
   assert.equal(card('power_shot').fx, 'Power +8 · Low driven +3');
+});
+test('Stamina and Relentless say what they do and do not affect', () => {
+  assert.equal(card('relentless').fx, 'No effect on the player you control in Ultimate Team');
+  for (const t of [card('relentless').note, U.STAMINA_NOTE]) { assert.match(t, /AI teammates/); assert.match(t, /Authentic/); }
+  assert.match(card('relentless').note, /short-term stamina recovery/);
+  assert.match(card('whipped').note, /aim and power/);
+});
+test('the known chemistry conflicts are noted', () => {
+  const note = k => U.CHEMS.find(c => c.key === k).note;
+  assert.match(note('finisher'), /Long shots \+6/); assert.match(note('hunter'), /9/); assert.equal(note('hawk'), '');
+});
+test('the header stat is shown but kept out of the layer average and the ideal profiles', () => {
+  const shoot = U.LAYERS.find(l => l.key === 'shooting');
+  assert.deepEqual(shoot.extra.map(s => s.k), ['effShootHdr']);
+  assert.equal(shoot.stats.length, 6); assert.equal(U.ALL_STATS.length, 21);
 });
 test('names match the game', () => {
   assert.equal(card('aerial_fortress').name, 'Aerial Fortress');

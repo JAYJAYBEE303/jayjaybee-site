@@ -2,11 +2,12 @@
    FEEL CALCULATOR — the engine. Pure maths, no DOM.
    ───────────────────────────────────────────────────────────────
    computeFeel(state) → { flat, base, verdicts, rows, slip }
-     flat      the 21 effective feel stats (effA … effShootFk)
+     flat      the 21 effective feel stats (effA … effShootFk), then effShootHdr, which no average counts
      base      card values behind the four movement stats
      verdicts  one paragraph per layer
-     rows      modifier breakdown per layer ({ label, base?, note?, chips[{k,v,sign}] })
-     slip      slipperiness breakdown ({ rows[{label,v,base?}], total })
+     rows      modifier breakdown per layer ({ label, base?, note?, unverified?, chips[{k,v,sign}] })
+     slip      slipperiness breakdown ({ rows[{label,v,base?,unverified?}], total })
+     unverified marks a row kept from FC 26 that EA documents nothing for
 
    The numbers model FC 27 (to Title Update 1.3.0). EA publishes directions
    and a few thresholds, not formulas, so nearly every size is an estimate.
@@ -123,7 +124,7 @@
     jockey:           { label: 'Jockey',           fx: { POS: [4, 8] } },
     anticipate:       { label: 'Anticipate',       fx: { TCK: [8, 15], BLY: [0, 3] } },
     aerial_fortress:  { label: 'Aerial Fortress',  fx: { AER: [10, 18] } },
-    precision_header: { label: 'Precision Header', fx: { AER: [3, 5] } },
+    precision_header: { label: 'Precision Header', fx: { AER: [3, 5], HDR: [8, 12] } },
     bruiser:          { label: 'Bruiser',          fx: { BLY: [6, 10] } },
     slide_tackle_ps:  { label: 'Slide Tackle',     fx: { SLD: [8, 15] } },
     finesse:          { label: 'Finesse Shot',     fx: { FNS: [6, 10], FK: [3, 6] } },
@@ -136,6 +137,14 @@
   };
   const MAX_PLUS = 3; // the most Playstyles+ on one Ultimate Team item
   const plusCount = active => (active || []).filter(k => /_plus$/.test(k)).length;
+
+  /* Authentic only, where stamina counts: points of pace lost to tiredness, 1 per 5 under 70.
+     The report gives no size for this. It borrows the shape of the low-Interceptions penalty,
+     and Relentless (quicker recovery) halves it, Relentless+ removes it. */
+  function staminaLoss(stamina, activePS) {
+    const relief = activePS.has('relentless_plus') ? 0 : activePS.has('relentless') ? 0.5 : 1;
+    return Math.max(0, 70 - stamina) / 5 * relief;
+  }
 
   // Chemistry points for one stat, after the 0-3 points scale (9/6/3, 6/4/2, 3/2/1, none).
   function chemBoost(s, key) {
@@ -170,7 +179,7 @@
 
   const PASS_STATS  = [{ key:'sp', label:'SP' }, { key:'lp', label:'LP' }, { key:'tb', label:'TB' }, { key:'cr', label:'CR' }];
   const DEF_STATS   = [{ key:'tk', label:'TK' }, { key:'pos', label:'POS' }, { key:'int', label:'INT' }, { key:'aer', label:'AER' }, { key:'bully', label:'BULLY' }, { key:'slide', label:'SLIDE' }];
-  const SHOOT_STATS = [{ key:'fin', label:'FIN' }, { key:'pwr', label:'PWR' }, { key:'fnse', label:'FNSE' }, { key:'vol', label:'VOL' }, { key:'ldr', label:'LDR' }, { key:'fk', label:'FK' }];
+  const SHOOT_STATS = [{ key:'fin', label:'FIN' }, { key:'pwr', label:'PWR' }, { key:'fnse', label:'FNSE' }, { key:'vol', label:'VOL' }, { key:'ldr', label:'LDR' }, { key:'fk', label:'FK' }, { key:'hdr', label:'HDR' }];
   const round150 = v => Math.max(0, Math.min(150, Math.round(v)));
 
   function computeFeel(input) {
@@ -225,7 +234,11 @@
     const dribbling = ext('dribbling'), dribAvg = (dribbling + ext('ballControl')) / 2;
     add(`Dribbling + Ball Control (avg ${Math.round(dribAvg)})`, 0, 0, Math.round((dribAvg - 75) / 5), 0);
 
-    if (s.preset === 'authentic') add('Authentic gameplay', 0, 0, -3, +2);
+    if (s.preset === 'authentic') {
+      add('Authentic gameplay', 0, 0, -3, +2);
+      const stamina = ext('stamina'), tired = Math.round(-staminaLoss(stamina, activePS));
+      add(`Stamina (${stamina}, under 70)`, tired, tired, 0, 0);
+    }
 
     playstyleRows(activePS, { ACC: 'a', SPR: 's', AGI: 'g', TEN: 't' }).forEach(r => add(r.source, r.a || 0, r.s || 0, r.g || 0, r.t || 0));
 
@@ -243,14 +256,14 @@
     // Extended feel layers — all consume the movement-layer outputs
     const P = passingFeel(ctx, effG);
     const D = defendingFeel(ctx, effA, effS, effG, effT);
-    const S = shootingFeel(ctx, effG, slip);
+    const S = shootingFeel(ctx, effS, effG, slip);
 
     return {
       flat: {
         effA, effS, effG, effT, effSlip: Math.min(slip, MAX_VAL),
         effPassShort: round150(P.sp), effPassLong: round150(P.lp), effPassThrough: round150(P.tb), effPassCross: round150(P.cr),
         effDefTackle: round150(D.tk), effDefPos: round150(D.pos), effDefInt: round150(D.intc), effDefAer: round150(D.aer), effDefBully: round150(D.bully), effDefSlide: round150(D.slide),
-        effShootFin: round150(S.fin), effShootPwr: round150(S.pwr), effShootFine: round150(S.fnse), effShootVol: round150(S.vol), effShootLdr: round150(S.ldr), effShootFk: round150(S.fk),
+        effShootFin: round150(S.fin), effShootPwr: round150(S.pwr), effShootFine: round150(S.fnse), effShootVol: round150(S.vol), effShootLdr: round150(S.ldr), effShootFk: round150(S.fk), effShootHdr: round150(S.hdr),
       },
       base: { effA: baseAccel, effS: baseSprint, effG: baseAgility, effT: baseTenacity },
       verdicts: {
@@ -293,7 +306,7 @@
   // Slipperiness, row by row. Tenacity here is before its cap.
   function slipRows({ effG, heightCm, effT, buildType, activePS, offBalance }) {
     const items = [{ label: 'Default (10 + Agility feel − 0.6 × (height − 170))', v: 10 + effG - 0.6 * (heightCm - 170), base: true }];
-    const add = (label, v) => { if (v) items.push({ label, v }); };
+    const add = (label, v) => { if (v) items.push(/ Build$/.test(label) ? { label, v, unverified: true } : { label, v }); };
     add('(Tenacity − 100) ÷ 2', (effT - 100) / 2);
     add('Off-balance dribbling', offBalance);
     if (buildType === 'very_lean') add('Very Lean Build', 5);
@@ -309,7 +322,7 @@
     if (!active.length) return [{ label: 'No modifiers — all stats at face value', note: true, chips: [] }];
     const chip = (k, v) => ({ k, v, sign: v > 0 ? 1 : -1 });
     return active.map(i => ({
-      label: i.source,
+      label: i.source, ...(/ Build$/.test(i.source) ? { unverified: true } : {}),
       chips: [i.a && chip('ACC', i.a), i.s && chip('SPR', i.s), i.g && chip('AGI', i.g), i.t && chip('TEN', i.t)].filter(Boolean),
     }));
   }
@@ -349,7 +362,7 @@
         const v = tidy(totals[s.key]);
         return { k: s.label, v, sign: v >= 0 ? 1 : -1 };
       });
-      return chips.length ? { label: entry.label, chips } : null;
+      return chips.length ? { label: entry.label, ...(entry.items.some(i => i.unverified || / Build$/.test(stripArrow(i.source))) ? { unverified: true } : {}), chips } : null;
     }).filter(Boolean);
   }
 
@@ -436,6 +449,18 @@
   }
 
   // ──────── DEFENDING FEEL ────────
+  // What wins a ball in the air, playstyles aside. Defensive Aerial and Attacking header share it.
+  function aerialRows({ ext, buildType, heightCm }, effS) {
+    const jumping = ext('jumping'), ft = cmToFtIn(heightCm), rows = [{ source: 'Base stats', v: (ext('headingAcc') + jumping) / 2 }];
+    const add = (source, v) => { if (v) rows.push({ source, v }); };
+    add(`Jumping (${jumping}, over 75)`, 2.5 * Math.max(0, (jumping - 75) / 5));
+    if (heightCm > DEFAULT_HEIGHT) add(`Height (${ft}, above 6'0")`, 2 * (heightCm - DEFAULT_HEIGHT) / 2.54);
+    else if (heightCm < 177.8) add(`Height (${ft}, below 5'10")`, -3 * (177.8 - heightCm) / 2.54);
+    if (buildType === 'very_stocky') add('Very Stocky Build', +3);
+    add(`Eff. Sprint (${Math.round(effS)}, over 100)`, 0.5 * Math.max(0, (effS - 100) / 10));
+    return rows;
+  }
+
   function defendingFeel(c, effA, effS, effG, effT) {
     const { ext, activePS, buildType, heightCm, weight, strength, balance } = c;
     const standTackle = ext('standTackle');
@@ -443,14 +468,13 @@
     const interceptions = ext('interceptions');
     const defAwareness = ext('defAwareness');
     const aggression = ext('aggression');
-    const jumping = ext('jumping');
     const composure = ext('composure');
     const reactions = ext('reactions');
-    const inches = (heightCm - DEFAULT_HEIGHT) / 2.54;
+    const [air, ...airRows] = aerialRows(c, effS);
     const over = (v, ref, step) => Math.max(0, (v - ref) / step);
 
     const bd = [{
-      source: 'Base stats', tk: standTackle, pos: defAwareness, int: interceptions, aer: (ext('headingAcc') + jumping) / 2,
+      source: 'Base stats', tk: standTackle, pos: defAwareness, int: interceptions, aer: air.v,
       bully: (strength + (standTackle + slideTackle) / 2) / 2, slide: slideTackle, isBase: true,
     }];
     const add = (source, d) => { if (Object.values(d).some(Boolean)) bd.push(Object.assign({ source }, d)); };
@@ -458,7 +482,7 @@
     // Bully first: tackle reads it
     add(`Aggression (${aggression}, ref 70) → Bully`, { bully: 0.3 * (aggression - 70) });
     add(`Weight (${weight}kg) → Bully`, { bully: weight > 80 ? Math.min((weight - 80) / 2, 10) : weight < 70 ? (weight - 70) / 2 : 0 });
-    add(`${buildType.replace('_', ' ')} Build → Bully`, { bully: { very_stocky: 8, stocky: 4, lean: -3, very_lean: -6 }[buildType] || 0 });
+    add(`${buildType.replace('_', ' ').replace(/\b\w/g, x => x.toUpperCase())} Build → Bully`, { bully: { very_stocky: 8, stocky: 4, lean: -3, very_lean: -6 }[buildType] || 0 });
     add(`Eff. Tenacity (${Math.round(effT)}, over 100) → Bully`, { bully: 2 * over(effT, 100, 10) });
     add(`Eff. Acceleration (${Math.round(effA)}, over 85) → Bully`, { bully: over(effA, 85, 10) });
     add(`Balance (${balance}, over 70) → Bully`, { bully: over(balance, 70, 8) });
@@ -474,13 +498,11 @@
     // Stand-tackle animation tiers
     if (standTackle < 71) add(`Stand Tackle (${standTackle}, under 71: basic tackles only)`, { tk: -3 });
     else if (standTackle >= 85) add(`Stand Tackle (${standTackle}, 85 and up: every tackle)`, { tk: +2 });
-    add(`Jumping (${jumping}, over 75)`, { aer: 2.5 * over(jumping, 75, 5) });
-    if (inches > 0) add(`Height (${cmToFtIn(heightCm)}, above 6'0") → Aerial`, { aer: 2 * inches });
-    else if (heightCm < 177.8) add(`Height (${cmToFtIn(heightCm)}, below 5'10") → Aerial`, { aer: -3 * (177.8 - heightCm) / 2.54 });
+    airRows.forEach(r => add(r.source, { aer: r.v }));
     add(`Weight (${weight}kg, over 75kg) → Tackle`, { tk: Math.min(3, over(weight, 75, 5)) });
     if (weight < 65) add(`Weight (${weight}kg, under 65kg) → Tackle`, { tk: -4 });
     add(`Weight (${weight}kg, over 90kg) → Slide`, { slide: -over(weight, 90, 5) });
-    if (buildType === 'very_stocky')    add('Very Stocky Build', { tk: +3, aer: +3 });
+    if (buildType === 'very_stocky')    add('Very Stocky Build', { tk: +3 });
     else if (buildType === 'stocky')    add('Stocky Build', { tk: +1 });
     else if (buildType === 'very_lean') add('Very Lean Build', { tk: -3 });
     add(`Aggression (${aggression}, over 70) → Slide`, { slide: 0.3 * Math.max(0, aggression - 70) });
@@ -488,7 +510,7 @@
     add(`Eff. Acceleration (${Math.round(effA)}, over 85) → Positioning`, { pos: over(effA, 85, 10) });
     add(`Eff. Agility (${Math.round(effG)}, over 85) → Slide`, { slide: over(effG, 85, 10) });
     const rec = over(effS, 100, 10);
-    add(`Eff. Sprint (${Math.round(effS)}, over 100) → Recovery`, { tk: rec, pos: rec, int: rec, aer: rec * 0.5, slide: rec });
+    add(`Eff. Sprint (${Math.round(effS)}, over 100) → Recovery`, { tk: rec, pos: rec, int: rec, slide: rec });
     bd.push(...ps);
 
     const [tk, pos, intc, aer, slide] = ['tk', 'pos', 'int', 'aer', 'slide'].map(k => sumRows(bd, k));
@@ -525,7 +547,7 @@
   }
 
   // ──────── SHOOTING FEEL ────────
-  function shootingFeel(c, effG, effSlip) {
+  function shootingFeel(c, effS, effG, effSlip) {
     const { ext, activePS, accelType, buildType, heightCm, weight, balance } = c;
     const finishing = ext('finishing');
     const shotPower = ext('shotPower');
@@ -533,18 +555,19 @@
     const curve = ext('curve');
     const composure = ext('composure');
     const reactions = ext('reactions');
+    const [air, ...airRows] = aerialRows(c, effS);
     const over = (v, ref, step) => Math.max(0, (v - ref) / step);
 
     const bd = [{
       source: 'Base stats', fin: finishing, pwr: shotPower, fnse: (ext('longShots') + curve) / 2, vol: ext('volleys'),
-      ldr: shotPower * 0.6 + finishing * 0.3 + balance * 0.1, fk: ext('fkAccuracy') * 0.85 + curve * 0.10 + composure * 0.05, isBase: true,
+      ldr: shotPower * 0.6 + finishing * 0.3 + balance * 0.1, fk: ext('fkAccuracy') * 0.85 + curve * 0.10 + composure * 0.05, hdr: air.v, isBase: true,
     }];
     const add = (source, d) => { if (Object.values(d).some(Boolean)) bd.push(Object.assign({ source }, d)); };
     const four = v => ({ fin: v, pwr: v, fnse: v, vol: v });
 
     add(`Att. Positioning (${attPositioning}, over 75)`, { fin: 0.5 * over(attPositioning, 75, 5) });
     const cmp = over(composure, 75, 5);
-    add(`Composure (${composure}, over 75)`, { ...four(2 * cmp), ldr: cmp });
+    add(`Composure (${composure}, over 75)`, { ...four(2 * cmp), ldr: cmp, unverified: cmp > 0 });
     add(`Reactions (${reactions}, over 80)`, { fin: over(reactions, 80, 5) });
     add(`Curve (${curve}, over 80)`, { fnse: 4 * over(curve, 80, 5) });
     add(`Balance (${balance}, over 75)`, four(over(balance, 75, 10) + over(balance, 85, 5))); // a second step from 85
@@ -558,13 +581,14 @@
     const ag = over(effG, 100, 10);
     add(`Eff. Agility (${Math.round(effG)}, over 100)`, { fnse: ag, vol: ag, ldr: ag / 2 });
     add(`Eff. Slipperiness (${effSlip}, over 130)`, { fin: 2 * over(effSlip, 130, 10) });
-    add(`Height (${cmToFtIn(heightCm)}, under 180 cm) → Low Driven`, { ldr: over(180, heightCm, 4) });
+    add(`Height (${cmToFtIn(heightCm)}, under 180 cm/5'11") → Low Driven`, { ldr: over(180, heightCm, 4) });
     add(`Height (${cmToFtIn(heightCm)}, above 6'2") → Low Driven`, { ldr: -over(heightCm, 188, 4) });
-    if (accelType === 'controlled') add('Controlled AcceleRATE → Low Driven', { ldr: +2 });
-    bd.push(...playstyleRows(activePS, { FIN: 'fin', PWR: 'pwr', FNS: 'fnse', VOL: 'vol', LDR: 'ldr', FK: 'fk' }));
+    if (accelType === 'controlled') add('Controlled AcceleRATE → Low Driven', { ldr: +2, unverified: true });
+    airRows.forEach(r => add(r.source, { hdr: r.v }));
+    bd.push(...playstyleRows(activePS, { FIN: 'fin', PWR: 'pwr', FNS: 'fnse', VOL: 'vol', LDR: 'ldr', FK: 'fk', HDR: 'hdr' }));
 
-    const [fin, pwr, fnse, vol, ldr, fk] = ['fin', 'pwr', 'fnse', 'vol', 'ldr', 'fk'].map(k => sumRows(bd, k));
-    return { fin, pwr, fnse, vol, ldr, fk, bd, verdict: shootingVerdict(fin, pwr, fnse, vol, ldr, fk) };
+    const [fin, pwr, fnse, vol, ldr, fk, hdr] = ['fin', 'pwr', 'fnse', 'vol', 'ldr', 'fk', 'hdr'].map(k => sumRows(bd, k));
+    return { fin, pwr, fnse, vol, ldr, fk, hdr, bd, verdict: shootingVerdict(fin, pwr, fnse, vol, ldr, fk) };
   }
 
   function shootingVerdict(fin, pwr, fnse, vol, ldr, fk) {

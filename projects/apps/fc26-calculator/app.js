@@ -147,7 +147,7 @@
     }));
   }
   const overall = res => { const ls = layersOf(res); return Math.round(ls.reduce((a, l) => a + l.avg, 0) / ls.length); };
-  const changes = (from, to) => U.ALL_STATS.map(s => ({ ...s, d: to.flat[s.k] - from.flat[s.k] })).filter(s => s.d);
+  const changes = (from, to) => [...U.ALL_STATS, ...U.EXTRA_STATS].map(s => ({ ...s, d: to.flat[s.k] - from.flat[s.k] })).filter(s => s.d);
 
   /* ═════════ State ═════════ */
   const S = {
@@ -399,7 +399,7 @@
     }
     const ch = changes(from, to).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)), show = ch.slice(0, 8);
     if (!ch.length && !(S.about.pick && S.p[S.about.pick] === S.about.key)) sub = sub.replace(' would change:', ' would change nothing at this level.').replace('Would change:', 'Would change nothing on this player.');
-    if (S.about.id === 'stamina') sub = U.STAMINA_NOTE;
+    if (S.about.id === 'stamina' && S.p.preset !== 'authentic') sub = U.STAMINA_NOTE;
     text(explain.t, title); text(explain.s, sub);
     markup(explain.l, show.map(c => `<li><span>${esc(c.label)}</span><span class="d" data-s="${c.d < 0 ? '-' : '+'}">${signed(c.d)}</span></li>`).join('') + (ch.length > 8 ? `<li>and ${ch.length - 8} more</li>` : ''));
   }
@@ -414,7 +414,7 @@
   let psRows, psCounts, plateS, psLit = null;
   function buildStyles() {
     const cat = c => { const items = U.PS.filter(x => x.cat === c); return `<div role="group" aria-labelledby="ps-c-${c}"><div class="ps-cat-h"><h3 class="g-title" id="ps-c-${c}">${c}</h3><span data-cat="${c}"></span></div>${items.map(ps =>
-      `<button type="button" class="ps" data-ps="${ps.key}"${ps.note ? ` title="${esc(ps.note)}"` : ''}><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
+      `<button type="button" class="ps" data-ps="${ps.key}"${ps.note ? ` title="${esc(ps.note)}"` : ''}><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span>${ps.note ? `<span class="ps-fx ps-note">${esc(ps.note)}</span>` : ''}</span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
     $('psBoard').innerHTML = [['Pace', 'Dribbling'], ['Physical'], ['Passing'], ['Defending'], ['Shooting']].map(cs => `<div class="ps-col">${cs.map(cat).join('')}</div>`).join('');
     psCounts = [...$('psBoard').querySelectorAll('[data-cat]')];
     plateS = L.plate($('psBoard'));
@@ -491,6 +491,7 @@
     text($('chemTitle'), c ? c.name : 'No style');
     text($('chemSub'), key !== cur ? `Preview. ${mouse.matches ? 'Click' : 'Tap'} to apply.` : c && !points ? 'No chemistry points, so this style adds nothing.' : c ? `${c.group === 'Basic' ? 'Base' : c.group} style: ${c.fx.replace(/\+(\d)/g, (m, n) => '+' + n * points / 3).replace(/ · /g, ', ').replace(/^\w/, x => c.key === 'engine' ? x.toLowerCase() : x)}` : 'Attributes stay at their base values.');
     chemPoints();
+    text($('chemNote'), c ? c.note : '');
     // The bars show the style's own tier; the number is what the points let through.
     chemCells.forEach(el => { const v = c ? E.chemBoost({ chemStyle: c.key, chemPoints: points }, el.dataset.k) : 0; attr(el, 'data-v', v ? E.CHEM_BOOSTS[c.key][el.dataset.k] : 0); text(el.children[1], v ? '+' + v : '0'); });
   }
@@ -514,28 +515,31 @@
     // Queued after the render that set() asked for, so both land in the same frame.
     if (!L.reduced()) requestAnimationFrame(() => $('feelMain').animate([{ opacity: .35, transform: `translateY(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: OUT }));
   }
-  const COL = { movement: { ACC: 0, SPR: 1, AGI: 2, TEN: 3 }, passing: { SP: 0, LP: 1, TB: 2, CR: 3 }, defending: { TK: 0, POS: 1, INT: 2, AER: 3, BULLY: 4, SLIDE: 5 }, shooting: { FIN: 0, PWR: 1, FNSE: 2, VOL: 3, LDR: 4, FK: 5 } };
+  const COL = { movement: { ACC: 0, SPR: 1, AGI: 2, TEN: 3 }, passing: { SP: 0, LP: 1, TB: 2, CR: 3 }, defending: { TK: 0, POS: 1, INT: 2, AER: 3, BULLY: 4, SLIDE: 5 }, shooting: { FIN: 0, PWR: 1, FNSE: 2, VOL: 3, LDR: 4, FK: 5, HDR: 6 } };
   const cell = (v, base) => v === null ? '<span class="lg-v" role="cell" data-s=""><span aria-hidden="true">·</span></span>' : `<span class="lg-v" role="cell" data-s="${base ? 0 : v < 0 ? '-' : '+'}">${base ? v : signed(v)}</span>`;
-  const lgRow = (label, vals, base) => `<div class="lg-row${base ? ' lg-base' : ''}" role="row"><span class="lg-l" role="rowheader">${esc(label)}</span>${vals.map(v => cell(v, base)).join('')}</div>`;
+  // Columns of the open layer: its stats, then any shown but not averaged.
+  const feelCols = l => [...l.stats, ...l.extra];
+  const UNVERIFIED = '<small title="EA documents nothing for this. It is kept from FC 26 until it can be tested.">Unverified</small>';
+  const lgRow = (label, vals, base, unverified) => `<div class="lg-row${base ? ' lg-base' : ''}" role="row"><span class="lg-l" role="rowheader">${esc(label)}${unverified ? ' ' + UNVERIFIED : ''}</span>${vals.map(v => cell(v, base)).join('')}</div>`;
   function ledgerRows(key, res) {
-    const n = U.LAYERS[S.layer].stats.length, blank = () => Array(n).fill(null), out = [];
+    const n = feelCols(U.LAYERS[S.layer]).length, blank = () => Array(n).fill(null), out = [];
     if (key === 'movement') out.push(lgRow('Base after chemistry', [res.base.effA, res.base.effS, res.base.effG, res.base.effT, null], true));
     let mods = 0;
     res.rows[key].forEach(r => {
       if (!r.chips.length) return;
       const v = blank(); r.chips.forEach(c => { v[COL[key][c.k]] = c.v; });
       if (!r.base) mods++;
-      out.push(lgRow(r.label, v, r.base));
+      out.push(lgRow(r.label, v, r.base, r.unverified));
     });
     if (!mods) out.push('<div class="lg-row" role="row"><span class="lg-l" role="cell">Nothing is changing these. The base values stand.</span></div>');
     if (key === 'movement') {
       out.push('<div class="lg-row lg-group" role="row"><span class="g-title lg-l" role="cell">How slipperiness adds up</span></div>');
-      res.slip.rows.forEach(r => { const v = blank(); v[4] = r.v; out.push(lgRow(r.label, v, r.base)); });
+      res.slip.rows.forEach(r => { const v = blank(); v[4] = r.v; out.push(lgRow(r.label, v, r.base, r.unverified)); });
     }
     return out.join('');
   }
   function renderFeel(res) {
-    const layers = layersOf(res), l = layers[S.layer];
+    const layers = layersOf(res), l = layers[S.layer], cols = feelCols(U.LAYERS[S.layer]);
     feelTabs.forEach((b, i) => {
       attr(b, 'aria-selected', i === S.layer); attr(b, 'tabindex', i === S.layer ? 0 : -1); num(b.lastChild, layers[i].avg);
       if (i === S.layer) plateF.to(b);
@@ -544,14 +548,14 @@
     attr(main, 'aria-labelledby', 'ft-' + l.key);
     if (ledgerFor !== l.key) {
       ledgerFor = l.key;
-      main.innerHTML = `<p class="verdict"></p><div class="ledger panel panel--carbon" role="table" aria-label="${l.title}: where each number comes from" style="--n:${l.stats.length}"><div role="rowgroup"><div class="lg-row lg-top" role="row"><span class="lg-l" role="columnheader">Result</span>${l.stats.map(st =>
-        `<span role="columnheader"><span class="full">${st.label}</span><span class="short" aria-hidden="true">${st.short}</span><span class="lg-big"></span><span class="lg-tier">${pips(1)}<span></span></span></span>`).join('')}</div></div><div role="rowgroup" data-rows></div></div>`;
+      main.innerHTML = `<p class="verdict"></p><div class="ledger panel panel--carbon"${cols.length > 6 ? ' data-many' : ''} role="table" aria-label="${l.title}: where each number comes from" style="--n:${cols.length}"><div role="rowgroup"><div class="lg-row lg-top" role="row"><span class="lg-l" role="columnheader">Result</span>${cols.map(st =>
+        `<span role="columnheader"><span class="full">${st.label}</span><span class="short" aria-hidden="true">${st.short}</span><span class="lg-big"></span><span class="lg-tier">${pips(1)}<span></span></span></span>`).join('')}</div></div><div role="rowgroup" data-rows></div></div>${cols.length > l.stats.length ? `<p class="lg-foot">${cols.slice(l.stats.length).map(s => s.label).join(', ')} is extra. It isn't counted in the ${l.title} average or the overall.</p>` : ''}`;
     }
     text(main.querySelector('.verdict'), res.verdicts[l.key].replace(' — ', ': '));
     main.querySelectorAll('.lg-top > :not(.lg-l)').forEach((el, i) => {
-      const v = l.stats[i].value, t = tier(v), tt = el.querySelector('.lg-tier');
+      const v = res.flat[cols[i].k], t = tier(v), tt = el.querySelector('.lg-tier');
       num(el.querySelector('.lg-big'), v); attr(tt.firstChild, 'data-t', t[0]); text(tt.lastChild, t[1]);
-      attr(el, 'aria-label', `${l.stats[i].label} ${v}, ${t[1]}`);
+      attr(el, 'aria-label', `${cols[i].label} ${v}, ${t[1]}`);
     });
     markup(main.querySelector('[data-rows]'), ledgerRows(l.key, res));
   }
@@ -900,7 +904,7 @@
     const top = topTwo(ch);
     const at = phone.matches && S.view === 0 && !edited && document.activeElement;
     const next = at && at.dataset && at.dataset.id ? nudge(at.dataset.id) : null;
-    const note = S.say || (S.pre ? `Previewing ${S.pre.label}` : next ? `${next.up ? '+' : '−'}${next.n}: ${topTwo(changes(res, next.res)) || 'no change'}` : edited ? phone.matches ? top || 'Edited, same feel' : ch.length ? 'Edited' : 'Edited, same feel' : [chem ? chem.name : 'No chemistry', plural(ps, 'playstyle')].join(', '));
+    const note = S.say || (S.pre ? `Previewing ${S.pre.label}` : next ? `${next.up ? '+' : '−'}${next.n}: ${topTwo(changes(res, next.res)) || (at.dataset.id === 'stamina' && S.p.preset !== 'authentic' ? 'AI teammates only' : 'no change')}` : edited ? phone.matches ? top || 'Edited, same feel' : ch.length ? 'Edited' : 'Edited, same feel' : [chem ? chem.name : 'No chemistry', plural(ps, 'playstyle')].join(', '));
     text($('whoNote'), note); $('whoNote').classList.toggle('is-say', !!(S.say || S.pre)); $('whoNote').classList.toggle('is-live', !!(S.say || S.pre || edited || next));
     $('undo').hidden = !edited;
   }

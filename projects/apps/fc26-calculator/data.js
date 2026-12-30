@@ -19,15 +19,15 @@
   const BUILD_TYPES = [['very_lean', 'V. Lean'], ['lean', 'Lean'], ['normal', 'Average'], ['stocky', 'Stocky'], ['very_stocky', 'V. Stocky']].map(([key, label]) => ({ key, label }));
   const PS_NOTES = {
     whipped: 'In FC27, crosses depend heavily on your own aim and power.',
-    relentless: 'Speeds up short-term stamina recovery. No effect on the player you control in Ultimate Team; it affects AI teammates\' pace when tired, and counts in Authentic.',
+    relentless: 'Speeds up short-term stamina recovery. It affects AI teammates\' pace when tired, and counts in Authentic: it halves the pace lost to low stamina, and Plus removes it.',
   };
-  const STAMINA_NOTE = 'No effect on the player you control in Ultimate Team. It affects AI teammates\' pace when tired, and counts in Authentic.';
+  const STAMINA_NOTE = 'No effect on the player you control in Ultimate Team. It affects AI teammates\' pace when tired, and counts in Authentic, where under 70 it costs pace.';
   // What a card says is read from the engine's own table, so it can't drift from the maths.
   const FX_NAMES = { ACC: 'Accel', SPR: 'Sprint', AGI: 'Agility', TEN: 'Tenacity', SLP: 'Slipperiness', SHT: 'Short pass', LNG: 'Long pass', THR: 'Through ball', CRS: 'Cross',
-    TCK: 'Tackle', POS: 'Positioning', INT: 'Interception', AER: 'Aerial', BLY: 'Bully', SLD: 'Slide tackle', FIN: 'Finishing', PWR: 'Power', FNS: 'Finesse', VOL: 'Volley', LDR: 'Low driven', FK: 'Free kick' };
+    TCK: 'Tackle', POS: 'Positioning', INT: 'Interception', AER: 'Aerial', BLY: 'Bully', SLD: 'Slide tackle', FIN: 'Finishing', PWR: 'Power', FNS: 'Finesse', VOL: 'Volley', LDR: 'Low driven', FK: 'Free kick', HDR: 'Attacking header' };
   function fxText(key, i) {
     const list = Object.entries(root.FC26.PLAYSTYLES[key].fx).filter(([, v]) => v[i]).map(([st, v]) => `${FX_NAMES[st]} +${v[i]}`).join(' · ');
-    return !list ? 'No effect on these stats' : key === 'rapid' ? list + ' with the ball' : list;
+    return key === 'relentless' ? 'No effect on the player you control in Ultimate Team' : !list ? 'No effect on these stats' : key === 'rapid' ? list + ' with the ball' : list;
   }
   const nameOf = key => root.FC26.PLAYSTYLES[key].label;
   const PS = [
@@ -62,6 +62,11 @@
     ['precision_header', 'Shooting', 'precisionheader.png', 'precisionheader plus.png'],
   ].map(([key, cat, icon, iconPlus]) => ({ key, plus: key + '_plus', name: nameOf(key), plusName: nameOf(key) + '+', cat, fx: fxText(key, 0), fxPlus: fxText(key, 1), note: PS_NOTES[key] || '', icon, iconPlus }));
   const PS_CATS = ['Pace', 'Dribbling', 'Physical', 'Passing', 'Defending', 'Shooting'];
+  // Where published lists disagree with the table used here.
+  const CHEM_NOTES = {
+    hunter: 'Sources differ: one guide gives Hunter pace +9, but its own table says +6. The app uses +6.',
+    finisher: 'Sources differ: one FC 26 list adds Long shots +6 to Finisher. The app leaves it out.',
+  };
   const CHEMS = [
     ['basic', 'Basic', 'Basic', '+3 to most stats'],
     ['hunter', 'Hunter', 'Attacking', 'Pace +6 · Volleys +9'], ['hawk', 'Hawk', 'Attacking', 'Pace · Power · Aerial'], ['finisher', 'Finisher', 'Attacking', 'Finishing · Dribbling · Agility'],
@@ -70,7 +75,7 @@
     ['architect', 'Architect', 'Midfield', 'Short pass +9 · Strength +9 · FK'], ['maestro', 'Maestro', 'Midfield', 'Long shots · FK · Passing'], ['powerhouse', 'Powerhouse', 'Midfield', 'Vision +9 · Tackle · Passing'],
     ['shadow', 'Shadow', 'Defending', 'Pace +6 · Slide tackle +9 · Aerial'], ['anchor', 'Anchor', 'Defending', 'Pace · Tackle · Strength · Aerial'], ['sentinel', 'Sentinel', 'Defending', 'Def. aware · Jumping · Heading'],
     ['guardian', 'Guardian', 'Defending', 'Tackle +9 · Dribbling · Agility'], ['gladiator', 'Gladiator', 'Defending', 'Shot power · Slide tackle · Reactions'], ['backbone', 'Backbone', 'Defending', 'Tackle · Long pass · Stamina · Aggression'],
-  ].map(([key, name, group, fx]) => ({ key, name, group, fx }));
+  ].map(([key, name, group, fx]) => ({ key, name, group, fx, note: CHEM_NOTES[key] || '' }));
   const CHEM_GROUPS = ['Basic', 'Attacking', 'Midfield', 'Defending'];
   const ROLES = ['ST', 'CAM', 'Wing', 'CDM', 'FB', 'CB'];
   const ARCH_ATT = ['Assassin', 'Fighter', 'Bulldozer', 'Jungler', 'Freight Train'];
@@ -80,9 +85,11 @@
     { key: 'movement', title: 'Movement', stats: [['effA', 'Acceleration', 'ACC'], ['effS', 'Sprint speed', 'SPR'], ['effG', 'Agility', 'AGI'], ['effT', 'Tenacity', 'TEN'], ['effSlip', 'Slipperiness', 'SLP']] },
     { key: 'passing', title: 'Passing', stats: [['effPassShort', 'Short pass', 'SHT'], ['effPassLong', 'Long pass', 'LNG'], ['effPassThrough', 'Through ball', 'THR'], ['effPassCross', 'Cross', 'CRS']] },
     { key: 'defending', title: 'Defending', stats: [['effDefTackle', 'Tackle', 'TCK'], ['effDefPos', 'Positioning', 'POS'], ['effDefInt', 'Interception', 'INT'], ['effDefAer', 'Aerial', 'AER'], ['effDefBully', 'Bully', 'BLY'], ['effDefSlide', 'Slide tackle', 'SLD']] },
-    { key: 'shooting', title: 'Shooting', stats: [['effShootFin', 'Finishing', 'FIN'], ['effShootPwr', 'Shot power', 'PWR'], ['effShootFine', 'Finesse', 'FNS'], ['effShootVol', 'Volley', 'VOL'], ['effShootLdr', 'Low driven', 'LDR'], ['effShootFk', 'Free kick', 'FK']] },
-  ].map(l => ({ ...l, stats: l.stats.map(([k, label, short]) => ({ k, label, short })) }));
+    { key: 'shooting', title: 'Shooting', stats: [['effShootFin', 'Finishing', 'FIN'], ['effShootPwr', 'Shot power', 'PWR'], ['effShootFine', 'Finesse', 'FNS'], ['effShootVol', 'Volley', 'VOL'], ['effShootLdr', 'Low driven', 'LDR'], ['effShootFk', 'Free kick', 'FK']],
+      extra: [['effShootHdr', 'Attacking header', 'HDR']] }, // shown in Feel, outside the averages, Compare and the ideals
+  ].map(l => { const named = list => (list || []).map(([k, label, short]) => ({ k, label, short })); return { ...l, stats: named(l.stats), extra: named(l.extra) }; });
   const ALL_STATS = LAYERS.flatMap(l => l.stats.map(s => ({ ...s, layer: l.key })));
+  const EXTRA_STATS = LAYERS.flatMap(l => l.extra);
   const IDEALS = {
     'Assassin': ['attacker', 135, 110, 140, 70, 145, 105, 90, 110, 95, 70, 75, 75, 60, 60, 70, 110, 95, 115, 100, 100, 95],
     'Fighter': ['attacker', 130, 115, 130, 100, 130, 105, 95, 105, 100, 85, 85, 80, 70, 90, 80, 115, 110, 110, 105, 110, 100],
@@ -99,7 +106,7 @@
 
   root.FC26_UI = {
     INPUT_GROUPS, ALL_INPUTS, ACCEL_TYPES, BUILD_TYPES, PS, STAMINA_NOTE, PS_CATS, CHEMS, CHEM_GROUPS,
-    ROLES, ARCH_ATT, ARCH_DEF, LAYERS, ALL_STATS, IDEALS, idealFlat,
+    ROLES, ARCH_ATT, ARCH_DEF, LAYERS, ALL_STATS, EXTRA_STATS, IDEALS, idealFlat,
     iconUrl: file => 'assets/' + encodeURI(file),
   };
 })(window);

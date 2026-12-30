@@ -3,11 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../calculator.js');
+const { runLegacy } = require('./capture-golden.js');
 const { seeds, campbell, winger, striker } = require('./players.js');
 
 const KEYS = { ACC: 'effA', SPR: 'effS', AGI: 'effG', TEN: 'effT', SLP: 'effSlip', SHT: 'effPassShort', LNG: 'effPassLong', THR: 'effPassThrough', CRS: 'effPassCross',
   TCK: 'effDefTackle', POS: 'effDefPos', INT: 'effDefInt', AER: 'effDefAer', BLY: 'effDefBully', SLD: 'effDefSlide',
-  FIN: 'effShootFin', PWR: 'effShootPwr', FNS: 'effShootFine', VOL: 'effShootVol', LDR: 'effShootLdr', FK: 'effShootFk' };
+  FIN: 'effShootFin', PWR: 'effShootPwr', FNS: 'effShootFine', VOL: 'effShootVol', LDR: 'effShootLdr', FK: 'effShootFk', HDR: 'effShootHdr' };
 const run = s => { const f = E.computeFeel(E.migrateState(s)).flat; return Object.fromEntries(Object.entries(KEYS).map(([k, id]) => [k, f[id]])); };
 const only = (o, ...ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
 const mean = o => +(Object.values(o).reduce((a, b) => a + b) / Object.values(o).length).toFixed(1);
@@ -46,6 +47,21 @@ test('New: explosive winger', () => {
 });
 test('New: the winger-to-striker movement gap is 26.8', () => {
   assert.equal(+(mean(only(run(winger), ...MOVE)) - mean(only(run(striker), ...MOVE))).toFixed(1), 26.8);
+});
+
+test('New: the striker at 184 cm is Controlled, with SPR 11 lower and ACC 7 higher than Lengthy', () => {
+  const s = { ...striker, heightCm: 184 };
+  delete s.accelType; delete s.accelManual;
+  assert.equal(E.accelTypeFor({ ...E.DEFAULTS, ...s }), 'controlled');
+  const a = run(s), b = run({ ...s, accelManual: true, accelType: 'lengthy' });
+  assert.deepEqual([a.SPR - b.SPR, a.ACC - b.ACC], [-11, 7]);
+});
+test('New: Bruiser CDM against FC26: TEN +2, AGI +1, SLP about +8, BLY about -2, INT -5', () => {
+  const s = { ...E.DEFAULTS, heightCm: 186, buildType: 'stocky', interceptions: 80, standTackle: 80, slideTackle: 78, defAwareness: 80, activePS: ['bruiser_plus', 'intercept_ps_plus', 'anticipate'] };
+  const was = runLegacy(s).flat, now = run(s), d = (k, id) => now[k] - was[id];
+  assert.deepEqual([d('TEN', 'effT'), d('AGI', 'effG'), d('INT', 'effDefInt')], [2, 1, -5]);
+  assert.ok(Math.abs(d('SLP', 'effSlip') - 8) <= 1, `SLP ${d('SLP', 'effSlip')}`);
+  assert.ok(Math.abs(d('BLY', 'effDefBully') + 2) <= 1, `BLY ${d('BLY', 'effDefBully')}`);
 });
 
 /* ── 2.4 AcceleRATE ── */
@@ -94,6 +110,16 @@ test('Off-balance needs Balance, Agility and Dribbling at 80 and adds up to 6 SL
 });
 test('Authentic gameplay: AGI -3, TEN +2', () => {
   assert.deepEqual(only(effect({ preset: 'authentic' }), 'ACC', 'SPR', 'AGI', 'TEN'), { ACC: undefined, SPR: undefined, AGI: -3, TEN: 2 });
+});
+test('Stamina: nothing in Competitive; in Authentic pace drops 1 per 5 under 70, and Relentless eases it', () => {
+  assert.deepEqual(effect({ stamina: 40 }), {});
+  assert.deepEqual(effect({ stamina: 99 }), {});
+  const auth = { preset: 'authentic' };
+  const tired = (...activePS) => { const d = effect({ stamina: 40, activePS }, auth); return [d.ACC || 0, d.SPR || 0]; };
+  assert.deepEqual(tired(), [-6, -6]);
+  assert.deepEqual(tired('relentless'), [-3, -3]);
+  assert.deepEqual(tired('relentless_plus'), [0, 0]);
+  assert.deepEqual(effect({ stamina: 99 }, auth), {});
 });
 test('SLP is shown up to 150', () => {
   assert.equal(run({ baseAccel: 99, baseAgility: 99, strength: 40, heightCm: 150, weight: 50, buildType: 'very_lean', balance: 99, dribbling: 99, ballControl: 99,
@@ -147,6 +173,14 @@ test('Defending: Jumping gives AER 2.5 per 5, height gives BLY 1 per 3 cm', () =
   assert.equal(effect({ heightCm: 194 }, { heightCm: 185, accelManual: true, accelType: 'controlled' }).BLY, 3);
 });
 
+test('Attacking header: the Aerial calculation, with Precision Header +8/+12 in place of Aerial Fortress', () => {
+  const s = { ...base, headingAcc: 80, jumping: 85, heightCm: 193, buildType: 'very_stocky' }, v = activePS => run({ ...s, activePS });
+  assert.equal(v([]).HDR, v([]).AER);
+  assert.equal(v(['precision_header']).HDR - v([]).HDR, 8);
+  assert.equal(v(['precision_header_plus']).HDR - v([]).HDR, 12);
+  assert.equal(v(['aerial_fortress_plus']).HDR, v([]).HDR);
+});
+
 /* ── 2.7 shooting ── */
 test('Shooting: LDR weights 60/30/10, Curve gives FNS 4 per 5 over 80', () => {
   assert.equal(effect({ shotPower: 80 }, { shotPower: 60 }).LDR, 12);
@@ -174,10 +208,16 @@ test('Wording matches the maths', () => {
   assert.ok(E.computeFeel({ ...E.DEFAULTS, activePS: ['aerial_fortress'] }).rows.defending.some(x => x.label === 'Aerial Fortress'));
 });
 
+test('Rows the report wants flagged are flagged as unverified, and no others', () => {
+  const flagged = s => { const r = E.computeFeel({ ...E.DEFAULTS, ...s }); return Object.fromEntries(Object.entries({ ...r.rows, slip: r.slip.rows }).map(([k, rows]) => [k, rows.filter(x => x.unverified).map(x => x.label)])); };
+  assert.deepEqual(flagged({ buildType: 'very_stocky', composure: 90, accelManual: true, accelType: 'controlled', activePS: ['bruiser'] }), {
+    movement: ['Very Stocky Build'], passing: [], defending: ['Very Stocky Build'], shooting: ['Composure (90, over 75)', 'Very Stocky Build', 'Controlled AcceleRATE'], slip: ['Very Stocky Build'] });
+});
+
 /* ── Breakdown rows add up ── */
 test('Breakdown rows add up to the result', () => {
-  const LAYER = { passing: ['effPassShort', 'effPassLong', 'effPassThrough', 'effPassCross'], defending: ['effDefTackle', 'effDefPos', 'effDefInt', 'effDefAer', 'effDefBully', 'effDefSlide'], shooting: ['effShootFin', 'effShootPwr', 'effShootFine', 'effShootVol', 'effShootLdr', 'effShootFk'] };
-  const CHIP = { passing: ['SP', 'LP', 'TB', 'CR'], defending: ['TK', 'POS', 'INT', 'AER', 'BULLY', 'SLIDE'], shooting: ['FIN', 'PWR', 'FNSE', 'VOL', 'LDR', 'FK'] };
+  const LAYER = { passing: ['effPassShort', 'effPassLong', 'effPassThrough', 'effPassCross'], defending: ['effDefTackle', 'effDefPos', 'effDefInt', 'effDefAer', 'effDefBully', 'effDefSlide'], shooting: ['effShootFin', 'effShootPwr', 'effShootFine', 'effShootVol', 'effShootLdr', 'effShootFk', 'effShootHdr'] };
+  const CHIP = { passing: ['SP', 'LP', 'TB', 'CR'], defending: ['TK', 'POS', 'INT', 'AER', 'BULLY', 'SLIDE'], shooting: ['FIN', 'PWR', 'FNSE', 'VOL', 'LDR', 'FK', 'HDR'] };
   seeds.forEach(p => {
     const r = E.computeFeel(E.migrateState(p.state)), sum = (rows, k) => rows.reduce((a, x) => a + x.chips.filter(c => c.k === k).reduce((b, c) => b + c.v, 0), 0);
     ['ACC', 'SPR', 'AGI', 'TEN'].forEach((k, i) => { const id = ['effA', 'effS', 'effG', 'effT'][i]; if (r.flat[id] < 120) assert.equal(r.base[id] + sum(r.rows.movement, k), r.flat[id], `${p.name} ${k}`); });

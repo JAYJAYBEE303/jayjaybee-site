@@ -12,7 +12,7 @@ const FX = {
   incisive: { THR: [6, 12] }, pinged: { LNG: [6, 13] }, long_ball: { LNG: [4, 10], THR: [6, 12] }, whipped: { CRS: [8, 20] },
   tiki_taka: { SHT: [3, 7], THR: [1, 3] }, outside_foot: { THR: [3, 6] },
   anticipate: { TCK: [8, 15], BLY: [0, 3] }, block: { POS: [6, 12] }, jockey: { POS: [4, 8] }, intercept_ps: { INT: [5, 10] },
-  aerial_fortress: { AER: [10, 18] }, precision_header: { AER: [3, 5] }, bruiser: { BLY: [6, 10] }, slide_tackle_ps: { SLD: [8, 15] },
+  aerial_fortress: { AER: [10, 18] }, precision_header: { AER: [3, 5], HDR: [8, 12] }, bruiser: { BLY: [6, 10] }, slide_tackle_ps: { SLD: [8, 15] },
   game_changer: { FIN: [2, 5] }, chip_shot: { FIN: [4, 8] }, power_shot: { PWR: [8, 15], LDR: [3, 5] }, finesse: { FNS: [6, 10], FK: [3, 6] },
   first_time: { VOL: [8, 15] }, low_driven: { LDR: [6, 10] }, dead_ball: { FK: [15, 28] },
 };
@@ -33,9 +33,12 @@ function reference(p, chemTable) {
 
   const inch = (H - 183) / 2.54, kg5 = (W - 80) / 5, str5 = (str - 70) / 5, authentic = p.preset === 'authentic';
   const cap = (v, max) => Math.max(1, Math.min(max, v));
-  const ACC = cap(acc + at({ explosive: 11, lengthy: -7 }, type) + at({ very_lean: 5, lean: 2, stocky: -2, very_stocky: -5 }, B)
+  // Authentic only: 1 point of pace per 5 Stamina under 70; Relentless halves it, Relentless+ removes it.
+  const relief = p.activePS.includes('relentless_plus') ? 0 : p.activePS.includes('relentless') ? .5 : 1;
+  const tired = authentic ? r(-Math.max(0, 70 - card('stamina')) / 5 * relief) : 0;
+  const ACC = cap(acc + tired + at({ explosive: 11, lengthy: -7 }, type) + at({ very_lean: 5, lean: 2, stocky: -2, very_stocky: -5 }, B)
     + r(-inch / 2) + r(-kg5) + r(-str5) + ps('ACC'), 150);
-  const SPR = cap(spr + at({ explosive: -7, lengthy: 11 }, type) + r(inch / 2) + r(-kg5 / 2) + ps('SPR'), 120);
+  const SPR = cap(spr + tired + at({ explosive: -7, lengthy: 11 }, type) + r(inch / 2) + r(-kg5 / 2) + ps('SPR'), 120);
   const AGI = cap(agi + at({ explosive: 4, lengthy: -4 }, type) + r(-inch / 3) + r(-kg5) + r(-str5)
     + r(((card('dribbling') + card('ballControl')) / 2 - 75) / 5) + ps('AGI') - (authentic ? 3 : 0), 150);
   const rawTEN = cap(75 + at({ very_lean: -15, lean: -5, stocky: 5, very_stocky: 15 }, B) + r(inch / 2) + r(2.5 * kg5) + r(1.5 * str5)
@@ -60,7 +63,8 @@ function reference(p, chemTable) {
     + at({ very_stocky: 3, stocky: 1, very_lean: -3 }, B) + over(BLY, 100, 5) + pace + ps('TCK');
   const POS = aw + 2 * over(aw, 75, 5) + over(ACC, 85, 10) + pace + ps('POS');
   const INT = int - Math.max(0, 70 - int) / 5 + 2 * over(rea, 80, 5) + pace + ps('INT');
-  const AER = (card('headingAcc') + jmp) / 2 + over(jmp, 75, 2) + (H > 183 ? 2 * inch : -3 * short) + at({ very_stocky: 3 }, B) + pace / 2 + ps('AER');
+  const air = (card('headingAcc') + jmp) / 2 + over(jmp, 75, 2) + (H > 183 ? 2 * inch : -3 * short) + at({ very_stocky: 3 }, B) + pace / 2;
+  const AER = air + ps('AER'), HDR = air + ps('HDR');
   const SLD = sl + 0.3 * Math.max(0, agg - 70) + calm + over(AGI, 85, 10) - over(W, 90, 5) + pace + ps('SLD');
 
   const fi = card('finishing'), po = card('shotPower'), all = 2 * calm + over(bal, 75, 10) + over(bal, 85, 5);
@@ -71,6 +75,6 @@ function reference(p, chemTable) {
   const LDR = 0.6 * po + 0.3 * fi + 0.1 * bal + calm + agile / 2 + over(180, H, 4) - over(H, 188, 4)
     + (type === 'controlled' ? 2 : 0) + at({ stocky: 3, very_stocky: 5, lean: 1 }, B) + ps('LDR');
   const FK = 0.85 * card('fkAccuracy') + 0.1 * cur + 0.05 * cmp + ps('FK');
-  return [ACC, SPR, AGI, TEN, Math.min(150, SLP), ...[SHT, LNG, THR, CRS, TCK, POS, INT, AER, BLY, SLD, FIN, PWR, FNS, VOL, LDR, FK].map(v => Math.max(0, Math.min(150, r(v))))];
+  return [ACC, SPR, AGI, TEN, Math.min(150, SLP), ...[SHT, LNG, THR, CRS, TCK, POS, INT, AER, BLY, SLD, FIN, PWR, FNS, VOL, LDR, FK, HDR].map(v => Math.max(0, Math.min(150, r(v))))];
 }
 module.exports = { reference, FX };
