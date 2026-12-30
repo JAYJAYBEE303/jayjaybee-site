@@ -93,8 +93,7 @@
     return (Array.isArray(folders) ? folders : []).filter(f => f && typeof f === 'object').map(f => ({
       ...f, id: f.id || genId(), name: str(f.name) || 'Folder',
       players: (Array.isArray(f.players) ? f.players : []).filter(p => p && str(p.name).trim()).map(p => {
-        const state = p.state && typeof p.state === 'object' ? { ...p.state } : {};
-        state.activePS = Array.isArray(state.activePS) ? state.activePS.filter(k => typeof k === 'string') : [];
+        const state = E.migrateState(p.state && typeof p.state === 'object' ? p.state : {});
         return { ...p, state, archetypePrimary: str(p.archetypePrimary), archetypeSecondary: str(p.archetypeSecondary),
           roles: Array.isArray(p.roles) ? p.roles.filter(r => typeof r === 'string') : str(p.role) ? [p.role] : [] };
       }),
@@ -170,10 +169,12 @@
   const saveDraft = () => { clearTimeout(draftT); draftT = setTimeout(flushDraft, 300); };
   const flushDraft = () => { clearTimeout(draftT); draftT = 0; store.set(KEY_DRAFT, { p: S.p, name: S.name }); };
   addEventListener('pagehide', () => { if (draftT) flushDraft(); });
-  function setP(patch) { set({ p: { ...S.p, ...patch }, pre: null }); saveDraft(); }
+  // accelType always holds the type in use, so it is right in a save too.
+  const settle = p => { p.accelType = E.accelOf(p); return p; };
+  function setP(patch) { set({ p: settle({ ...S.p, ...patch }), pre: null }); saveDraft(); }
 
   const pickState = p => { const s = {}; Object.keys(E.DEFAULTS).forEach(k => { s[k] = p[k]; }); s.activePS = [...(p.activePS || [])]; return s; };
-  const fullState = s => ({ ...E.DEFAULTS, ...s, activePS: Array.isArray(s && s.activePS) ? [...s.activePS] : [] });
+  const fullState = s => settle({ ...E.DEFAULTS, ...E.migrateState(s) });
   const sameState = (a, b) => a === b || Object.keys(E.DEFAULTS).every(k => k === 'activePS' ? [...a[k]].sort().join() === [...b[k]].sort().join() : String(a[k]) === String(b[k]));
 
   /* A line of news, shown beside the player's name and read out. */
@@ -257,7 +258,14 @@
   let plateB, explain, bodyPicks;
   const groupOf = Object.fromEntries(U.INPUT_GROUPS.map(g => [g.key, g]));
   const CHEM_KEY = { baseAccel: 'accel', baseSprint: 'sprint', baseAgility: 'agility' };
-  const boostOf = id => { const t = S.p.chemStyle && E.CHEM_BOOSTS[S.p.chemStyle]; return t && t[CHEM_KEY[id] || id] || 0; };
+  const boostOf = id => E.chemBoost(S.p, CHEM_KEY[id] || id);
+  // Picking the type the game would give goes back to following the rules.
+  const patchFor = (field, key) => field === 'accelType' ? { accelType: key, accelManual: key !== E.accelTypeFor(S.p) } : { [field]: key };
+  // Each switch as [off, on], with the names the explainer uses.
+  const SWITCHES = [
+    { field: 'gender', text: 'Women', name: "Women's player", opts: [{ key: 'men', label: "Men's player" }, { key: 'women', label: "Women's player" }] },
+    { field: 'preset', text: 'Authentic', name: 'Authentic gameplay', opts: [{ key: 'competitive', label: 'Competitive gameplay' }, { key: 'authentic', label: 'Authentic gameplay' }] },
+  ];
   const numAttrs = st => `type="number" inputmode="numeric" min="${st.min}" max="${st.max}" step="1" data-id="${st.id}"`;
 
   function wireNumber(el, st) {
@@ -299,11 +307,13 @@
     return rec;
   }
 
+  const accelName = k => U.ACCEL_TYPES.find(t => t.key === k).label;
   function buildBuild() {
     $('bodyCtl').innerHTML = '<div class="big-set">' + groupOf.body.stats.map(st =>
       `<label class="big"><span class="big-l">${st.label}<b data-x></b></span><span class="big-v"><input class="big-n" ${numAttrs(st)}><span class="big-u" data-u></span></span></label>`).join('') + '</div>' +
       `<div class="body-picks"><span class="big-l" id="lb-build">Body build</span><div class="picks" role="radiogroup" aria-labelledby="lb-build" id="pickBuild"></div></div>
-       <div class="body-picks"><span class="big-l" id="lb-accel">AcceleRATE</span><div class="picks" role="radiogroup" aria-labelledby="lb-accel" id="pickAccel"></div></div>`;
+       <div class="body-picks"><span class="big-l" id="lb-accel">AcceleRATE</span><div class="picks" role="radiogroup" aria-labelledby="lb-accel" id="pickAccel"></div><p class="warn" id="accelWarn" hidden>${I.use('ui-alert')}<span role="status"></span><button type="button" class="text-btn">Use it</button></p></div>
+       <div class="body-sw">${SWITCHES.map(s => `<button type="button" class="switch" role="switch" aria-checked="false" aria-label="${s.name}" title="${s.name}" data-sw="${s.field}"><i aria-hidden="true"></i>${s.text}</button>`).join('')}</div>`;
     const group = k => {
       const g = groupOf[k];
       return `<div class="g" role="group" aria-labelledby="g-${k}"><h3 class="g-title" id="g-${k}">${esc(g.title)}</h3><div class="g-rows">${g.stats.map(st =>
@@ -315,12 +325,29 @@
     const point = field => (o, key) => {
       if (!o) { set({ pre: null, about: S.about.pick === field ? { id: 'heightCm' } : S.about }); return; }
       if (key) { set({ about: { pick: field, key: o.key, label: o.label } }); return; }
-      const p = { ...S.p, [field]: o.key };
+      const p = { ...S.p, ...patchFor(field, o.key) };
       set({ pre: o.key === S.p[field] ? null : { p, label: o.label }, about: { pick: field, key: o.key, label: o.label } });
     };
     const a = picks($('pickBuild'), U.BUILD_TYPES, () => S.p.buildType, k => setP({ buildType: k }), point('buildType'));
-    const b = picks($('pickAccel'), U.ACCEL_TYPES, () => S.p.accelType, k => setP({ accelType: k }), point('accelType'));
-    bodyPicks = () => { a(); b(); };
+    const b = picks($('pickAccel'), U.ACCEL_TYPES, () => S.p.accelType, k => setP(patchFor('accelType', k)), point('accelType'));
+    const warn = $('accelWarn');
+    warn.querySelector('button').addEventListener('click', () => { setP({ accelManual: false }); $('pickAccel').querySelector(`[data-t="${accelName(S.p.accelType)}"]`).focus({ preventScroll: true }); });
+    const switches = SWITCHES.map(s => {
+      const btn = $('bodyCtl').querySelector(`[data-sw="${s.field}"]`), on = () => S.p[s.field] === s.opts[1].key, other = () => s.opts[on() ? 0 : 1], pt = point(s.field);
+      btn.addEventListener('click', () => setP({ [s.field]: other().key }));
+      btn.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pt(other()); });
+      btn.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') pt(null); });
+      btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) pt(other(), true); });
+      btn.addEventListener('blur', () => pt(null));
+      return () => attr(btn, 'aria-checked', on());
+    });
+    bodyPicks = () => {
+      a(); b(); switches.forEach(f => f());
+      const rule = E.accelTypeFor(S.p);
+      warn.hidden = S.p.accelType === rule;
+      text(warn.children[1], warn.hidden ? '' : `FC27 gives ${accelName(rule)}`);
+      attr(warn.lastChild, 'aria-label', `Use it: set AcceleRATE to ${accelName(rule)}`);
+    };
 
     const ticks = []; for (let h = 150; h <= 210; h += 10) ticks.push(`<path class="fig-rule" d="M-62 ${-h}h${h % 30 ? 3 : 6}"/>` + (h % 30 ? '' : `<text class="fig-num" data-h="${h}" x="-54" y="${-h + 1.7}">${h}</text>`));
     $('figure').innerHTML = `<g>${ticks.join('')}</g><path class="fig-head"/><text class="fig-num fig-live" x="-54"></text><path class="fig-body"/><path class="fig-mid"/><path class="fig-rim"/>`;
@@ -364,7 +391,7 @@
       const on = S.p[S.about.pick] === S.about.key;
       title = S.about.label;
       sub = on ? 'Applied now. Point at another to see what it would change.' : 'Would change:';
-      to = on ? from : E.computeFeel({ ...S.p, [S.about.pick]: S.about.key });
+      to = on ? from : E.computeFeel({ ...S.p, ...patchFor(S.about.pick, S.about.key) });
     } else {
       const { st, up, n, res } = nudge(S.about.id);
       title = st.label; to = res;
@@ -372,6 +399,7 @@
     }
     const ch = changes(from, to).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)), show = ch.slice(0, 8);
     if (!ch.length && !(S.about.pick && S.p[S.about.pick] === S.about.key)) sub = sub.replace(' would change:', ' would change nothing at this level.').replace('Would change:', 'Would change nothing on this player.');
+    if (S.about.id === 'stamina') sub = U.STAMINA_NOTE;
     text(explain.t, title); text(explain.s, sub);
     markup(explain.l, show.map(c => `<li><span>${esc(c.label)}</span><span class="d" data-s="${c.d < 0 ? '-' : '+'}">${signed(c.d)}</span></li>`).join('') + (ch.length > 8 ? `<li>and ${ch.length - 8} more</li>` : ''));
   }
@@ -386,7 +414,7 @@
   let psRows, psCounts, plateS, psLit = null;
   function buildStyles() {
     const cat = c => { const items = U.PS.filter(x => x.cat === c); return `<div role="group" aria-labelledby="ps-c-${c}"><div class="ps-cat-h"><h3 class="g-title" id="ps-c-${c}">${c}</h3><span data-cat="${c}"></span></div>${items.map(ps =>
-      `<button type="button" class="ps" data-ps="${ps.key}"><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
+      `<button type="button" class="ps" data-ps="${ps.key}"${ps.note ? ` title="${esc(ps.note)}"` : ''}><span class="ps-mark">${[ps.icon, ps.iconPlus].map(f => `<img src="${U.iconUrl(f)}" alt="" width="70" height="70" fetchpriority="low" draggable="false">`).join('')}</span><span><span class="ps-n"></span><span class="ps-fx"></span></span><span class="ps-st" aria-hidden="true"></span></button>`).join('')}</div>`; };
     $('psBoard').innerHTML = [['Pace', 'Dribbling'], ['Physical'], ['Passing'], ['Defending'], ['Shooting']].map(cs => `<div class="ps-col">${cs.map(cat).join('')}</div>`).join('');
     psCounts = [...$('psBoard').querySelectorAll('[data-cat]')];
     plateS = L.plate($('psBoard'));
@@ -411,16 +439,20 @@
       attr(r.btn, 'data-st', st); attr(r.btn, 'aria-pressed', st !== 'off');
       r.btn.classList.toggle('is-lit', r.ps.key === psLit);
       text(r.n, plus ? r.ps.plusName : r.ps.name); text(r.fx, fx.replace(/ · /g, ', '));
-      attr(r.btn, 'aria-label', `${r.ps.name}, ${st === 'off' ? 'off' : plus ? 'Plus' : 'standard'}. ${fx.replace(/ · /g, ', ')}. Press to ${st === 'off' ? 'add' : st === 'on' ? 'make it Plus' : 'clear'}.`);
+      attr(r.btn, 'aria-label', `${r.ps.name}, ${st === 'off' ? 'off' : plus ? 'Plus' : 'standard'}. ${fx.replace(/ · /g, ', ')}. ${r.ps.note ? r.ps.note + ' ' : ''}Press to ${st === 'off' ? 'add' : st === 'on' ? 'make it Plus' : 'clear'}.`);
       if (r.ps.key === psLit) plateS.to(r.btn);
     });
     psCounts.forEach(c => { const n = psRows.filter(r => r.ps.cat === c.dataset.cat && psState(active, r.ps) !== 'off').length; text(c, n ? `${n} active` : ''); });
     num($('psActive'), active.length);
+    // The limit is on Ultimate Team items. Nothing is taken away: real cards and old saves can hold more.
+    const plus = E.plusCount(active), over = plus > E.MAX_PLUS && S.p.preset !== 'authentic';
+    $('psWarn').hidden = !over;
+    text($('psWarn').lastChild, over ? `${plus} Plus styles. Ultimate Team allows ${E.MAX_PLUS}.` : '');
     $('psClear').disabled = !active.length;
   }
 
   /* ───────── Chemistry ───────── */
-  let chemBtns, chemCells, plateC;
+  let chemBtns, chemCells, chemPoints, plateC;
   const CHEM_ROWS = [{ group: 'Base', items: [{ key: null, name: 'No style' }, ...U.CHEMS.filter(c => c.group === 'Basic')] }, ...U.CHEM_GROUPS.filter(g => g !== 'Basic').map(g => ({ group: g, items: U.CHEMS.filter(c => c.group === g) }))];
   function buildChem() {
     $('chemPick').innerHTML = CHEM_ROWS.map((g, i) => `<div class="chem-g${i ? '' : ' chem-g--base'}"><h3 class="g-title">${g.group}</h3><div class="chem-g-in">${g.items.map(c =>
@@ -442,13 +474,14 @@
       b.addEventListener('blur', () => set({ chem: undefined, pre: null }));
     });
     $('chemPick').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set({ chem: undefined, pre: null }); });
+    chemPoints = picks($('chemPoints'), [0, 1, 2, 3].map(n => ({ key: n, label: String(n) })), () => +S.p.chemPoints, n => setP({ chemPoints: n }));
     // Every attribute keeps its place, so two styles compare at a glance.
     const cells = U.ALL_INPUTS.filter(x => !['heightCm', 'weight'].includes(x.id)).map(x => [CHEM_KEY[x.id] || x.id, x.id === 'baseAccel' ? 'Acceleration' : x.label]);
     $('chemCells').innerHTML = cells.map(([k, l]) => `<div class="chem-cell" data-k="${k}" data-v="0"><dt>${esc(l)}</dt><dd></dd><dd class="c-pips" aria-hidden="true"></dd></div>`).join('');
     chemCells = [...$('chemCells').children];
   }
   function renderChem() {
-    const cur = S.p.chemStyle || null, key = S.chem !== undefined ? S.chem : cur, c = U.CHEMS.find(x => x.key === key), t = c ? E.CHEM_BOOSTS[c.key] : {};
+    const cur = S.p.chemStyle || null, key = S.chem !== undefined ? S.chem : cur, c = U.CHEMS.find(x => x.key === key), points = +S.p.chemPoints;
     const roveAt = chemBtns.includes(document.activeElement) ? document.activeElement.dataset.chem || null : cur;
     chemBtns.forEach(b => {
       const k = b.dataset.chem || null;
@@ -456,8 +489,10 @@
       if (k === key) plateC.to(b);
     });
     text($('chemTitle'), c ? c.name : 'No style');
-    text($('chemSub'), key !== cur ? `Preview. ${mouse.matches ? 'Click' : 'Tap'} to apply.` : c ? `${c.group === 'Basic' ? 'Base' : c.group} style: ${c.fx.replace(/ · /g, ', ').replace(/^\w/, x => c.key === 'engine' ? x.toLowerCase() : x)}` : 'Attributes stay at their base values.');
-    chemCells.forEach(el => { const v = t[el.dataset.k] || 0; attr(el, 'data-v', v); text(el.children[1], v ? '+' + v : '0'); });
+    text($('chemSub'), key !== cur ? `Preview. ${mouse.matches ? 'Click' : 'Tap'} to apply.` : c && !points ? 'No chemistry points, so this style adds nothing.' : c ? `${c.group === 'Basic' ? 'Base' : c.group} style: ${c.fx.replace(/\+(\d)/g, (m, n) => '+' + n * points / 3).replace(/ · /g, ', ').replace(/^\w/, x => c.key === 'engine' ? x.toLowerCase() : x)}` : 'Attributes stay at their base values.');
+    chemPoints();
+    // The bars show the style's own tier; the number is what the points let through.
+    chemCells.forEach(el => { const v = c ? E.chemBoost({ chemStyle: c.key, chemPoints: points }, el.dataset.k) : 0; attr(el, 'data-v', v ? E.CHEM_BOOSTS[c.key][el.dataset.k] : 0); text(el.children[1], v ? '+' + v : '0'); });
   }
 
   /* ───────── Feel ───────── */

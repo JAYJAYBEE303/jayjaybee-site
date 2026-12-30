@@ -3,7 +3,6 @@
    ───────────────────────────────────────────────────────────────
    computeFeel(state) → { flat, base, verdicts, rows, slip }
      flat      the 21 effective feel stats (effA … effShootFk)
-     accel     { type, rule }: the AcceleRATE in use, and the one the game would assign
      base      card values behind the four movement stats
      verdicts  one paragraph per layer
      rows      modifier breakdown per layer ({ label, base?, note?, chips[{k,v,sign}] })
@@ -113,10 +112,10 @@
     enforcer:         { label: 'Enforcer',         fx: { TEN: [5, 10] } },
     press_proven:     { label: 'Press Proven',     fx: { TEN: [2, 5], SLP: [2, 5] } },
     relentless:       { label: 'Relentless',       fx: {} },
-    incisive:         { label: 'Incisive',         fx: { THR: [6, 12] } },
-    pinged:           { label: 'Pinged',           fx: { LNG: [6, 13] } },
-    long_ball:        { label: 'Long Ball',        fx: { LNG: [4, 10], THR: [6, 12] } },
-    whipped:          { label: 'Whipped',          fx: { CRS: [8, 20] } },
+    incisive:         { label: 'Incisive Pass',    fx: { THR: [6, 12] } },
+    pinged:           { label: 'Pinged Pass',      fx: { LNG: [6, 13] } },
+    long_ball:        { label: 'Long Ball Pass',   fx: { LNG: [4, 10], THR: [6, 12] } },
+    whipped:          { label: 'Whipped Pass',     fx: { CRS: [8, 20] } },
     tiki_taka:        { label: 'Tiki Taka',        fx: { SHT: [3, 7], THR: [1, 3] } },
     outside_foot:     { label: 'Inventive',        fx: { THR: [3, 6] } },
     intercept_ps:     { label: 'Intercept',        fx: { INT: [5, 10] } },
@@ -127,10 +126,10 @@
     precision_header: { label: 'Precision Header', fx: { AER: [3, 5] } },
     bruiser:          { label: 'Bruiser',          fx: { BLY: [6, 10] } },
     slide_tackle_ps:  { label: 'Slide Tackle',     fx: { SLD: [8, 15] } },
-    finesse:          { label: 'Finesse',          fx: { FNS: [6, 10], FK: [3, 6] } },
+    finesse:          { label: 'Finesse Shot',     fx: { FNS: [6, 10], FK: [3, 6] } },
     power_shot:       { label: 'Power Shot',       fx: { PWR: [8, 15], LDR: [3, 5] } },
     chip_shot:        { label: 'Chip Shot',        fx: { FIN: [4, 8] } },
-    first_time:       { label: 'First Time',       fx: { VOL: [8, 15] } },
+    first_time:       { label: 'Acrobatic',        fx: { VOL: [8, 15] } },
     game_changer:     { label: 'Game Changer',     fx: { FIN: [2, 5] } },
     low_driven:       { label: 'Low Driven',       fx: { LDR: [6, 10] } },
     dead_ball:        { label: 'Dead Ball',        fx: { FK: [15, 28] } },
@@ -254,7 +253,6 @@
         effShootFin: round150(S.fin), effShootPwr: round150(S.pwr), effShootFine: round150(S.fnse), effShootVol: round150(S.vol), effShootLdr: round150(S.ldr), effShootFk: round150(S.fk),
       },
       base: { effA: baseAccel, effS: baseSprint, effG: baseAgility, effT: baseTenacity },
-      accel: { type: accelType, rule: accelTypeFor(s) }, // in use, and what the game would assign
       verdicts: {
         movement: movementVerdict(fullT, weight, heightCm, strength, accelType, buildType, activePS),
         passing: P.verdict, defending: D.verdict, shooting: S.verdict,
